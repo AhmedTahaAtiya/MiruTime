@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Spellcheck
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Translate
@@ -130,6 +131,13 @@ fun SettingsScreen(
                         if (perNovel) R.string.st_mode_per_novel else R.string.st_mode_global,
                     ),
                     onClick = { onOpen(SettingsRoutes.Translation) },
+                )
+                MiruRowDivider()
+                MiruActionRow(
+                    icon = Icons.Filled.Spellcheck,
+                    title = stringResource(R.string.st_glossary),
+                    subtitle = stringResource(if (settings.glossaryEnabled) R.string.st_on else R.string.st_off),
+                    onClick = { onOpen(SettingsRoutes.Glossary) },
                 )
                 MiruRowDivider()
                 MiruActionRow(

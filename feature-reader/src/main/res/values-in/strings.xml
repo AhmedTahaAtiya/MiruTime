@@ -127,6 +127,10 @@
     <string name="rd_reading">Membaca</string>
     <string name="rd_regex">Penggantian istilah</string>
     <string name="rd_regex_desc">Ganti nama istilah di seluruh buku dengan aturan</string>
+    <string name="rd_glossary">Glosarium buku</string>
+    <string name="rd_glossary_desc">Istilah, nama, dan terjemahan untuk buku ini</string>
+    <string name="rd_glossary_highlight">Garis bawahi istilah glosarium</string>
+    <string name="rd_glossary_highlight_desc">Sorot istilah dalam teks terjemahan agar bisa diketuk dan diedit</string>
     <string name="rd_reset">Setel ulang</string>
     <string name="rd_reset_confirm_desc">Semua pengaturan pembaca akan kembali ke bawaan.</string>
     <string name="rd_reset_confirm_title">Setel ulang gaya?</string>

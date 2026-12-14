@@ -23,11 +23,11 @@ internal const val DEFAULT_PROMPT: String =
         "Translate every item independently. " +
         "When an item has a max field, the translation must not be longer than that many characters; " +
         "shorten the wording instead of dropping meaning. " +
-        "Return only JSON with a translations array; each item must contain the exact id copied " +
-        "from the input and the translated text. " +
+        "Return only JSON with a translations array; each item must contain the exact id " +
+        "copied from the input and the translated text. " +
         "Do not merge, drop, renumber, or reorder items."
 
-internal fun renderPrompt(
+internal fun renderBasePrompt(
     prompt: PromptSpec?,
     source: LanguageCode?,
     target: LanguageCode,
@@ -40,6 +40,16 @@ internal fun renderPrompt(
     return template
         .replace("{source_language}", resolvedSource)
         .replace("{target_language}", target.value)
+}
+
+internal fun renderPrompt(
+    prompt: PromptSpec?,
+    source: LanguageCode?,
+    target: LanguageCode,
+): String {
+    val base = renderBasePrompt(prompt, source, target)
+    val appendix = prompt?.ephemeralAppendix?.trim().orEmpty()
+    return if (appendix.isEmpty()) base else "$base\n\n$appendix"
 }
 
 internal fun jsonInput(units: List<TranslationUnit>): String = buildJsonArray {
@@ -62,17 +72,57 @@ internal fun stableHash(text: String): String {
     return hash.toString(16)
 }
 
+/** One parsed LLM response: translations plus an optional raw `terms` array. */
+internal data class ParsedResponse(
+    val translations: Map<String, String>,
+    val termsJson: String? = null,
+)
+
 internal fun parseTranslations(
     raw: String,
     units: List<TranslationUnit>,
     provider: ProviderId,
-): Map<String, String> {
+): Map<String, String> = parseResponse(raw, units, provider).translations
+
+/**
+ * Parses the provider answer tolerantly: `terms` is optional and never fails the
+ * chapter — a missing, malformed or non-array `terms` yields null while the
+ * translations survive.
+ */
+internal fun parseResponse(
+    raw: String,
+    units: List<TranslationUnit>,
+    provider: ProviderId,
+): ParsedResponse {
     val json = try {
         Json.parseToJsonElement(raw)
     } catch (_: Throwable) {
-        return parseNumberedTranslations(raw, units, provider)
+        return ParsedResponse(parseNumberedTranslations(raw, units, provider))
     }
-    return parseJsonTranslations(json, units, provider)
+    return ParsedResponse(
+        translations = parseJsonTranslations(json, units, provider),
+        termsJson = parseTermsJson(json),
+    )
+}
+
+private fun parseTermsJson(root: kotlinx.serialization.json.JsonElement): String? {
+    val terms = (root as? JsonObject)?.get("terms") as? JsonArray ?: return null
+    return terms.toString()
+}
+
+/** Concatenates the `terms` arrays of several request groups; null when none came back. */
+internal fun aggregateTerms(parts: Iterable<String?>): String? {
+    val items = ArrayList<kotlinx.serialization.json.JsonElement>()
+    for (part in parts) {
+        if (part.isNullOrBlank()) continue
+        val array = try {
+            Json.parseToJsonElement(part) as? JsonArray
+        } catch (_: Throwable) {
+            null
+        }
+        if (array != null) items.addAll(array)
+    }
+    return if (items.isEmpty()) null else JsonArray(items).toString()
 }
 
 private fun parseJsonTranslations(

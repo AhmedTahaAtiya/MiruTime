@@ -31,6 +31,29 @@ class BackupRestoreServiceTest {
     }
 
     @Test
+    fun `cache paths are rebased under the current files root`() {
+        val current = File(Files.createTempDirectory("rebase").toFile(), "files").also { tempDirs += it }
+        assertEquals(
+            File(current, "downloads/bodies/a.html").absolutePath,
+            BackupRestoreService.rebaseRestoredCachePath(
+                current,
+                "/data/user/0/dev.mirutime.app/files/downloads/bodies/a.html",
+            ),
+        )
+        // Already under the current root: idempotent.
+        val stored = File(current, "downloads/bodies/a.html").absolutePath
+        assertEquals(stored, BackupRestoreService.rebaseRestoredCachePath(current, stored))
+        // No files/ segment (relative or external): untouched.
+        assertEquals("downloads/bodies/a.html", BackupRestoreService.rebaseRestoredCachePath(current, "downloads/bodies/a.html"))
+        assertEquals("/sdcard/Download/a.html", BackupRestoreService.rebaseRestoredCachePath(current, "/sdcard/Download/a.html"))
+        // Traversal outside files/ is rejected.
+        assertEquals(
+            "/data/user/0/dev.mirutime.app/files/../evil",
+            BackupRestoreService.rebaseRestoredCachePath(current, "/data/user/0/dev.mirutime.app/files/../evil"),
+        )
+    }
+
+    @Test
     fun `valid archive restores live settings and files without restart`() {
         val env = environment()
         env.file("local_books/book.epub").writeText("old-copy")

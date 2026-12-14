@@ -1017,6 +1017,8 @@
     <string name="st_tr_pair_desc">Pick a language.</string>
     <string name="st_tr_levels_hint">Translation turns on when the novel, its plugin or the global switch asks for it. The pair is taken from the novel first, then the plugin, then here.</string>
     <string name="st_tr_provider">Translation service</string>
+    <string name="st_tr_service_header_desc">Keys, models, prompts and limits</string>
+    <string name="st_tr_provider_choose">Choose a service</string>
     <string name="st_tr_provider_desc">Who translates the text</string>
     <string name="st_provider_google_pa">Google Translate (Enhanced)</string>
     <string name="st_provider_google_pa_desc">HTML-based, better quality. No API key needed.</string>
@@ -1111,6 +1113,8 @@
     <string name="st_tr_seconds_fmt">%1$d s</string>
     <string name="st_tr_display">Translation while reading</string>
     <string name="st_tr_display_desc">Show the translation together with the original and choose which text comes first</string>
+    <string name="st_glossary">Glossary</string>
+    <string name="st_glossary_desc2">Names and terms across chapters</string>
     <string name="st_tr_parallel">Show translation and original together</string>
     <string name="st_tr_parallel_desc">Each paragraph appears twice, one under the other</string>
     <string name="st_tr_parallel_title">Parallel translation</string>
@@ -1853,4 +1857,194 @@
     <string name="st_tr_pair_missing_toast">Translation is on for this book, but the language pair is not set. Choose both languages in the book translator.</string>
     <string name="st_manga_engine_stopped">Manga translation engine stopped: %1$s</string>
     <string name="st_manga_engine_stage_unknown">no stage recorded</string>
+    <!-- Glossary: hub, term list and term card -->
+    <string name="gl_book_title">Glossary</string>
+    <string name="gl_book_header_desc">Terms replaced in translated text</string>
+    <string name="gl_retry">Retry</string>
+    <string name="gl_save">Save</string>
+    <string name="gl_cancel">Cancel</string>
+    <string name="gl_load_failed">Could not load the glossary</string>
+    <string name="gl_save_failed">Could not save. Try again.</string>
+    <string name="gl_io_failed">Could not read or write the file.</string>
+
+    <!-- Glossary hub -->
+    <string name="gl_hub_tab_book">Books</string>
+    <string name="gl_hub_tab_global">Shared</string>
+    <string name="gl_hub_global_empty">No shared glossaries yet. Import a pack and every book with the same language pair will use it.</string>
+    <string name="gl_hub_books_empty">A book gets its own glossary when you add terms from its Glossary screen.</string>
+    <string name="gl_hub_settings">Glossary settings</string>
+    <string name="gl_hub_master">Glossary on</string>
+    <string name="gl_hub_master_desc">Replaces known terms in translated text. Off — the text stays as translated.</string>
+    <string name="gl_hub_llm">Learn terms from translations</string>
+    <string name="gl_hub_llm_desc">Only with an LLM translation service (Gemini, OpenAI or Anthropic), and it spends tokens together with the translation. New terms land in the book glossary and apply at once; the translation you chose is never overwritten. Analyze goes back over chapters you already translated.</string>
+    <string name="gl_hub_llm_need">Requires an LLM translation service: Gemini, OpenAI or Anthropic</string>
+    <string name="gl_hub_underline">Underline terms in the reader</string>
+    <string name="gl_hub_underline_desc">One underline setting for the reader; tap an underlined term to edit it.</string>
+
+    <!-- Book and shared glossary screen -->
+    <string name="gl_header_global_fmt">%1$d from shared glossaries</string>
+    <string name="gl_toggle_book">Glossary for this book</string>
+    <string name="gl_toggle_book_desc">Follows the master Glossary switch unless turned off here.</string>
+    <string name="gl_toggle_underline">Underline terms</string>
+    <string name="gl_toggle_underline_desc">Tap an underlined term to open its card.</string>
+    <string name="gl_show_original">Show original</string>
+    <string name="gl_show_original_desc">Adds the original in brackets after the term.</string>
+    <string name="gl_original_off">Never</string>
+    <string name="gl_original_first">First in chapter</string>
+    <string name="gl_original_every">Every time</string>
+    <string name="gl_search_hint">Search original or translation</string>
+    <string name="gl_filter_all">All</string>
+    <string name="gl_filter_active">Active</string>
+    <string name="gl_filter_no_translation">No translation</string>
+    <string name="gl_filter_ignored">Ignored</string>
+    <string name="gl_add_term">Add term</string>
+    <string name="gl_fill_translation">Add translation</string>
+    <string name="gl_expand">Expand</string>
+    <string name="gl_collapse">Collapse</string>
+    <string name="gl_shared_badge">shared</string>
+    <string name="gl_empty_own">No terms yet. Add the names, places and titles this book repeats.</string>
+    <string name="gl_empty_global">No terms yet. Add the names and places every book with this language pair should use.</string>
+    <string name="gl_on">On</string>
+    <string name="gl_off">Off</string>
+    <string name="gl_options">Options</string>
+    <string name="gl_empty_filter">Nothing matches this search.</string>
+    <string name="gl_empty_active">No term has a translation yet.</string>
+    <string name="gl_empty_no_translation">Every term has a translation.</string>
+    <string name="gl_empty_ignored">No ignored terms.</string>
+    <string name="gl_import_pack">Import</string>
+    <string name="gl_export_pack">Export</string>
+    <string name="gl_export_done">Glossary exported</string>
+    <string name="gl_export_empty">Nothing to export: no term has a translation yet.</string>
+    <string name="gl_book_missing">This book is not in the library, so it has no glossary.</string>
+    <string name="gl_delete_glossary">Delete glossary</string>
+    <string name="gl_delete_glossary_book_desc">Removes this book\'s glossary with its terms. Shared glossaries stay.</string>
+    <string name="gl_delete_glossary_global_desc">Removes this shared glossary and its terms from every book. This cannot be undone.</string>
+    <string name="gl_link_book">Link to a book</string>
+    <string name="gl_link_empty">No books in your library yet.</string>
+    <string name="gl_unlink_book">Unlink</string>
+    <string name="gl_link_choose">Choose a book</string>
+    <string name="gl_link_book_desc">Uses the book\'s title and cover instead of the pack name.</string>
+    <string name="gl_new_shared">New shared glossary</string>
+    <string name="gl_new_shared_desc">Terms every book with this language pair can use.</string>
+    <string name="gl_name_label">Name</string>
+
+    <!-- Term card -->
+    <string name="gl_card_new">New term</string>
+    <string name="gl_card_title">Term</string>
+    <string name="gl_card_desc">The chosen translation is used in every chapter.</string>
+    <string name="gl_source_label">Original</string>
+    <string name="gl_translation_label">Translation</string>
+    <string name="gl_variant_add">Add variant</string>
+    <string name="gl_variant_add_hint">Another spelling</string>
+    <string name="gl_gender">Gender</string>
+    <string name="gl_gender_hint">Optional. Only for languages with grammatical gender.</string>
+    <string name="gl_gender_model_hint">Filled in by the model when it can tell; check it if agreement matters.</string>
+    <string name="gl_note">Note</string>
+    <string name="gl_note_hint">Visible here only, never in the text.</string>
+    <string name="gl_scope_label">Where to change it</string>
+    <string name="gl_scope_book">Only this book</string>
+    <string name="gl_scope_everywhere">Everywhere</string>
+    <string name="gl_ignore_book">Ignore in this book</string>
+    <string name="gl_ignore_everywhere">Ignore everywhere</string>
+    <string name="gl_ignore">Ignore</string>
+    <string name="gl_unignore">Stop ignoring</string>
+    <string name="gl_ignored_hint">Ignored: kept here, not replaced in the text.</string>
+    <string name="gl_ignored_badge">ignored</string>
+    <string name="gl_delete">Delete</string>
+    <string name="gl_delete_confirm_global">Tap Delete again to remove this term from every book.</string>
+    <string name="gl_delete_confirm">Tap Delete again to remove the term.</string>
+    <string name="gl_delete_sure">Delete?</string>
+    <string name="gl_cat_character">Character</string>
+    <string name="gl_cat_place">Place</string>
+    <string name="gl_cat_organization">Organisation</string>
+    <string name="gl_cat_rank">Rank</string>
+    <string name="gl_cat_item">Item</string>
+    <string name="gl_cat_technique">Technique</string>
+    <string name="gl_cat_concept">Concept</string>
+    <string name="gl_cat_other">Other</string>
+
+    <!-- Glossary pack -->
+    <string name="gl_pack_title">Import pack</string>
+    <string name="gl_pack_desc">Shared glossaries apply to every book with this pair. Terms you edited stay as they are.</string>
+    <string name="gl_pack_counts_fmt">%1$d terms · %2$d new · %3$d updated · %4$d kept yours · %5$d skipped</string>
+    <string name="gl_pack_invalid">This file is not a glossary pack. A pack is a JSON file with a language pair and translations.</string>
+    <string name="gl_pack_missing_lang">The pack must name both languages: “from” and “to”.</string>
+    <string name="gl_pack_no_terms">The pack has no terms with translations.</string>
+    <string name="gl_pack_pair_mismatch_fmt">The pack is %1$s, this glossary is %2$s. Only the same pair fits.</string>
+    <string name="gl_pack_target_global_fmt">All books %1$s</string>
+    <string name="gl_pack_target_book">Only this book</string>
+    <string name="gl_pack_import">Import</string>
+    <string name="gl_pack_nothing">Nothing to import from this pack.</string>
+    <string name="tool_glossary">Glossary</string>
+    <string name="tool_glossary_desc">Character names, terms and consistency across chapters</string>
+    <string name="book_tool_terms_fmt">%1$d terms</string>
+    <string name="book_tool_loading">…</string>
+  <plurals name="gl_terms">
+    <item quantity="one">%1$d term</item>
+    <item quantity="other">%1$d terms</item>
+  </plurals>
+    <string name="gl_no_target">Choose a translation language for this book to save terms.</string>
+    <string name="gl_tab_terms">Terms</string>
+    <string name="gl_tab_candidates">Candidates</string>
+    <string name="gl_cand_search">Search candidates</string>
+    <string name="gl_cand_scan">Scan</string>
+    <string name="gl_cand_progress">Scanning %1$d/%2$d</string>
+    <string name="gl_scan_desc">Finds recurring names in downloaded chapters and picks up the translation your translated chapters already use. Nothing is applied: found terms go to the Candidates queue. Uses no tokens.</string>
+    <string name="gl_scan_scope">All downloaded chapters</string>
+    <string name="gl_cand_failed">Scan failed. Try again.</string>
+    <string name="gl_cand_empty">Scan downloaded chapters for repeated names and places. Nothing is applied automatically.</string>
+    <string name="gl_cand_all_added">Every found name already has a term.</string>
+    <string name="gl_analyze">Analyze</string>
+    <string name="gl_analyze_off_glossary">Glossary is off for this book</string>
+    <string name="gl_analyze_off_learning">Glossary learning is off</string>
+    <string name="gl_analyze_off_llm">LLM translation is off for this book</string>
+    <string name="gl_analyze_off_pair">Choose a language pair first</string>
+    <string name="gl_analyze_off_key">No API key for this service</string>
+    <string name="gl_analyze_need_llm">Requires an LLM service</string>
+    <string name="gl_analyze_need_pair">Requires a language pair</string>
+    <string name="gl_analyze_desc">Re-translates the selected chapters with your LLM translation service so it can learn their terms. Chapters you have not downloaded are downloaded first. Works only with an LLM service (Gemini, OpenAI, Anthropic). Uses tokens.</string>
+    <string name="gl_analyze_scope_all">All downloaded</string>
+    <string name="gl_analyze_scope_range">Range</string>
+    <string name="gl_analyze_from">From</string>
+    <string name="gl_analyze_to">To</string>
+    <string name="gl_analyze_chars">chars</string>
+  <plurals name="gl_analyze_missing">
+    <item quantity="one">%1$d chapter will be downloaded</item>
+    <item quantity="other">%1$d chapters will be downloaded</item>
+  </plurals>
+    <string name="gl_analyze_checking">Sizing up the selection…</string>
+    <string name="gl_analyze_none">No chapters in this selection.</string>
+    <string name="gl_analyze_warning">Chapters already translated by another service will be translated again.</string>
+    <string name="gl_analyze_start">Start</string>
+    <string name="gl_analyze_progress">Analyzing %1$d/%2$d</string>
+    <string name="gl_analyze_split">%1$s: %2$s, %3$s</string>
+  <plurals name="gl_analyze_new_terms">
+    <item quantity="one">%1$d new</item>
+    <item quantity="other">%1$d new</item>
+  </plurals>
+  <plurals name="gl_analyze_updated_terms">
+    <item quantity="one">%1$d updated</item>
+    <item quantity="other">%1$d updated</item>
+  </plurals>
+  <plurals name="gl_analyze_replaced">
+    <item quantity="one">%1$d term occurrence in the new text</item>
+    <item quantity="other">%1$d term occurrences in the new text</item>
+  </plurals>
+    <string name="gl_analyze_failed">Analysis failed. Try again.</string>
+  <plurals name="gl_analyze_failed_count">
+    <item quantity="one">%1$d failed</item>
+    <item quantity="other">%1$d failed</item>
+  </plurals>
+  <plurals name="gl_analyze_skipped_count">
+    <item quantity="one">%1$d chapter skipped</item>
+    <item quantity="other">%1$d chapters skipped</item>
+  </plurals>
+  <plurals name="gl_cand_hits">
+    <item quantity="one">%1$d mention</item>
+    <item quantity="other">%1$d mentions</item>
+  </plurals>
+  <plurals name="gl_cand_chapters">
+    <item quantity="one">%1$d chapter</item>
+    <item quantity="other">%1$d chapters</item>
+  </plurals>
 </resources>

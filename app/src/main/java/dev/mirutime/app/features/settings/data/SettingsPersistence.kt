@@ -90,6 +90,8 @@ data class PersistedSettings(
     val useJsonSchema: Boolean = false,
     val parallelEnabled: Boolean = false,
     val parallelOrder: String = "TRANSLATION_FIRST",
+    val glossaryEnabled: Boolean = true,
+    val llmGlossaryLearning: Boolean = true,
     val novelPrompts: List<NovelPrompt> = emptyList(),
     val pluginTranslation: Map<String, PluginTranslation> = emptyMap(),
     val novelTranslation: Map<String, NovelTranslation> = emptyMap(),
@@ -333,6 +335,10 @@ class SettingsStore(private val values: KeyValueStore) {
             parallelEnabled = values.getBoolean(KEY_PARALLEL_ENABLED)
                 ?: defaults.parallelEnabled,
             parallelOrder = values.getString(KEY_PARALLEL_ORDER) ?: defaults.parallelOrder,
+            glossaryEnabled = values.getBoolean(KEY_GLOSSARY_ENABLED)
+                ?: defaults.glossaryEnabled,
+            llmGlossaryLearning = values.getBoolean(KEY_LLM_GLOSSARY_LEARNING)
+                ?: defaults.llmGlossaryLearning,
             novelPrompts = values.getString(KEY_NOVEL_PROMPTS)
                 ?.let(::decodeNovelPrompts)
                 ?: defaults.novelPrompts,
@@ -459,6 +465,8 @@ class SettingsStore(private val values: KeyValueStore) {
                 KEY_USE_JSON_SCHEMA to settings.useJsonSchema,
                 KEY_PARALLEL_ENABLED to settings.parallelEnabled,
                 KEY_PARALLEL_ORDER to settings.parallelOrder,
+                KEY_GLOSSARY_ENABLED to settings.glossaryEnabled,
+                KEY_LLM_GLOSSARY_LEARNING to settings.llmGlossaryLearning,
                 KEY_NOVEL_PROMPTS to encodeNovelPrompts(settings.novelPrompts),
                 KEY_PLUGIN_TRANSLATION to encodeTranslationMap(settings.pluginTranslation),
                 KEY_NOVEL_TRANSLATION to encodeTranslationMap(settings.novelTranslation),
@@ -556,6 +564,8 @@ class SettingsStore(private val values: KeyValueStore) {
         private const val KEY_USE_JSON_SCHEMA = "TRANSLATION_USE_JSON_SCHEMA"
         private const val KEY_PARALLEL_ENABLED = "TRANSLATION_PARALLEL_ENABLED"
         private const val KEY_PARALLEL_ORDER = "TRANSLATION_PARALLEL_ORDER"
+        private const val KEY_GLOSSARY_ENABLED = "GLOSSARY_ENABLED"
+        private const val KEY_LLM_GLOSSARY_LEARNING = "GLOSSARY_LLM_LEARNING"
         private const val KEY_NOVEL_PROMPTS = "TRANSLATION_NOVEL_PROMPTS"
         private const val KEY_PLUGIN_TRANSLATION = "TRANSLATION_PLUGIN_MAP"
         private const val KEY_NOVEL_TRANSLATION = "TRANSLATION_BOOK_ENABLED_MAP"
@@ -670,10 +680,23 @@ class SettingsStore(private val values: KeyValueStore) {
             encodeRecords(map.map { (key, config) -> listOf(key) + translationFields(config) })
 
         internal fun decodeTranslationMap(raw: String): Map<String, TranslationConfig> {
-            val result = linkedMapOf<String, TranslationConfig>()
+            // Two spellings of one book (raw plugin URL and library key) used to
+            // live side by side and shadow each other. Collapse them onto the
+            // raw URL, and let a library-keyed entry win: it is what the
+            // per-book screens write, the raw one is legacy.
+            val byKey = linkedMapOf<String, TranslationConfig>()
             decodeRecords(raw).forEach { fields ->
                 if (fields.size < 11) return@forEach
-                result[fields[0]] = translationFromFields(fields.drop(1))
+                byKey[fields[0]] = translationFromFields(fields.drop(1))
+            }
+            val result = linkedMapOf<String, TranslationConfig>()
+            for ((key, config) in byKey) {
+                if (dev.mirutime.data.library.decodeLibraryBookKey(key) != null) continue
+                result[key] = config
+            }
+            for ((key, config) in byKey) {
+                if (dev.mirutime.data.library.decodeLibraryBookKey(key) == null) continue
+                result[dev.mirutime.data.library.bookKeyUrl(key)] = config
             }
             return result
         }

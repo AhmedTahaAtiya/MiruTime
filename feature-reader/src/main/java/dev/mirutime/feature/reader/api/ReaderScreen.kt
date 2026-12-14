@@ -32,6 +32,7 @@ import dev.mirutime.uikit.MiruButton
 import dev.mirutime.uikit.MiruButtonStyle
 import dev.mirutime.uikit.MiruSpace
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -49,7 +50,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -91,6 +95,9 @@ import dev.mirutime.feature.reader.ui.ReaderPanelHost
 import dev.mirutime.feature.reader.ui.ReaderStylePreviewState
 import dev.mirutime.feature.reader.ui.ReaderTap
 import dev.mirutime.feature.reader.ui.SelectionActions
+import dev.mirutime.feature.reader.ui.LocalTermTapRegistry
+import dev.mirutime.feature.reader.ui.TermHit
+import dev.mirutime.feature.reader.ui.TermTapRegistry
 import dev.mirutime.feature.reader.ui.readerBackClosesOverlay
 import dev.mirutime.feature.reader.ui.awaitReaderTap
 import dev.mirutime.feature.reader.ui.menuTapToggles
@@ -114,9 +121,12 @@ import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+
+private val EmptyGlossaryRevision = MutableStateFlow(0L)
 
 @Composable
 fun ReaderScreen(
@@ -146,6 +156,17 @@ fun ReaderScreen(
     val translations by graph.translation.state.collectAsState()
     var retranslatingChapters by remember { mutableStateOf(emptySet<Int>()) }
     val metadata by graph.translation.metadata.collectAsState()
+    val glossaryPort = graph.glossary
+    val glossaryRevision by (glossaryPort?.revisionFlow ?: EmptyGlossaryRevision).collectAsState()
+    val onTermTap: ((TermHit) -> Unit)? = remember(glossaryPort) {
+        glossaryPort?.let { port ->
+            { hit: TermHit ->
+                if (port.enabled) {
+                    port.onTermTap(hit.bookUrl, hit.chapterUrl, hit.termUid, hit.surfaceText)
+                }
+            }
+        }
+    }
     val ttsState by graph.tts.state.collectAsState()
     val ttsSettings by graph.tts.settings.collectAsState()
     val ttsCapabilities by graph.tts.capabilities.collectAsState()
@@ -220,7 +241,7 @@ fun ReaderScreen(
     // Selection actions: the reader is the only place that knows the open book,
     // so the menu handlers are bound here and handed down as one value.
     val dictionaryAvailable = remember(context) { canProcessText(context) }
-    val selectionActions = remember(context, bookUrl, onOpenTermReplace, dictionaryAvailable) {
+    val selectionActions = remember(context, bookUrl, onOpenTermReplace, glossaryPort, dictionaryAvailable) {
         SelectionActions(
             onSearch = { text -> openWebSearch(context, text) },
             onReplace = onOpenTermReplace?.let { open ->
@@ -387,6 +408,14 @@ fun ReaderScreen(
     LaunchedEffect(rulesTranslationRevision) {
         if (rulesTranslationRevision == seenTranslationRulesRevision) return@LaunchedEffect
         seenTranslationRulesRevision = rulesTranslationRevision
+        if (state.documents[state.activeChapterIndex]?.translationOnly == true) {
+            store.reloadActiveChapter(allowTranslationOnly = true)
+        }
+    }
+    var seenGlossaryRevision by remember(bookUrl) { mutableStateOf(glossaryRevision) }
+    LaunchedEffect(glossaryRevision) {
+        if (glossaryRevision == seenGlossaryRevision) return@LaunchedEffect
+        seenGlossaryRevision = glossaryRevision
         if (state.documents[state.activeChapterIndex]?.translationOnly == true) {
             store.reloadActiveChapter(allowTranslationOnly = true)
         }
@@ -963,6 +992,12 @@ fun ReaderScreen(
                 ?.mapKeys { (index, _) -> BlockId(document.chapterUrl, index) }
         }.orEmpty()
     }
+    val pagedRenderedBlocks: Map<BlockId, ReaderGlossaryBlock> = remember(activeDocument, visibleTranslations) {
+        activeDocument?.let { document ->
+            visibleTranslations[document.chapterUrl]?.renderedBlocks
+                ?.mapKeys { (index, _) -> BlockId(document.chapterUrl, index) }
+        }.orEmpty()
+    }
     val bookTitle = metadataEntry?.title ?: state.book?.title.orEmpty()
     var notificationDenied by rememberSaveable { mutableStateOf(false) }
     // API 33+ needs a runtime grant before the ongoing playback notification is
@@ -1146,44 +1181,62 @@ fun ReaderScreen(
             )
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(state.mode, style.doubleTapMenu, isManga, chromeVisible) {
-                    // With chrome shown, the full-screen content gesture layer
-                    // must not steal taps from the floating bottom buttons.
-                    if (isManga || state.mode == ReaderMode.Paged || chromeVisible) return@pointerInput
-                    // SelectionContainer sits inside this Box, so taps are read
-                    // at the Initial pass: handled short taps consume their up
-                    // before selection sees them, while long presses and drags
-                    // pass through untouched.
-                    var lastHandledTap: ReaderTap? = null
-                    awaitEachGesture {
-                        val tap = awaitReaderTap(lastHandledTap) { _, isDouble ->
-                            if (menuTapToggles(isDouble = isDouble, doubleTapMenu = style.doubleTapMenu)) {
-                                chromeVisible = !chromeVisible
+        val tapRegistry = remember { TermTapRegistry() }
+        var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+        val termHitSlopPx = with(LocalDensity.current) { 6.dp.toPx() }
+        CompositionLocalProvider(LocalTermTapRegistry provides tapRegistry) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { rootCoords = it }
+                    .pointerInput(state.mode, style.doubleTapMenu, isManga, chromeVisible, onTermTap) {
+                        // With chrome shown, the full-screen content gesture layer
+                        // must not steal taps from the floating bottom buttons.
+                        if (isManga || state.mode == ReaderMode.Paged || chromeVisible) return@pointerInput
+                        // SelectionContainer sits inside this Box, so taps are read
+                        // at the Initial pass: handled short taps consume their up
+                        // before selection sees them, while long presses and drags
+                        // pass through untouched.
+                        var lastHandledTap: ReaderTap? = null
+                        awaitEachGesture {
+                            val tap = awaitReaderTap(
+                                previousTap = lastHandledTap,
+                                onHitTest = { pos ->
+                                    val handler = onTermTap ?: return@awaitReaderTap false
+                                    val hit = tapRegistry.hitTest(pos, rootCoords, termHitSlopPx)
+                                        ?: return@awaitReaderTap false
+                                    handler(hit)
+                                    true
+                                },
+                            ) { _, isDouble ->
+                                if (menuTapToggles(isDouble = isDouble, doubleTapMenu = style.doubleTapMenu)) {
+                                    chromeVisible = !chromeVisible
+                                }
                             }
+                            // A recognized pair is closed: the next tap starts a new one.
+                            lastHandledTap = if (tap?.isDouble == true) null else tap
                         }
-                        // A recognized pair is closed: the next tap starts a new one.
-                        lastHandledTap = if (tap?.isDouble == true) null else tap
-                    }
-                },
-        ) {
-            ReaderContent(
-                state = state,
-                activeDocument = activeDocument,
-                mangaPages = mangaPages,
-                mangaStyle = mangaStyle,
-                chapterPosition = chapterPosition,
-                chapterCount = chapterCount,
-                chromeVisible = chromeVisible,
-                chapterTitle = chapterTitle,
-                displayStyle = displayStyle,
-                contentPadding = contentPadding,
-                listState = listState,
-                labelFor = labelFor,
-                pagedTranslations = pagedTranslations,
-                visibleTranslations = visibleTranslations,
+                    },
+            ) {
+                ReaderContent(
+                    state = state,
+                    activeDocument = activeDocument,
+                    mangaPages = mangaPages,
+                    mangaStyle = mangaStyle,
+                    chapterPosition = chapterPosition,
+                    chapterCount = chapterCount,
+                    chromeVisible = chromeVisible,
+                    chapterTitle = chapterTitle,
+                    displayStyle = displayStyle,
+                    contentPadding = contentPadding,
+                    listState = listState,
+                    labelFor = labelFor,
+                    pagedTranslations = pagedTranslations,
+                    pagedRenderedBlocks = pagedRenderedBlocks,
+                    glossaryRevision = glossaryRevision,
+                    bookUrl = bookUrl,
+                    onTermTap = onTermTap,
+                    visibleTranslations = visibleTranslations,
                 chapterTitles = if (mode?.chapterTitles == false) {
                     emptyMap()
                 } else {
@@ -1269,6 +1322,7 @@ fun ReaderScreen(
                     }
                 },
             )
+            }
         }
 
         if (chromeVisible && state.restorePhase == RestorePhase.Ready) {
@@ -1543,6 +1597,7 @@ fun ReaderScreen(
         onSleepTimerMinutes = graph.tts::setSleepTimer,
         onSleepTimerChapters = graph.tts::setSleepTimerChapters,
         onSleepTimerCancel = graph.tts::cancelSleepTimer,
+        glossary = glossaryPort,
         onTtsRetry = graph.tts::retry,
         onTtsToggle = toggleTts,
         onTtsHighlightChange = { enabled ->
@@ -1578,6 +1633,10 @@ private fun BoxScope.ReaderContent(
     listState: LazyListState,
     labelFor: (Int) -> String?,
     pagedTranslations: Map<BlockId, String>,
+    pagedRenderedBlocks: Map<BlockId, ReaderGlossaryBlock>,
+    glossaryRevision: Long,
+    bookUrl: String,
+    onTermTap: ((TermHit) -> Unit)?,
     visibleTranslations: Map<String, ReaderChapterTranslation>,
     chapterTitles: Map<Int, String>,
     parallel: Boolean,
@@ -1706,6 +1765,10 @@ private fun BoxScope.ReaderContent(
             chapterTitle = chapterTitle,
             translationLabel = labelFor(state.activeChapterIndex),
             translations = pagedTranslations,
+            renderedBlocks = pagedRenderedBlocks,
+            glossaryRevision = glossaryRevision,
+            bookUrl = bookUrl,
+            onTermTap = onTermTap,
             parallel = parallel,
             translationFirst = translationFirst,
             ttsHighlight = ttsHighlight,

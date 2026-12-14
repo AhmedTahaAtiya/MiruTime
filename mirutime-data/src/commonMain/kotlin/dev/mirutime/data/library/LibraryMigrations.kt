@@ -84,6 +84,33 @@ object LibraryMigrations {
         migrateV14ToV15(connection)
     }
 
+    /**
+     * Schema v16: the whole glossary feature in one step — glossaries, terms,
+     * preferred translations, variants, per-book settings, statistical
+     * candidates (carrying the target surface a book's own MT used) and
+     * extraction stamps.
+     *
+     * The only schema change after the last released version (v15), so it is a
+     * single step: v15 has no glossary table at all, nothing is copied, renamed
+     * or dropped, and no existing row is rewritten. `16.json` is the source of
+     * truth for every shape below.
+     */
+    val MIGRATION_15_16: Migration = Migration(15, 16) { connection ->
+        migrateV15ToV16(connection)
+    }
+
+    /**
+     * Schema v17: the extraction stamp becomes target-language aware. A chapter
+     * translated to a second language must learn its own terms, because terms
+     * are stored per target; the old identity would report it as already
+     * extracted. The table is rebuilt to extend the primary key; existing rows
+     * are kept with an empty target, so they never count as an extraction for
+     * any target and the chapter is relearned once.
+     */
+    val MIGRATION_16_17: Migration = Migration(16, 17) { connection ->
+        migrateV16ToV17(connection)
+    }
+
     val ALL: Array<Migration> =
         arrayOf(
             MIGRATION_6_7,
@@ -95,6 +122,8 @@ object LibraryMigrations {
             MIGRATION_12_13,
             MIGRATION_13_14,
             MIGRATION_14_15,
+            MIGRATION_15_16,
+            MIGRATION_16_17,
         )
 }
 
@@ -116,9 +145,9 @@ fun migrateBackupDatabase(
     require(toVersion == LibrarySchemaVersion) {
         "Backup migration target $toVersion is not supported (expected $LibrarySchemaVersion)"
     }
-    require(fromVersion in MinimumRestorableBackupSchemaVersion until toVersion) {
+    require(fromVersion in MinimumRestorableBackupSchemaVersion..BackupSourceSchemaVersion) {
         "Backup schema $fromVersion cannot be migrated to $toVersion " +
-            "(supported: v$MinimumRestorableBackupSchemaVersion..v${toVersion - 1})"
+            "(supported: v$MinimumRestorableBackupSchemaVersion..v$BackupSourceSchemaVersion)"
     }
 
     try {
@@ -154,18 +183,20 @@ fun migrateBackupDatabase(
 
 /**
  * Integrity + version check used while staging. Unlike
- * [verifyDatabaseSnapshot], it accepts a v6 database because the restore path
- * migrates it before verification/import.
+ * [verifyDatabaseSnapshot], it accepts a legacy v6..v15 database because the
+ * restore path migrates it before verification/import.
  */
 fun inspectBackupDatabase(databasePath: String): Int {
     BundledSQLiteDriver().open(databasePath).use { connection ->
         connection.requireIntegrity()
         val version = connection.userVersion()
-        if (version !in MinimumRestorableBackupSchemaVersion..LibrarySchemaVersion) {
+        val supported = version == LibrarySchemaVersion ||
+            version in MinimumRestorableBackupSchemaVersion..BackupSourceSchemaVersion
+        if (!supported) {
             error(
                 "Backup database schema version $version is not supported " +
-                    "(v$MinimumRestorableBackupSchemaVersion is migrated to " +
-                    "v$LibrarySchemaVersion; v$LibrarySchemaVersion is current)",
+                    "(v$MinimumRestorableBackupSchemaVersion..v$BackupSourceSchemaVersion are " +
+                    "migrated to v$LibrarySchemaVersion; v$LibrarySchemaVersion is current)",
             )
         }
         return version
@@ -182,6 +213,8 @@ private fun migrateBackupSteps(connection: SQLiteConnection, fromVersion: Int) {
     if (fromVersion < 13) migrateV12ToV13(connection)
     if (fromVersion < 14) migrateV13ToV14(connection)
     if (fromVersion < 15) migrateV14ToV15(connection)
+    if (fromVersion < 16) migrateV15ToV16(connection)
+    if (fromVersion < 17) migrateV16ToV17(connection)
 }
 
 private fun migrateV6ToV7(connection: SQLiteConnection) {
@@ -460,16 +493,135 @@ private fun migrateV14ToV15(connection: SQLiteConnection) {
 }
 
 /**
+ * Live and backup v15 -> v16 share this body so the two can never drift.
+ *
+ * v15 has no glossary table at all, so nothing is copied, renamed or dropped:
+ * the tables are created directly with their final shape and no existing row is
+ * rewritten. `16.json` is the source of truth for every shape below.
+ */
+private fun migrateV15ToV16(connection: SQLiteConnection) {
+    connection.exec(
+        "CREATE TABLE IF NOT EXISTS `glossaries` (" +
+            "`glossaryId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `uid` TEXT NOT NULL, " +
+            "`scope` TEXT NOT NULL, `bookId` INTEGER, `name` TEXT NOT NULL, `sourceLanguage` TEXT, " +
+            "`targetLanguage` TEXT, `enabled` INTEGER NOT NULL, `linkedBookUrl` TEXT, " +
+            "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+            "FOREIGN KEY(`bookId`) REFERENCES `books`(`bookId`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+    )
+    connection.exec("CREATE UNIQUE INDEX IF NOT EXISTS `index_glossaries_uid` ON `glossaries` (`uid`)")
+    connection.exec("CREATE UNIQUE INDEX IF NOT EXISTS `index_glossaries_bookId` ON `glossaries` (`bookId`)")
+    connection.exec("CREATE INDEX IF NOT EXISTS `index_glossaries_scope` ON `glossaries` (`scope`)")
+
+    connection.exec(
+        "CREATE TABLE IF NOT EXISTS `glossary_terms` (" +
+            "`termId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `glossaryId` INTEGER NOT NULL, " +
+            "`termUid` TEXT NOT NULL, `canonicalOriginal` TEXT NOT NULL, " +
+            "`normalizedOriginal` TEXT NOT NULL, `category` TEXT, `gender` TEXT, `note` TEXT, " +
+            "`caseSensitive` INTEGER NOT NULL, `ignored` INTEGER NOT NULL, `origin` TEXT NOT NULL, " +
+            "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+            "FOREIGN KEY(`glossaryId`) REFERENCES `glossaries`(`glossaryId`) " +
+            "ON UPDATE NO ACTION ON DELETE CASCADE)",
+    )
+    connection.exec(
+        "CREATE UNIQUE INDEX IF NOT EXISTS `index_glossary_terms_glossaryId_termUid` " +
+            "ON `glossary_terms` (`glossaryId`, `termUid`)",
+    )
+    connection.exec(
+        "CREATE UNIQUE INDEX IF NOT EXISTS " +
+            "`index_glossary_terms_glossaryId_normalizedOriginal_caseSensitive` " +
+            "ON `glossary_terms` (`glossaryId`, `normalizedOriginal`, `caseSensitive`)",
+    )
+    connection.exec(
+        "CREATE INDEX IF NOT EXISTS `index_glossary_terms_glossaryId_ignored` " +
+            "ON `glossary_terms` (`glossaryId`, `ignored`)",
+    )
+
+    connection.exec(
+        "CREATE TABLE IF NOT EXISTS `glossary_translations` (" +
+            "`glossaryId` INTEGER NOT NULL, `termUid` TEXT NOT NULL, `targetLang` TEXT NOT NULL, " +
+            "`preferredText` TEXT NOT NULL, `origin` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+            "PRIMARY KEY(`glossaryId`, `termUid`, `targetLang`), " +
+            "FOREIGN KEY(`glossaryId`, `termUid`) REFERENCES `glossary_terms`(`glossaryId`, `termUid`) " +
+            "ON UPDATE NO ACTION ON DELETE CASCADE)",
+    )
+    connection.exec(
+        "CREATE INDEX IF NOT EXISTS `index_glossary_translations_glossaryId_targetLang` " +
+            "ON `glossary_translations` (`glossaryId`, `targetLang`)",
+    )
+
+    connection.exec(
+        "CREATE TABLE IF NOT EXISTS `glossary_variants` (" +
+            "`glossaryId` INTEGER NOT NULL, `termUid` TEXT NOT NULL, `targetLang` TEXT NOT NULL, " +
+            "`text` TEXT NOT NULL, `origin` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+            "PRIMARY KEY(`glossaryId`, `termUid`, `targetLang`, `text`), " +
+            "FOREIGN KEY(`glossaryId`, `termUid`) REFERENCES `glossary_terms`(`glossaryId`, `termUid`) " +
+            "ON UPDATE NO ACTION ON DELETE CASCADE)",
+    )
+    connection.exec(
+        "CREATE INDEX IF NOT EXISTS `index_glossary_variants_glossaryId_termUid_targetLang` " +
+            "ON `glossary_variants` (`glossaryId`, `termUid`, `targetLang`)",
+    )
+
+    connection.exec(
+        "CREATE TABLE IF NOT EXISTS `glossary_book_settings` (" +
+            "`bookId` INTEGER NOT NULL, `enabledOverride` INTEGER, " +
+            "`showOriginalMode` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`bookId`), " +
+            "FOREIGN KEY(`bookId`) REFERENCES `books`(`bookId`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+    )
+
+    connection.exec(
+        "CREATE TABLE IF NOT EXISTS `glossary_candidates` (" +
+            "`bookId` INTEGER NOT NULL, `source` TEXT NOT NULL, `count` INTEGER NOT NULL, " +
+            "`chapters` INTEGER NOT NULL, `category` TEXT, `translation` TEXT, " +
+            "`targetLang` TEXT, `variantsJson` TEXT, `scannedAt` INTEGER NOT NULL, " +
+            "PRIMARY KEY(`bookId`, `source`), " +
+            "FOREIGN KEY(`bookId`) REFERENCES `books`(`bookId`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+    )
+
+    connection.exec(
+        "CREATE TABLE IF NOT EXISTS `glossary_extractions` (" +
+            "`chapterId` INTEGER NOT NULL, `bodySha256` TEXT NOT NULL, `provider` TEXT NOT NULL, " +
+            "`model` TEXT NOT NULL, `termsCount` INTEGER NOT NULL, `extractedAt` INTEGER NOT NULL, " +
+            "`contractVersion` INTEGER NOT NULL, " +
+            "PRIMARY KEY(`chapterId`, `bodySha256`, `provider`, `model`))",
+    )
+}
+
+/**
+ * Live and backup v16 -> v17: rebuild `glossary_extractions` with `targetLang`
+ * in the primary key. Old rows are copied with an empty target so they never
+ * match a real extraction; the chapter is relearned once for the active target.
+ */
+private fun migrateV16ToV17(connection: SQLiteConnection) {
+    connection.exec(
+        "CREATE TABLE IF NOT EXISTS `glossary_extractions_v17` (" +
+            "`chapterId` INTEGER NOT NULL, `bodySha256` TEXT NOT NULL, `provider` TEXT NOT NULL, " +
+            "`model` TEXT NOT NULL, `targetLang` TEXT NOT NULL, `termsCount` INTEGER NOT NULL, " +
+            "`extractedAt` INTEGER NOT NULL, `contractVersion` INTEGER NOT NULL, " +
+            "PRIMARY KEY(`chapterId`, `bodySha256`, `provider`, `model`, `targetLang`))",
+    )
+    connection.exec(
+        "INSERT OR IGNORE INTO `glossary_extractions_v17` " +
+            "(`chapterId`, `bodySha256`, `provider`, `model`, `targetLang`, " +
+            "`termsCount`, `extractedAt`, `contractVersion`) " +
+            "SELECT `chapterId`, `bodySha256`, `provider`, `model`, '', " +
+            "`termsCount`, `extractedAt`, `contractVersion` FROM `glossary_extractions`",
+    )
+    connection.exec("DROP TABLE `glossary_extractions`")
+    connection.exec("ALTER TABLE `glossary_extractions_v17` RENAME TO `glossary_extractions`")
+}
+
+/**
  * Room refuses to open a migrated file whose `room_master_table` still carries
  * an older hash. The live import opens the staged database through Room, so the
- * migrator publishes the current identity itself. `15.json` is the source of
+ * migrator publishes the current identity itself. `16.json` is the source of
  * truth.
  */
 private fun updateRoomIdentity(connection: SQLiteConnection) {
     if (!connection.tableExists("room_master_table")) return
     connection.exec(
         "INSERT OR REPLACE INTO room_master_table (id, identity_hash) " +
-            "VALUES (42, '$V15_IDENTITY_HASH')",
+            "VALUES (42, '$V17_IDENTITY_HASH')",
     )
 }
 
@@ -569,6 +721,37 @@ internal fun verifyRestoredDatabase(connection: SQLiteConnection, expectedVersio
             }
         }
     }
+    REQUIRED_V16_TABLES.forEach { table ->
+        if (!connection.tableExists(table)) {
+            error("Migrated database is missing table $table")
+        }
+    }
+    REQUIRED_V16_COLUMNS.forEach { (table, columns) ->
+        val actual = connection.columns(table)
+        columns.forEach { column ->
+            if (column !in actual) {
+                error("Migrated database is missing column $table.$column")
+            }
+        }
+    }
+    REQUIRED_V16_UNIQUE_INDEXES.forEach { (index, table) ->
+        if (!connection.uniqueIndexExists(index, table)) {
+            error("Migrated database is missing unique index $index on $table")
+        }
+    }
+    REQUIRED_V16_INDEXES.forEach { (index, table) ->
+        if (!connection.indexExists(index, table)) {
+            error("Migrated database is missing index $index on $table")
+        }
+    }
+    REQUIRED_V17_COLUMNS.forEach { (table, columns) ->
+        val actual = connection.columns(table)
+        columns.forEach { column ->
+            if (column !in actual) {
+                error("Migrated database is missing column $table.$column")
+            }
+        }
+    }
 }
 
 private const val V9_IDENTITY_HASH = "117dd4519b1602322a7e187aa9956185"
@@ -576,6 +759,8 @@ private const val V10_IDENTITY_HASH = "5290005f22d81a551a46b9dd80932d07"
 private const val V11_IDENTITY_HASH = "a2fd3b84ea24a48d3ef9e35e589a2271"
 private const val V12_IDENTITY_HASH = "0eb1c3b620a09fa57dfa6c2adfb95bb0"
 private const val V15_IDENTITY_HASH = "eda5efe50696938c4593af4313d3ee3e"
+private const val V16_IDENTITY_HASH = "12f575259e1774dd79844f6fc8eddf55"
+private const val V17_IDENTITY_HASH = "47566497aed11e64e2a3a9f69cbbd1ee"
 
 private val REQUIRED_V7_TABLES = listOf(
     "books",
@@ -646,6 +831,49 @@ private val REQUIRED_V14_COLUMNS = mapOf(
 private val REQUIRED_V15_COLUMNS = mapOf(
     "book_translations" to listOf("genresJson", "genresSourceJson"),
 )
+
+private val REQUIRED_V16_TABLES = listOf(
+    "glossaries",
+    "glossary_book_settings",
+    "glossary_terms",
+    "glossary_translations",
+    "glossary_variants",
+    "glossary_candidates",
+    "glossary_extractions",
+)
+
+private val REQUIRED_V16_COLUMNS = mapOf(
+    "glossaries" to listOf("linkedBookUrl"),
+    "glossary_extractions" to listOf("contractVersion"),
+    "glossary_terms" to listOf("ignored", "origin", "gender", "note"),
+    "glossary_translations" to listOf("origin"),
+    "glossary_variants" to listOf("text"),
+    "glossary_candidates" to listOf("translation", "targetLang", "variantsJson"),
+)
+
+private val REQUIRED_V16_UNIQUE_INDEXES = mapOf(
+    "index_glossaries_uid" to "glossaries",
+    "index_glossaries_bookId" to "glossaries",
+    "index_glossary_terms_glossaryId_termUid" to "glossary_terms",
+    "index_glossary_terms_glossaryId_normalizedOriginal_caseSensitive" to "glossary_terms",
+)
+
+private val REQUIRED_V16_INDEXES = mapOf(
+    "index_glossaries_scope" to "glossaries",
+    "index_glossary_terms_glossaryId_ignored" to "glossary_terms",
+    "index_glossary_translations_glossaryId_targetLang" to "glossary_translations",
+    "index_glossary_variants_glossaryId_termUid_targetLang" to "glossary_variants",
+)
+
+private val REQUIRED_V17_COLUMNS = mapOf(
+    "glossary_extractions" to listOf("targetLang"),
+)
+
+/**
+ * Last schema version ever released to users; the only restore source that is
+ * not the current version.
+ */
+private const val BackupSourceSchemaVersion = 16
 
 private fun SQLiteConnection.exec(sql: String) {
     prepare(sql).use { it.step() }

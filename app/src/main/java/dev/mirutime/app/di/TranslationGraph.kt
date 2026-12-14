@@ -16,6 +16,7 @@ import dev.mirutime.core.api.SUPPORTED_PLUGIN_API
 import dev.mirutime.core.network.PluginHttpClient
 import dev.mirutime.core.network.cf.CfGate
 import dev.mirutime.translator.CoreTranslationHttpClient
+import dev.mirutime.translator.ProviderId
 import dev.mirutime.translator.TranslationManager
 import dev.mirutime.translator.TranslationManagerImpl
 import io.ktor.client.engine.HttpClientEngine
@@ -45,6 +46,11 @@ class TranslationGraph(context: Context, gate: CfGate, engine: HttpClientEngine)
                 logger = MiruCoreLogger,
                 engine = engine,
                 gate = gate,
+                // A non-streaming LLM answer arrives in one silent read: the
+                // plugin default of 10s cut every chapter that took longer,
+                // leaving only "Network" failures. withProviderTimeout still
+                // bounds the whole call.
+                socketTimeoutMillis = 180_000,
             ),
             sourceId = SOURCE_ID,
             // One transport guard covers batch, metadata, title and detection:
@@ -94,6 +100,16 @@ class TranslationGraph(context: Context, gate: CfGate, engine: HttpClientEngine)
                 }
             }
         }
+
+    /**
+     * Whether the provider has at least one configured key. Resolved through
+     * the same provider configs the manager uses: a config exists for every
+     * provider, so its presence alone means nothing.
+     */
+    fun hasApiKey(provider: ProviderId): Boolean =
+        resolveProviderConfigs(settingsSnapshot())
+            .firstOrNull { it.provider == provider }
+            ?.apiKeys?.isNotEmpty() == true
 }
 
 private fun settingsSnapshot() = TranslationSettingsSnapshot(

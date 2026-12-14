@@ -127,6 +127,7 @@ class DownloadTranslationRunner(
                 chapterUrl = chapter.url,
                 html = html,
                 config = config,
+                canonicalBookId = book.bookId,
             )
             if (request == null) {
                 // Nothing textual (image-only or empty parse); not an error and

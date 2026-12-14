@@ -359,10 +359,12 @@ internal fun ReaderFeed(
                     // A provider may return an empty string for a block; paged
                     // and TTS already fall back to the original there, and feed
                     // must not paint a blank paragraph either.
-                    val translated = translations[entry.block.id.chapterUrl]
+                    val chapterTranslation = translations[entry.block.id.chapterUrl]
+                    val translated = chapterTranslation
                         ?.translations
                         ?.get(entry.block.id.index)
                         ?.takeIf { it.isNotBlank() }
+                    val glossaryBlock = chapterTranslation?.renderedBlocks?.get(entry.block.id.index)
                     ReaderBlockView(
                         block = entry.block,
                         style = style,
@@ -372,6 +374,8 @@ internal fun ReaderFeed(
                         ttsHighlight = ttsHighlight,
                         selectionActions = selectionActions,
                         bleed = maxOf(startPadding, endPadding),
+                        glossaryBlock = glossaryBlock,
+                        bookUrl = state.book?.bookUrl.orEmpty(),
                     )
                 }
                 is FeedEntry.Gap -> {

@@ -1989,6 +1989,143 @@ class TtsControllerTest {
         assertFalse(controller.isHandoffPending)
         assertFalse(controller.playHandoff(multiBlockDoc, mapOf(0 to "Перевод ноль.", 1 to "Перевод один.")))
     }
+
+    @Test
+    fun `refreshTranslations while Paused updates chunks silently without speaking`() = runTest {
+        val engine = FakeEngine()
+        val controller = TtsController(
+            engine = engine,
+            scope = this,
+            sessions = InMemoryTtsSessionStore(),
+            settingsStore = InMemoryTtsSettingsStore(TtsSettings(autoNextChapter = false)),
+        )
+        val chUrl = "local://book#chapter=1"
+        val doc = ReaderDocument(
+            bookUrl = "local://book",
+            chapterUrl = chUrl,
+            chapterIndex = 1,
+            title = "Ch 1",
+            blocks = listOf(
+                ReaderBlock(BlockId(chUrl, 0), BlockKind.Paragraph, "Raw zero."),
+                ReaderBlock(BlockId(chUrl, 1), BlockKind.Paragraph, "Raw one."),
+            ),
+        )
+        controller.play(doc, mapOf(0 to "Old zero.", 1 to "Old one."), language = TtsLanguage.Translation)
+        controller.pause()
+        val speaksAfterPause = engine.spokenTexts.size
+
+        controller.refreshTranslations(
+            document = doc,
+            translations = mapOf(0 to "New zero.", 1 to "New one."),
+            language = TtsLanguage.Translation,
+        )
+
+        assertEquals(TtsStatus.Paused, controller.state.value.status)
+        assertEquals(speaksAfterPause, engine.spokenTexts.size)
+        controller.resume()
+        assertEquals(listOf("New zero.", "New one."), engine.spokenTexts.drop(speaksAfterPause))
+    }
+
+    @Test
+    fun `refreshTranslations while Playing preserves unchanged current chunk and reprimes next chunk`() = runTest {
+        val engine = FakeEngine()
+        val controller = TtsController(
+            engine = engine,
+            scope = this,
+            sessions = InMemoryTtsSessionStore(),
+            settingsStore = InMemoryTtsSettingsStore(TtsSettings(autoNextChapter = false)),
+        )
+        val chUrl = "local://book#chapter=1"
+        val doc = ReaderDocument(
+            bookUrl = "local://book",
+            chapterUrl = chUrl,
+            chapterIndex = 1,
+            title = "Ch 1",
+            blocks = listOf(
+                ReaderBlock(BlockId(chUrl, 0), BlockKind.Paragraph, "Orig 0."),
+                ReaderBlock(BlockId(chUrl, 1), BlockKind.Paragraph, "Orig 1."),
+            ),
+        )
+        controller.play(doc, mapOf(0 to "Keep zero.", 1 to "Old one."), language = TtsLanguage.Translation)
+        val firstId = engine.spoken[0]
+        val spokenBeforeRefresh = engine.spokenTexts.size
+
+        controller.refreshTranslations(
+            document = doc,
+            translations = mapOf(0 to "Keep zero.", 1 to "Updated one."),
+            language = TtsLanguage.Translation,
+        )
+        assertEquals(TtsStatus.Playing, controller.state.value.status)
+        assertEquals(spokenBeforeRefresh, engine.spokenTexts.size)
+
+        engine.listener?.onDone(firstId)
+        assertEquals("Updated one.", engine.spokenTexts.last())
+        assertTrue(engine.flushFlags.last())
+    }
+
+    @Test
+    fun `refreshTranslations while Playing re-speaks immediately when current chunk changed`() = runTest {
+        val engine = FakeEngine()
+        val controller = TtsController(
+            engine = engine,
+            scope = this,
+            sessions = InMemoryTtsSessionStore(),
+            settingsStore = InMemoryTtsSettingsStore(TtsSettings(autoNextChapter = false)),
+        )
+        val chUrl = "local://book#chapter=1"
+        val doc = ReaderDocument(
+            bookUrl = "local://book",
+            chapterUrl = chUrl,
+            chapterIndex = 1,
+            title = "Ch 1",
+            blocks = listOf(
+                ReaderBlock(BlockId(chUrl, 0), BlockKind.Paragraph, "Orig 0."),
+            ),
+        )
+        controller.play(doc, mapOf(0 to "Before edit."), language = TtsLanguage.Translation)
+        controller.refreshTranslations(
+            document = doc,
+            translations = mapOf(0 to "After edit."),
+            language = TtsLanguage.Translation,
+        )
+        assertEquals("After edit.", engine.spokenTexts.last())
+        assertTrue(engine.flushFlags.last())
+    }
+
+    @Test
+    fun `refreshTranslations while Playing stops stale queued lookahead when chapter shrinks to end`() = runTest {
+        val engine = FakeEngine()
+        val controller = TtsController(
+            engine = engine,
+            scope = this,
+            sessions = InMemoryTtsSessionStore(),
+            settingsStore = InMemoryTtsSettingsStore(TtsSettings(autoNextChapter = false)),
+        )
+        val chUrl = "local://book#chapter=1"
+        val doc = ReaderDocument(
+            bookUrl = "local://book",
+            chapterUrl = chUrl,
+            chapterIndex = 1,
+            title = "Ch 1",
+            blocks = listOf(
+                ReaderBlock(BlockId(chUrl, 0), BlockKind.Paragraph, "Orig 0."),
+                ReaderBlock(BlockId(chUrl, 1), BlockKind.Paragraph, "Orig 1."),
+            ),
+        )
+        controller.play(doc, mapOf(0 to "Keep zero.", 1 to "Queued one."), language = TtsLanguage.Translation)
+        val firstId = engine.spoken[0]
+        val stopsBefore = engine.stops
+
+        controller.refreshTranslations(
+            document = doc.copy(blocks = doc.blocks.take(1)),
+            translations = mapOf(0 to "Keep zero."),
+            language = TtsLanguage.Translation,
+        )
+        engine.listener?.onDone(firstId)
+
+        assertTrue(engine.stops > stopsBefore)
+        assertEquals(TtsStatus.Idle, controller.state.value.status)
+    }
 }
 
 private class FakeVoicePreviewer : TtsVoicePreviewer {

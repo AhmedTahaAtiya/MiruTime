@@ -152,7 +152,9 @@ class PageTranslationConfigTest {
     }
 
     @Test
-    fun novelBlankSideInheritsFromTheNextEnabledLevel() {
+    fun novelBlankProviderUsesTheGlobalProvider() {
+        // A blank provider on an enabled novel is the UI's "Global — <service>"
+        // option; the plugin's provider must not capture it.
         val config = resolve(
             novel = TranslationConfig(enabled = true, source = "ja"),
             plugin = TranslationConfig(
@@ -165,7 +167,7 @@ class PageTranslationConfigTest {
 
         assertEquals("ja", config?.source?.value)
         assertEquals("ko", config?.target?.value)
-        assertEquals(ProviderId.DEEPL, config?.provider)
+        assertEquals(ProviderId.GOOGLE_PA, config?.provider)
     }
 
     @Test

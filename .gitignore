@@ -65,3 +65,4 @@ tools/simulate-new-chapters.sh
 /manga-vision/.kotlin
 /manga-vision/.cxx
 /app/manga/release
+/core-glossary/build

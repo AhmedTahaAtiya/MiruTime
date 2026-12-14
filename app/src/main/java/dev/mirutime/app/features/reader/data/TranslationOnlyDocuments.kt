@@ -6,15 +6,19 @@ import dev.mirutime.app.features.reader.document.BlockKind
 import dev.mirutime.app.features.reader.document.ReaderBlock
 import dev.mirutime.app.features.reader.document.ReaderDocument
 import dev.mirutime.app.features.reader.document.SentenceSplitter
+import dev.mirutime.app.features.settings.data.AppSettings
 import dev.mirutime.core.log.MiruLog
 import dev.mirutime.core.text.RegexRuleTarget
 import dev.mirutime.core.text.applyRulesFor
 import dev.mirutime.data.library.BookEntity
 import dev.mirutime.data.library.ChapterEntity
 import dev.mirutime.data.library.ChapterTranslationEntity
+import dev.mirutime.data.library.GlossaryRepository
 import dev.mirutime.data.library.LibraryRepository
 import dev.mirutime.data.library.TranslationBlockEntity
 import dev.mirutime.feature.reader.api.ReaderTextRules
+import dev.mirutime.glossary.GlossaryTextResolver
+import dev.mirutime.glossary.TranslatedTermSpan
 import dev.mirutime.translator.LanguageCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -84,13 +88,21 @@ internal class TranslationOnlyDocuments(
     private val clean: (String, List<TranslationBlockEntity>) -> List<TranslationBlockEntity> =
         ::cleanTranslationOnlyBlocks,
     private val textRules: ReaderTextRules = AppReaderTextRules(),
+    private val glossaryRepository: GlossaryRepository? = null,
+    private val isGlossaryEnabled: () -> Boolean = { AppSettings.glossaryEnabled },
 ) {
-    constructor(library: LibraryRepository) : this(
+    constructor(
+        library: LibraryRepository,
+        glossaryRepository: GlossaryRepository? = null,
+        isGlossaryEnabled: () -> Boolean = { AppSettings.glossaryEnabled },
+    ) : this(
         bookById = { library.book(it) },
         bookIdByUrl = library::bookIdByUrlUnique,
         chapterByIndex = library::chapterByIndex,
         latest = library::latestCompleteChapterTranslation,
         blocks = library::translationBlocks,
+        glossaryRepository = glossaryRepository,
+        isGlossaryEnabled = isGlossaryEnabled,
     )
 
     suspend fun load(
@@ -112,8 +124,34 @@ internal class TranslationOnlyDocuments(
         val row = latest(chapter.chapterId, sourceCode, targetCode, provider) ?: return null
         val rawBlocks = blocks(row.translationId)
         if (rawBlocks.isEmpty()) return null
+        val resolvedRawBlocks = if (
+            isGlossaryEnabled() &&
+            glossaryRepository != null &&
+            glossaryRepository.isGlossaryEnabledForBook(bookId)
+        ) {
+            val snapshot = glossaryRepository.buildEffectiveSnapshot(bookId, targetCode)
+            if (snapshot.entries.isEmpty()) {
+                rawBlocks
+            } else {
+                val showMode = bookShowOriginalMode(glossaryRepository, bookId)
+                val inputs = rawBlocks.associate { block ->
+                    block.blockIndex to (block.translatedText to emptyList<TranslatedTermSpan>())
+                }
+                val resolved = GlossaryTextResolver.resolveChapter(
+                    blocks = inputs,
+                    snapshot = snapshot,
+                    showOriginalMode = showMode,
+                    targetLang = targetCode,
+                )
+                rawBlocks.map { block ->
+                    block.copy(translatedText = resolved[block.blockIndex]?.plainText ?: block.translatedText)
+                }
+            }
+        } else {
+            rawBlocks
+        }
         return withContext(Dispatchers.Default) {
-            val cleanedBlocks = clean(bookUrl, rawBlocks)
+            val cleanedBlocks = clean(bookUrl, resolvedRawBlocks)
             val title = applyRulesFor(
                 textRules.effectiveRules(bookUrl),
                 chapter.title,

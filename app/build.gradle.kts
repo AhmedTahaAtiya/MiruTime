@@ -194,6 +194,7 @@ dependencies {
     androidTestImplementation(libs.kotlinx.coroutines.test)
     // Monorepo project dependencies (was JitPack until the migration).
     implementation(project(":core-reader-model"))
+    implementation(project(":core-glossary"))
     implementation(project(":mirutime-core"))
     implementation(project(":mirutime-data"))
     implementation(project(":translator"))

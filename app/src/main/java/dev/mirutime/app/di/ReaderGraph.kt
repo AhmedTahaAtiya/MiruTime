@@ -3,6 +3,7 @@ package dev.mirutime.app.di
 import android.content.Context
 import dev.mirutime.app.features.book.data.BookDataProvider
 import dev.mirutime.app.features.reader.data.AppReaderAssetPort
+import dev.mirutime.app.features.reader.data.AppReaderGlossaryPort
 import dev.mirutime.app.features.reader.data.AppReaderSettingsPort
 import dev.mirutime.app.features.reader.data.AppReaderTranslationPort
 import dev.mirutime.app.features.reader.data.ChapterRetranslator
@@ -32,6 +33,7 @@ import dev.mirutime.feature.reader.session.ReaderSessionStore
 import dev.mirutime.feature.reader.session.TtsChapterCoordinator
 import dev.mirutime.feature.reader.ui.ReaderFontCatalog
 import dev.mirutime.app.features.translation.data.ChapterTranslationPlanner
+import dev.mirutime.app.features.translation.data.GlossaryTranslationCoordinator
 import dev.mirutime.app.features.translation.data.MetadataTranslationController
 import dev.mirutime.app.features.manga.MangaArtifacts
 import dev.mirutime.app.features.reader.document.mangaPages
@@ -46,7 +48,11 @@ import dev.mirutime.app.features.translation.data.RoomTranslationCache
 import dev.mirutime.app.features.translation.data.TranslationController
 import dev.mirutime.app.features.translation.domain.ManagerTranslationEngine
 import dev.mirutime.app.features.translation.domain.TranslationEngine
+import dev.mirutime.data.library.GlossaryRepository
 import dev.mirutime.data.library.LibraryRepository
+import dev.mirutime.app.features.glossary.data.GlossaryAnalysis
+import dev.mirutime.app.features.translation.data.ChapterBulkTranslator
+import dev.mirutime.glossary.GlossaryAutomatonCache
 import dev.mirutime.feature.tts.AndroidTtsEngine
 import dev.mirutime.feature.tts.AndroidTtsVoicePreviewer
 import dev.mirutime.feature.tts.PrefsTtsSessionStore
@@ -65,7 +71,7 @@ import kotlinx.coroutines.launch
 // chapter text; tests pass a fake explicitly.
 class ReaderGraph(
     context: Context,
-    bookProvider: BookDataProvider,
+    private val bookProvider: BookDataProvider,
     private val libraryRepository: LibraryRepository? = null,
     private val imageHeaders: (String) -> Map<String, String> = { emptyMap() },
     // Page bytes for the tiled manga viewer (the app owns the network client).
@@ -78,11 +84,14 @@ class ReaderGraph(
     plainEngine: HttpClientEngine,
     // Shared with the importer: one bound isolated renderer for the app.
     private val pdfPageRenderer: PdfPageRenderer? = null,
+    private val glossaryRepository: GlossaryRepository? = null,
+    glossaryAutomatonCache: GlossaryAutomatonCache = GlossaryAutomatonCache(),
 ) : ReaderUiGraph {
     private val appContext = context.applicationContext
     // Data work (parsing, disk, translation) and UI/TTS work have different
     // thread contracts: keep them in separate scopes.
     private val dataScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    internal val backgroundScope: CoroutineScope get() = dataScope
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val translationGraph = TranslationGraph(appContext, cfGate, plainEngine)
 
@@ -91,7 +100,30 @@ class ReaderGraph(
         dataScope.launch { ReaderFontCatalog.load() }
     }
 
-    private val translationOnlyDocuments = libraryRepository?.let(::TranslationOnlyDocuments)
+    private val translationOnlyDocuments = libraryRepository?.let { repo ->
+        TranslationOnlyDocuments(repo, glossaryRepository = glossaryRepository)
+    }
+    /**
+     * Book-wide LLM analysis reuses the ordinary chapter translation, so the
+     * extraction appendix runs with its usual context. Null in tests that do
+     * not wire the library or the glossary repository.
+     */
+    val glossaryAnalysis: GlossaryAnalysis? by lazy {
+        val library = libraryRepository ?: return@lazy null
+        val glossary = glossaryRepository ?: return@lazy null
+        GlossaryAnalysis(
+            library = library,
+            glossary = glossary,
+            bulk = ChapterBulkTranslator(
+                provider = bookProvider,
+                controller = translations,
+                loadDocument = repository::documentForTranslation,
+            ),
+            controller = translations,
+            filesDir = appContext.filesDir.absolutePath,
+        )
+    }
+
     val repository: ReaderRepository = DefaultReaderRepository(
         provider = bookProvider,
         library = libraryRepository,
@@ -123,14 +155,36 @@ class ReaderGraph(
             )
         }
 
-    val translationEngine: TranslationEngine = ManagerTranslationEngine { translationGraph.manager }
-    private val translationCache = libraryRepository?.let(::RoomTranslationCache)
+    private val baseTranslationEngine: TranslationEngine =
+        ManagerTranslationEngine { translationGraph.manager }
+    val translationEngine: TranslationEngine =
+        if (libraryRepository != null && glossaryRepository != null) {
+            GlossaryTranslationCoordinator(
+                delegate = baseTranslationEngine,
+                library = libraryRepository,
+                glossaryRepository = glossaryRepository,
+                automatonCache = glossaryAutomatonCache,
+            )
+        } else {
+            baseTranslationEngine
+        }
+    private val translationCache = libraryRepository?.let { repo ->
+        RoomTranslationCache(repo)
+    }
     val translations = TranslationController(translationEngine, dataScope, translationCache)
     val metadataTranslations = MetadataTranslationController(
-        engine = translationEngine,
+        engine = baseTranslationEngine,
         scope = dataScope,
         store = libraryRepository?.let(::RoomMetadataTranslationStore),
     )
+    internal val appGlossary: AppReaderGlossaryPort? = glossaryRepository?.let { repo ->
+        AppReaderGlossaryPort(
+            glossaryRepository = repo,
+            libraryRepository = libraryRepository,
+            scope = dataScope,
+        )
+    }
+    override val glossary: dev.mirutime.feature.reader.api.ReaderGlossaryPort? = appGlossary
     override val translation: ReaderTranslationPort = AppReaderTranslationPort(
         controller = translations,
         metadataController = metadataTranslations,
@@ -145,6 +199,9 @@ class ReaderGraph(
         ),
         scope = dataScope,
         context = appContext,
+        libraryRepository = libraryRepository,
+        glossaryRepository = glossaryRepository,
+        glossaryPort = appGlossary,
     )
     val sessionTracker = newSessionTracker(ReadingSessionTracker.KIND_READING)
     override val ttsSessionTracker = newSessionTracker(ReadingSessionTracker.KIND_TTS)

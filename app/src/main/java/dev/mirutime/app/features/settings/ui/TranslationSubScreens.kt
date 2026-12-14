@@ -39,11 +39,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.mirutime.app.R
+import dev.mirutime.app.MiruApp
 import dev.mirutime.uikit.LocalMiruExtraColors
 import dev.mirutime.uikit.MiruIconButton
 import dev.mirutime.uikit.MiruPairButton
@@ -72,6 +74,8 @@ import dev.mirutime.app.features.settings.data.PluginTranslation
 import dev.mirutime.app.features.settings.data.SettingsLanguages
 import dev.mirutime.app.features.settings.data.TranslationConfig
 import dev.mirutime.app.features.settings.data.TranslationPair
+import dev.mirutime.app.features.translation.ui.TitleItem
+import dev.mirutime.app.features.translation.ui.rememberStoredBookTitles
 import dev.mirutime.uikit.MiruSearchBar
 import dev.mirutime.uikit.MiruTextField
 
@@ -300,11 +304,21 @@ fun NovelTranslationScreen(
     provider: LibraryDataProvider,
 ) {
     val s = AppSettings
+    val context = LocalContext.current
+    val app = remember(context) { context.applicationContext as MiruApp }
     var books by remember { mutableStateOf<List<LibraryBook>?>(null) }
     var editing by remember { mutableStateOf<LibraryBook?>(null) }
     LaunchedEffect(provider) {
         books = provider.books()
     }
+    // A FULL-translated book is listed under its translated title, like the
+    // library; the pair/status line below it stays as it is.
+    val titles = rememberStoredBookTitles(
+        controller = app.readerGraph.metadataTranslations,
+        items = remember(books) {
+            books.orEmpty().map { TitleItem(it.bookKey, it.title) }
+        },
+    )
 
     SettingsPage(contentPadding) {
         item(key = "list") {
@@ -319,9 +333,9 @@ fun NovelTranslationScreen(
                 } else {
                     list.forEachIndexed { index, book ->
                         if (index > 0) MiruRowDivider()
-                        val config = s.novelTranslation[book.bookKey] ?: NovelTranslation()
+                        val config = s.novelTranslationFor(book.bookKey) ?: NovelTranslation()
                         SettingsValueRow(
-                            title = book.title,
+                            title = titles[book.bookKey] ?: book.title,
                             // Enabled rows preview the effective pair: an
                             // empty side shows the global value it inherits.
                             subtitle = if (config.enabled) {
@@ -392,7 +406,7 @@ fun PluginTranslationSheet(pluginId: String, name: String, onClose: () -> Unit) 
 @Composable
 private fun NovelTranslationSheet(bookUrl: String, name: String, onClose: () -> Unit) {
     val s = AppSettings
-    var config by remember { mutableStateOf(s.novelTranslation[bookUrl] ?: s.novelTranslation[dev.mirutime.data.library.bookKeyUrl(bookUrl)] ?: TranslationConfig()) }
+    var config by remember { mutableStateOf(s.novelTranslationFor(bookUrl) ?: TranslationConfig()) }
 
     AppBottomSheet(
         title = name,
@@ -401,7 +415,7 @@ private fun NovelTranslationSheet(bookUrl: String, name: String, onClose: () -> 
         doneLabel = stringResource(R.string.st_save),
         doneEnabled = isTranslationSaveEnabled(config),
         onDone = {
-            s.novelTranslation[bookUrl] = config
+            s.setNovelTranslation(bookUrl, config)
             onClose()
         },
     ) {
@@ -448,7 +462,12 @@ internal fun TranslationPairControls(
         uiLanguageName(effectiveTarget)
     }
 
-    SheetSection(title = sectionTitle ?: stringResource(R.string.st_pt_pair)) {
+    SheetSection(
+        title = sectionTitle ?: stringResource(R.string.st_pt_pair),
+        // The global pair is the screen's primary control; the per-novel and
+        // per-plugin editors keep the collapsed summary behaviour.
+        initiallyExpanded = isGlobal,
+    ) {
         // One card with two equal halves: the caption lives inside its own
         // half, so the two language windows always line up.
         Row(

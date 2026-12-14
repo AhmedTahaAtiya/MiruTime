@@ -1,6 +1,8 @@
 package dev.mirutime.data.library
 
 import androidx.room3.withWriteTransaction
+import dev.mirutime.glossary.GlossaryScope
+import dev.mirutime.glossary.TranslationOrigin
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -80,6 +82,8 @@ data class LibraryImportReport(
  * [preservedCovers] are existing user-override covers whose file must not be
  * overwritten by the backup.
  * [importCachedBodies] also restores cached plugin bodies (pages stay local-only).
+ * [filePathFor] rebases absolute cache paths (chapter bodies, local-book copies)
+ * that were stored under the archiving install's `files/` root.
  */
 suspend fun LibraryDatabase.importLibraryBackup(
     source: LibraryDao,
@@ -87,20 +91,25 @@ suspend fun LibraryDatabase.importLibraryBackup(
     importCachedBodies: Boolean = false,
     coverPathFor: (oldBookId: Long, newBookId: Long, oldPath: String?) -> String? =
         { _, _, path -> path },
+    filePathFor: (String) -> String = { it },
     journalId: Long? = null,
     journalNow: Long = 0L,
     onBookKeyRewritten: suspend (oldUrl: String, newUrl: String) -> Unit = { _, _ -> },
     repair: suspend () -> Unit = {},
     onCommitted: suspend (LibraryImportReport) -> Unit = {},
+    sourceGlossary: GlossaryDao? = null,
 ): LibraryImportReport {
     val rewrites = mutableListOf<Pair<String, String>>()
     val report = withWriteTransaction {
         importLibraryBackupRows(
             source = source,
             target = libraryDao(),
+            sourceGlossary = sourceGlossary,
+            targetGlossary = glossaryDao(),
             pageSize = pageSize,
             importCachedBodies = importCachedBodies,
             coverPathFor = coverPathFor,
+            filePathFor = filePathFor,
             journalId = journalId,
             journalNow = journalNow,
             rewrites = rewrites,
@@ -140,9 +149,12 @@ private suspend fun runIgnoringFailure(block: suspend () -> Unit) {
 private suspend fun importLibraryBackupRows(
     source: LibraryDao,
     target: LibraryDao,
+    sourceGlossary: GlossaryDao?,
+    targetGlossary: GlossaryDao,
     pageSize: Int,
     importCachedBodies: Boolean,
     coverPathFor: (Long, Long, String?) -> String?,
+    filePathFor: (String) -> String,
     journalId: Long?,
     journalNow: Long,
     rewrites: MutableList<Pair<String, String>>,
@@ -345,7 +357,7 @@ private suspend fun importLibraryBackupRows(
         val chapterId = chapterIds[body.chapterId] ?: return@forEachPage
         val bookId = chapterBookIds[body.chapterId] ?: return@forEachPage
         if (!importCachedBodies && bookId !in localBookTargetIds) return@forEachPage
-        target.upsertChapterBody(body.copy(chapterId = chapterId))
+        target.upsertChapterBody(body.copy(chapterId = chapterId, path = filePathFor(body.path)))
     }
 
     forEachPage(pageSize, ChapterPageEntity::chapterId, source::backupChapterPages) { page ->
@@ -387,7 +399,9 @@ private suspend fun importLibraryBackupRows(
     var localFileCount = 0
     forEachPage(pageSize, LocalBookFileEntity::bookId, source::backupLocalBookFiles) { file ->
         val bookId = bookIds[file.bookId] ?: return@forEachPage
-        target.upsertLocalBookFile(file.copy(bookId = bookId))
+        target.upsertLocalBookFile(
+            file.copy(bookId = bookId, copyPath = file.copyPath?.let(filePathFor)),
+        )
         localFileCount++
     }
 
@@ -414,6 +428,126 @@ private suspend fun importLibraryBackupRows(
         highlightCount++
     }
 
+    // --- glossaries ----------------------------------------------------------
+    if (sourceGlossary != null) {
+        val glossaryIdMap = LinkedHashMap<Long, Long>()
+        val termUidMap = LinkedHashMap<Pair<Long, String>, String>()
+
+        forEachPage(pageSize, GlossaryEntity::glossaryId, sourceGlossary::backupGlossaries) { glossary ->
+            // A restored book may have been re-keyed on the way in; the global
+            // glossary's link is a URL, so it has to follow.
+            val linkedBookUrl = glossary.linkedBookUrl?.let { old ->
+                rewrites.lastOrNull { it.first == old }?.second ?: old
+            }
+            if (glossary.scope == GlossaryScope.BOOK.name) {
+                val mappedBookId = glossary.bookId?.let { bookIds[it] } ?: return@forEachPage
+                val existing = targetGlossary.glossaryByBookId(mappedBookId)
+                val targetId = if (existing != null) {
+                    targetGlossary.upsertGlossary(
+                        existing.copy(
+                            sourceLanguage = existing.sourceLanguage ?: glossary.sourceLanguage,
+                            updatedAt = maxOf(existing.updatedAt, glossary.updatedAt),
+                        ),
+                    )
+                    existing.glossaryId
+                } else {
+                    // Ensure uid does not collide if another row holds it.
+                    val uid = if (targetGlossary.glossaryByUid(glossary.uid) == null) {
+                        glossary.uid
+                    } else {
+                        "${glossary.uid}-b$mappedBookId"
+                    }
+                    targetGlossary.upsertGlossary(
+                        glossary.copy(glossaryId = 0, uid = uid, bookId = mappedBookId),
+                    )
+                }
+                glossaryIdMap[glossary.glossaryId] = targetId
+            } else {
+                val existing = targetGlossary.glossaryByUid(glossary.uid)
+                val targetId = if (existing != null) {
+                    if (glossary.updatedAt > existing.updatedAt) {
+                        targetGlossary.upsertGlossary(
+                            glossary.copy(
+                                glossaryId = existing.glossaryId,
+                                bookId = null,
+                                linkedBookUrl = linkedBookUrl,
+                            ),
+                        )
+                    }
+                    existing.glossaryId
+                } else {
+                    targetGlossary.upsertGlossary(
+                        glossary.copy(glossaryId = 0, bookId = null, linkedBookUrl = linkedBookUrl),
+                    )
+                }
+                glossaryIdMap[glossary.glossaryId] = targetId
+            }
+        }
+
+        forEachPage(
+            pageSize,
+            GlossaryBookSettingsEntity::bookId,
+            sourceGlossary::backupGlossaryBookSettings,
+        ) { settings ->
+            val mappedBook = bookIds[settings.bookId] ?: return@forEachPage
+            val existing = targetGlossary.bookSettings(mappedBook)
+            if (existing == null || settings.updatedAt >= existing.updatedAt) {
+                targetGlossary.upsertBookSettings(settings.copy(bookId = mappedBook))
+            }
+        }
+
+        forEachPage(pageSize, GlossaryTermEntity::termId, sourceGlossary::backupGlossaryTerms) { term ->
+            val targetGlossaryId = glossaryIdMap[term.glossaryId] ?: return@forEachPage
+            val existing = targetGlossary.termByNormalized(
+                glossaryId = targetGlossaryId,
+                normalizedOriginal = term.normalizedOriginal,
+                caseSensitive = term.caseSensitive,
+            ) ?: targetGlossary.termByUid(targetGlossaryId, term.termUid)
+            val targetTermUid = existing?.termUid ?: newGlossaryTermUid()
+            termUidMap[term.glossaryId to term.termUid] = targetTermUid
+            if (existing == null) {
+                targetGlossary.upsertTerm(
+                    term.copy(termId = 0, glossaryId = targetGlossaryId, termUid = targetTermUid),
+                )
+            } else {
+                targetGlossary.upsertTerm(
+                    existing.copy(
+                        ignored = existing.ignored || term.ignored,
+                        category = existing.category ?: term.category,
+                        gender = existing.gender ?: term.gender,
+                        note = existing.note ?: term.note,
+                        updatedAt = maxOf(existing.updatedAt, term.updatedAt),
+                    ),
+                )
+            }
+        }
+
+        // A user's preferred translation always wins. Between non-user rows the
+        // newer timestamp wins, so a restore never rolls back a local learning.
+        forEachOffsetPage(pageSize, sourceGlossary::backupGlossaryTranslations) { tr ->
+            val targetGlossaryId = glossaryIdMap[tr.glossaryId] ?: return@forEachOffsetPage
+            val targetUid = termUidMap[tr.glossaryId to tr.termUid] ?: return@forEachOffsetPage
+            val existing = targetGlossary.translation(targetGlossaryId, targetUid, tr.targetLang)
+            val incomingWins = existing == null ||
+                (existing.origin != TranslationOrigin.USER.name &&
+                    (tr.origin == TranslationOrigin.USER.name ||
+                        tr.updatedAt >= existing.updatedAt))
+            if (incomingWins) {
+                targetGlossary.upsertTranslation(
+                    tr.copy(glossaryId = targetGlossaryId, termUid = targetUid),
+                )
+            }
+        }
+
+        forEachOffsetPage(pageSize, sourceGlossary::backupGlossaryVariants) { variant ->
+            val targetGlossaryId = glossaryIdMap[variant.glossaryId] ?: return@forEachOffsetPage
+            val targetUid = termUidMap[variant.glossaryId to variant.termUid] ?: return@forEachOffsetPage
+            targetGlossary.insertVariantIgnore(
+                variant.copy(glossaryId = targetGlossaryId, termUid = targetUid),
+            )
+        }
+    }
+
     // --- translations / TTS --------------------------------------------------
     val chapterTranslationIds = LinkedHashMap<Long, Long>()
     var translationCount = 0
@@ -435,6 +569,12 @@ private suspend fun importLibraryBackupRows(
             pipelineVersion = translation.pipelineVersion,
         )
         val targetId = if (existing != null) {
+            // A newer local COMPLETE translation must survive a restore: the
+            // archive may be older, and replacing it would also delete its
+            // blocks. A FAILED local row never blocks an incoming translation.
+            val keepLocal = existing.status.equals("COMPLETE", ignoreCase = true) &&
+                existing.updatedAt > translation.updatedAt
+            if (keepLocal) return@forEachPage
             target.upsertChapterTranslation(
                 translation.copy(translationId = existing.translationId, chapterId = chapterId),
             )
@@ -448,6 +588,8 @@ private suspend fun importLibraryBackupRows(
         chapterTranslationIds[translation.translationId] = targetId
         translationCount++
     }
+    // Stored term spans belong to the archiving database's glossary ids and are
+    // never carried over.
     forEachOffsetPageBatch(pageSize, source::backupTranslationBlocks) { blocks ->
         val mapped = blocks.mapNotNull { block ->
             val translationId = chapterTranslationIds[block.translationId] ?: return@mapNotNull null

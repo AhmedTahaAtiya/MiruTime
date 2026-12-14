@@ -1001,6 +1001,9 @@ class LibraryRepository(
 
     // --- bodies / download tasks (used by the download lane) -----------------
 
+    suspend fun chapterTranslationsFor(chapterIds: List<Long>): List<ChapterTranslationEntity> =
+        chapterIds.chunked(500).flatMap { dao.chapterTranslationsFor(it) }
+
     suspend fun chapterBody(chapterId: Long): ChapterBodyEntity? = dao.chapterBody(chapterId)
 
     suspend fun saveChapterBody(body: ChapterBodyEntity) = dao.upsertChapterBody(body)

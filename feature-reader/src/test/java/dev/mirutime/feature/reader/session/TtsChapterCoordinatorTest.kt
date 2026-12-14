@@ -114,6 +114,7 @@ class TtsChapterCoordinatorTest {
         override var chapterEndedNaturally: Boolean = true
         override var lastStoppedSession: TtsSession? = null
         val played = mutableListOf<String>()
+        val refreshed = mutableListOf<Pair<String, Map<Int, String>>>()
         val languages = mutableListOf<TtsLanguage>()
         var stops = 0
         var resumes = 0
@@ -141,6 +142,14 @@ class TtsChapterCoordinatorTest {
         ) {
             sessionLanguage = language
             switched += Triple(blockIndex, language, translations)
+        }
+
+        override fun refreshTranslations(
+            document: ReaderDocument,
+            translations: Map<Int, String>,
+            language: TtsLanguage,
+        ) {
+            refreshed += document.chapterUrl to translations
         }
 
         override fun resume() {
@@ -490,6 +499,54 @@ class TtsChapterCoordinatorTest {
 
         // No translated text yet: the voice must not claim a translation.
         assertEquals(listOf(TtsLanguage.Original), tts.languages)
+        coordinator.close()
+    }
+
+    @Test
+    fun `same language translation revision calls refreshTranslations on live controller`() = runTest {
+        val repo = Repo(chapters, docs)
+        val store = ReaderSessionStore(repo, Positions(), Cfg(), ReadTracker(repo), this)
+        store.open("book", 1, restoreSaved = false)
+        advanceUntilIdle()
+        val ch1Url = chapters.first().chapterUrl
+        val translation = FakeTranslation(
+            activeModeValue = ReaderTranslationMode("en", "ru", "GOOGLE_PA"),
+            configKeyValue = "cfg1",
+        ).apply {
+            state.value = mapOf(
+                ch1Url to ReaderChapterTranslation(
+                    status = dev.mirutime.feature.reader.api.ReaderTranslationStatus.Ready,
+                    translations = mapOf(0 to "Первый"),
+                    configKey = "cfg1",
+                    bookUrl = "book",
+                ),
+            )
+        }
+        val tts = FakeTts().apply {
+            sessionLanguage = TtsLanguage.Translation
+            state.value = playing(1)
+        }
+        val coordinator = coordinator(
+            tts = tts,
+            store = store,
+            scope = this,
+            translation = translation,
+        ).also { it.start() }
+        runCurrent()
+
+        translation.state.value = mapOf(
+            ch1Url to ReaderChapterTranslation(
+                status = dev.mirutime.feature.reader.api.ReaderTranslationStatus.Ready,
+                translations = mapOf(0 to "Обновлённый"),
+                configKey = "cfg1",
+                bookUrl = "book",
+                glossaryRevision = 2L,
+            ),
+        )
+        runCurrent()
+
+        assertTrue(tts.refreshed.any { it.first == ch1Url && it.second[0] == "Обновлённый" })
+        assertTrue(tts.switched.isEmpty())
         coordinator.close()
     }
 }

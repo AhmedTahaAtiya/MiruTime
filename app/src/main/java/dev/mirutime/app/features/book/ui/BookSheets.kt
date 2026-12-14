@@ -110,7 +110,7 @@ fun TranslatorSheet(
     manga: Boolean = false,
 ) {
     val s = AppSettings
-    var config by remember { mutableStateOf(s.novelTranslation[bookUrl] ?: s.novelTranslation[dev.mirutime.data.library.bookKeyUrl(bookUrl)] ?: TranslationConfig()) }
+    var config by remember { mutableStateOf(s.novelTranslationFor(bookUrl) ?: TranslationConfig()) }
     AppBottomSheet(
         title = stringResource(R.string.tool_translator),
         description = stringResource(R.string.tool_translator_desc),
@@ -118,7 +118,7 @@ fun TranslatorSheet(
         doneLabel = stringResource(R.string.st_save),
         doneEnabled = isTranslationSaveEnabled(config),
         onDone = {
-            s.novelTranslation[bookUrl] = config
+            s.setNovelTranslation(bookUrl, config)
             onClose()
         },
     ) {

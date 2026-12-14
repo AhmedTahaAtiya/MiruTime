@@ -127,6 +127,10 @@
     <string name="rd_reading">Чтение</string>
     <string name="rd_regex">Замена терминов</string>
     <string name="rd_regex_desc">Переименовать термин во всей книге правилами</string>
+    <string name="rd_glossary">Глоссарий книги</string>
+    <string name="rd_glossary_desc">Термины, имена и переводы для этой книги</string>
+    <string name="rd_glossary_highlight">Подчёркивать термины глоссария</string>
+    <string name="rd_glossary_highlight_desc">Выделять термины в переводе и открывать правку по тапу</string>
     <string name="rd_reset">Сбросить</string>
     <string name="rd_reset_confirm_desc">Все настройки читалки вернутся к значениям по умолчанию.</string>
     <string name="rd_reset_confirm_title">Сбросить стиль?</string>

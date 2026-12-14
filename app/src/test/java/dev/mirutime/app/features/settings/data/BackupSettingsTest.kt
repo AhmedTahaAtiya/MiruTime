@@ -2,11 +2,17 @@ package dev.mirutime.app.features.settings.data
 
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BackupSettingsTest {
 
     private val json = Json { encodeDefaults = true }
+
+    @Test
+    fun `glossary is enabled by default`() {
+        assertTrue(PersistedSettings().glossaryEnabled)
+    }
 
     @Test
     fun `plugin kv merge keeps existing and lets the archive win on conflicts`() {

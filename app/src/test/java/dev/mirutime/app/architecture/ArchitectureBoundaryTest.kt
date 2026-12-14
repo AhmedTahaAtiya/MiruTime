@@ -40,7 +40,7 @@ class ArchitectureBoundaryTest {
                 forbidden = listOf("dev.mirutime.app.", "dev.mirutime.feature."),
             )
         }
-        listOf("mirutime-data", "translator", "mirutime-core").forEach { module ->
+        listOf("mirutime-data", "translator", "mirutime-core", "core-glossary").forEach { module ->
             assertNoImports(
                 module = module,
                 forbidden = listOf("dev.mirutime.app.", "dev.mirutime.feature."),
@@ -49,9 +49,13 @@ class ArchitectureBoundaryTest {
     }
 
     @Test
-    fun `core reader model stays JVM only`() {
+    fun `core reader model and core glossary stay JVM only`() {
         assertNoImports(
             module = "core-reader-model",
+            forbidden = listOf("android.", "androidx."),
+        )
+        assertNoImports(
+            module = "core-glossary",
             forbidden = listOf("android.", "androidx."),
         )
     }

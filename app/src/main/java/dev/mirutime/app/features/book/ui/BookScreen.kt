@@ -346,6 +346,19 @@ private suspend fun ensureDownloadBook(
 // Book page: header card (cover left, shelf chip, genre
 // tags), 4-cell stat strip, continue/library/download actions, about, tools
 // rows, source page, chapters (count + order toggle in one header) window.
+internal fun bookToolCount(
+    isVideoBook: Boolean,
+    isMangaBook: Boolean,
+    mangaTranslationAvailable: Boolean,
+    glossaryEnabled: Boolean,
+): Int = when {
+    isVideoBook -> 2
+    isMangaBook && mangaTranslationAvailable -> 3
+    isMangaBook -> 2
+    glossaryEnabled -> 5
+    else -> 4
+}
+
 @Composable
 internal fun BookScreen(
     bookUrl: String,
@@ -368,6 +381,8 @@ internal fun BookScreen(
     libraryProvider: LibraryDataProvider? = null,
     // Opens the per-novel regex rules screen (Settings -> Regex, novel scope).
     onOpenRegex: (bookUrl: String) -> Unit = {},
+    // Opens the Glossary glossary screen for this book.
+    onOpenGlossary: (bookUrl: String) -> Unit = {},
     // In-app WebView for source-owned flows such as login.
     onOpenWebView: (url: String, title: String) -> Unit = { _, _ -> },
     // Visible solver for a typed challenge; true = solved, reload the screen.
@@ -1658,6 +1673,32 @@ internal fun BookScreen(
         )
     }
     val metadataEntry = metadata[bookUrl]?.takeIf { it.config == metadataConfig }
+    val glossaryOn = AppSettings.glossaryEnabled
+    var glossaryTermCount by remember(bookUrl, glossaryOn) { mutableStateOf<Int?>(null) }
+    var glossaryBookAvailable by remember(bookUrl, glossaryOn) { mutableStateOf<Boolean?>(null) }
+    val appForGlossary = remember(context) { context.applicationContext as? dev.mirutime.app.MiruApp }
+    val glossaryRevs by (appForGlossary?.glossaryRepository?.revisions
+        ?: remember { MutableStateFlow(emptyMap()) }).collectAsState()
+    LaunchedEffect(bookUrl, glossaryOn, mangaBook, isVideoBook, current, glossaryRevs) {
+        if (!glossaryOn || mangaBook || isVideoBook) {
+            glossaryTermCount = null
+            glossaryBookAvailable = null
+            return@LaunchedEffect
+        }
+        val app = appForGlossary ?: return@LaunchedEffect
+        val id = withContext(Dispatchers.IO) {
+            dev.mirutime.app.features.reader.data.resolveUniqueBookId(app.libraryRepository, bookUrl)
+        }
+        if (id != null) {
+            glossaryBookAvailable = true
+            glossaryTermCount = withContext(Dispatchers.IO) {
+                app.glossaryRepository.activeTermCountForBook(id)
+            }
+        } else {
+            glossaryBookAvailable = false
+            glossaryTermCount = null
+        }
+    }
     val imeBottom = LocalImeBottom.current
     LazyColumn(
         state = if (current == null) loadingListState else pageListState,
@@ -1847,12 +1888,12 @@ internal fun BookScreen(
                     // ToolsSection always paints Migrate, even when disabled: text books show
                     // translator/export/regex + migrate, manga adds the translator in the manga
                     // build (export + migrate otherwise), video shows source + migrate.
-                    toolCount = when {
-                        isVideoBook -> 2
-                        mangaBook && MangaFeature.available(context) -> 3
-                        mangaBook -> 2
-                        else -> 4
-                    },
+                    toolCount = bookToolCount(
+                        isVideoBook = isVideoBook,
+                        isMangaBook = mangaBook,
+                        mangaTranslationAvailable = MangaFeature.available(context),
+                        glossaryEnabled = glossaryOn,
+                    ),
                     toolsExpanded = toolsExpanded,
                     onContinue = {
                         // Same stored target as the label: one resolver result,
@@ -1896,7 +1937,7 @@ internal fun BookScreen(
             if (toolsExpanded && !catalogEntry && !isAudioBook) {
                 item {
                     ToolsSection(
-                        translatorOn = AppSettings.novelTranslation[current.bookUrl]?.enabled == true,
+                        translatorOn = AppSettings.novelTranslationFor(current.bookUrl)?.enabled == true,
                         regexCount = AppSettings.novelRegexRules[current.bookUrl]
                             .orEmpty()
                             .count { it.enabled },
@@ -1906,6 +1947,9 @@ internal fun BookScreen(
                         epubProgress = epubProgressLabel,
                         manga = mangaBook,
                         video = isVideoBook,
+                        glossaryEnabled = glossaryOn,
+                        glossaryCount = glossaryTermCount,
+                        glossaryBookAvailable = glossaryBookAvailable,
                         cbzChapters = downloadedCount,
                         cbzEnabled = cbzExporter != null && !exportBusy && !isLocalBook,
                         cbzBusy = cbzExporting,
@@ -1917,6 +1961,7 @@ internal fun BookScreen(
                         onCbz = { if (!exportBusy) cbzSheetOpen = true },
                         onVideoSource = { videoSourceSheetOpen = true },
                         onRegex = { onOpenRegex(bookUrl) },
+                        onGlossary = { onOpenGlossary(bookUrl) },
                         onMigrate = { migrationSheetOpen = true },
                     )
                 }
@@ -3815,6 +3860,9 @@ private fun ToolsSection(
     epubProgress: String?,
     manga: Boolean,
     video: Boolean,
+    glossaryEnabled: Boolean = false,
+    glossaryCount: Int? = null,
+    glossaryBookAvailable: Boolean? = null,
     cbzChapters: Int,
     cbzEnabled: Boolean,
     cbzBusy: Boolean,
@@ -3825,6 +3873,7 @@ private fun ToolsSection(
     onCbz: () -> Unit,
     onVideoSource: () -> Unit,
     onRegex: () -> Unit,
+    onGlossary: () -> Unit = {},
     onMigrate: () -> Unit,
 ) {
     val largeText = isLargeText()
@@ -3902,6 +3951,25 @@ private fun ToolsSection(
             modifier = modifier,
         )
     }
+    val glossaryTile: @Composable (Modifier) -> Unit = { modifier ->
+        val tileEnabled = glossaryBookAvailable == true
+        MiruToolTile(
+            glyph = "Aa",
+            title = stringResource(R.string.tool_glossary),
+            subtitle = stringResource(
+                if (glossaryBookAvailable == false) R.string.migration_needs_library else R.string.tool_glossary_desc,
+            ),
+            badge = when {
+                glossaryBookAvailable == false -> null
+                glossaryCount == null -> stringResource(R.string.book_tool_loading)
+                else -> stringResource(R.string.book_tool_terms_fmt, glossaryCount)
+            },
+            badgeHighlighted = tileEnabled && (glossaryCount ?: 0) > 0,
+            enabled = tileEnabled,
+            onClick = onGlossary,
+            modifier = modifier,
+        )
+    }
     val migrateTile: @Composable (Modifier) -> Unit = { modifier ->
         MiruToolTile(
             icon = Icons.Filled.DriveFileMove,
@@ -3944,6 +4012,7 @@ private fun ToolsSection(
                 if (translatorTool) translatorTile(Modifier.fillMaxWidth())
                 exportTile(Modifier.fillMaxWidth())
                 if (textTools) regexTile(Modifier.fillMaxWidth())
+                if (textTools && glossaryEnabled) glossaryTile(Modifier.fillMaxWidth())
                 migrateTile(Modifier.fillMaxWidth())
             }
         } else if (!translatorTool) {
@@ -3952,21 +4021,24 @@ private fun ToolsSection(
                 migrateTile(Modifier.weight(1f))
             }
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(MiruSpace.S)) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(MiruSpace.S),
-                ) {
-                    if (translatorTool) translatorTile(Modifier.fillMaxWidth())
-                    if (textTools) regexTile(Modifier.fillMaxWidth())
+            Column(verticalArrangement = Arrangement.spacedBy(MiruSpace.S)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(MiruSpace.S)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(MiruSpace.S),
+                    ) {
+                        if (translatorTool) translatorTile(Modifier.fillMaxWidth())
+                        if (textTools) regexTile(Modifier.fillMaxWidth())
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(MiruSpace.S),
+                    ) {
+                        exportTile(Modifier.fillMaxWidth())
+                        migrateTile(Modifier.fillMaxWidth())
+                    }
                 }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(MiruSpace.S),
-                ) {
-                    exportTile(Modifier.fillMaxWidth())
-                    migrateTile(Modifier.fillMaxWidth())
-                }
+                if (textTools && glossaryEnabled) glossaryTile(Modifier.fillMaxWidth())
             }
         }
     }

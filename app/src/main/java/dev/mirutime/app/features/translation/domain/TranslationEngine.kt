@@ -1,6 +1,7 @@
 package dev.mirutime.app.features.translation.domain
 
 import dev.mirutime.core.api.Outcome
+import dev.mirutime.glossary.TranslatedTermSpan
 import dev.mirutime.translator.BatchTranslationRequest
 import dev.mirutime.translator.LanguageCode
 import dev.mirutime.translator.MetadataTranslationRequest
@@ -24,12 +25,31 @@ data class TranslationRequest(
     val revision: TranslationRevision,
     // FULL also translates metadata; the character pipeline stays STANDARD.
     val scope: TranslationScope = TranslationScope.STANDARD,
+    // Canonical Room bookId when known (e.g. download queue); falls back to URL lookup.
+    val canonicalBookId: Long? = null,
 )
 
 data class ChapterTranslationResult(
     val translations: Map<Int, String>,
     val provider: ProviderId,
     val model: String?,
+    val termSpans: Map<Int, List<TranslatedTermSpan>> = emptyMap(),
+    /** Raw JSON array of LLM-extracted glossary terms; null when the provider found none. */
+    val termsJson: String? = null,
+    /**
+     * What this request wrote to the glossary; null when the request never ran
+     * the extraction path (non-LLM provider, learning or glossary off, chapter
+     * already stamped). A diagnostic for this run, not part of the translation.
+     */
+    val extraction: ExtractionStats? = null,
+)
+
+/** One chapter's glossary learning, as the Analyze-book result reports it. */
+data class ExtractionStats(
+    val newTerms: Int,
+    val updatedTerms: Int,
+    val accepted: Int,
+    val leftUntranslated: Int,
 )
 
 /** One metadata batch (title/synopsis/chapter titles) of a book. */
@@ -85,6 +105,7 @@ class ManagerTranslationEngine(
                     translations = result.value.translations.toIndexTranslations(),
                     provider = result.value.provider,
                     model = result.value.model,
+                    termsJson = result.value.termsJson,
                 ),
             )
             is Outcome.Err -> result

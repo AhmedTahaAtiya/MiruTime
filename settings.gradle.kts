@@ -19,6 +19,7 @@ rootProject.name = "MiruTime"
 include(":app")
 include(":ui-kit")
 include(":core-reader-model")
+include(":core-glossary")
 include(":mirutime-core")
 include(":mirutime-data")
 include(":translator")

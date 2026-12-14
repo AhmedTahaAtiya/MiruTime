@@ -160,20 +160,25 @@ fun resolveTranslationPair(
 }
 
 /**
- * Provider cascade: enabled per-novel → enabled plugin → global. A disabled
- * level never contributes its stored provider, and a blank one falls through
- * to the next level.
+ * Provider cascade: an enabled per-novel level owns the choice. Its blank
+ * provider is the UI's "Global — <service>" option, so it resolves straight to
+ * the global provider — the plugin's provider is a fallback only when the
+ * novel has no config or is disabled. A disabled level never contributes.
  */
 fun resolveTranslationProvider(
     novel: TranslationConfig?,
     plugin: TranslationConfig?,
     globalProvider: String,
 ): String {
-    val novelProvider = novel?.takeIf { it.enabled }?.provider?.trim()
-    if (!novelProvider.isNullOrEmpty()) return novelProvider
+    novel?.takeIf { it.enabled }?.let { level ->
+        val provider = level.provider.trim()
+        return provider.ifEmpty { globalProvider }
+    }
 
-    val pluginProvider = plugin?.takeIf { it.enabled }?.provider?.trim()
-    if (!pluginProvider.isNullOrEmpty()) return pluginProvider
+    plugin?.takeIf { it.enabled }?.let { level ->
+        val provider = level.provider.trim()
+        if (provider.isNotEmpty()) return provider
+    }
 
     return globalProvider
 }

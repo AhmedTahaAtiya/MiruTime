@@ -207,6 +207,7 @@ fun NetworkSettingsScreen(contentPadding: PaddingValues) {
 fun DataSettingsScreen(contentPadding: PaddingValues) {
     val locale = LocalMiruLocale.current
     val context = LocalContext.current
+    val resources = LocalResources.current
     val storage = remember(context) {
         (context.applicationContext as dev.mirutime.app.MiruApp).storageUsageService
     }
@@ -217,7 +218,6 @@ fun DataSettingsScreen(contentPadding: PaddingValues) {
     var cleaning by remember { mutableStateOf<StorageBucket?>(null) }
     var outOfLibraryConfirm by remember { mutableStateOf(false) }
     var purgingOutOfLibrary by remember { mutableStateOf(false) }
-
     LaunchedEffect(storage) {
         usage = runCatching { storage.refresh() }.getOrDefault(StorageUsage.Empty)
         loading = false

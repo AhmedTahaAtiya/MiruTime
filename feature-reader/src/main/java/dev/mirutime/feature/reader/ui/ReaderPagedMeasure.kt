@@ -17,6 +17,7 @@ import dev.mirutime.app.features.reader.document.ReaderSplit
 import dev.mirutime.app.features.reader.document.SentenceSpan
 import dev.mirutime.app.features.reader.document.SentenceSplitter
 import dev.mirutime.feature.reader.ReaderStyle
+import dev.mirutime.feature.reader.api.ReaderGlossaryBlock
 import dev.mirutime.feature.reader.paged.PageBreaker
 import dev.mirutime.feature.reader.paged.PageLine
 import dev.mirutime.feature.reader.paged.ReaderPage
@@ -38,6 +39,7 @@ internal fun measurePages(
     translations: Map<BlockId, String>,
     parallel: Boolean = false,
     translationFirst: Boolean = true,
+    renderedBlocks: Map<BlockId, ReaderGlossaryBlock> = emptyMap(),
 ): List<ReaderPage> {
     val width = widthPx.roundToInt().coerceAtLeast(1)
     val paragraphSpacing = with(density) { style.paragraphSpacingDp.dp.toPx() }
@@ -109,14 +111,18 @@ internal fun measurePages(
                 )
             }
             BlockKind.Heading, BlockKind.Paragraph -> {
-                val translated = translations[block.id]?.takeIf { it.isNotBlank() }
+                val glossary = renderedBlocks[block.id]
+                val plain = glossary?.plainText?.takeIf { it.isNotBlank() }
+                    ?: translations[block.id]?.takeIf { it.isNotBlank() }
+                val rendered = glossary?.renderedText?.takeIf { it.isNotBlank() } ?: plain
+                val offsetMap = glossary?.offsetMap
                 // Parallel: every visual line of the translation is paired with
                 // the original line at the same index. Pair offsets stay
                 // original-based, so anchors restore the same page in both modes.
-                if (parallel && translated != null) {
+                if (parallel && plain != null && rendered != null) {
                     val pairs = ReaderDisplay.mergePunctuationPairs(
                         block.original,
-                        parallelPairs(block, translated, style.splitSentences),
+                        parallelPairs(block, plain, style.splitSentences),
                     )
                     val secondaryStyle = style.pagedSecondaryTextStyle(block.kind)
                     val gapPx = with(density) { PagedAltGap.toPx() }
@@ -134,13 +140,21 @@ internal fun measurePages(
                         ReaderDisplay.groupsForBlock(block, style.splitSentences),
                     )
                     pairs.forEach { pair ->
-                        val primary = slice(translated, pair.translated.start, pair.translated.end)
+                        val rStart = (offsetMap?.plainToRendered(pair.translated.start) ?: pair.translated.start)
+                            .coerceIn(0, rendered.length)
+                        val rEnd = (offsetMap?.plainToRendered(pair.translated.end) ?: pair.translated.end)
+                            .coerceIn(rStart, rendered.length)
+                        val primary = slice(rendered, rStart, rEnd)
                         val secondary = slice(
                             block.original,
                             pair.original.start,
                             pair.original.end,
                         )
                         if (primary.isBlank() && secondary.isBlank()) return@forEach
+                        val mappedPair = dev.mirutime.app.features.reader.document.SentencePair(
+                            original = pair.original,
+                            translated = SentenceSpan(rStart, rEnd),
+                        )
                         val translatedLines = textMeasurer.measure(
                             text = AnnotatedString(primary),
                             style = translatedStyle,
@@ -158,7 +172,7 @@ internal fun measurePages(
                         measured += pairedRows(
                             blockId = block.id,
                             kind = block.kind,
-                            pair = pair,
+                            pair = mappedPair,
                             primaryLines = if (translationFirst) translatedLines else originalLines,
                             altLines = if (translationFirst) originalLines else translatedLines,
                             gapPx = gapPx,
@@ -169,27 +183,47 @@ internal fun measurePages(
                     }
                     return@forEach
                 }
-                val source = translated ?: block.original
-                if (source.isBlank()) return@forEach
+                val splitSource = plain ?: block.original
+                val measureSource = rendered ?: block.original
+                if (measureSource.isBlank()) return@forEach
                 val split = ReaderSplit.shouldSplit(block, style.splitSentences)
                 // Display groups: quoted paragraphs and punctuation-only
                 // fragments stay one visual paragraph; narration splits per
                 // sentence.
                 val groups = if (split) {
-                    if (translated != null) {
-                        ReaderDisplay.groupsForText(source, SentenceSplitter.spans(source), true)
+                    if (plain != null) {
+                        val plainGroups = ReaderDisplay.groupsForText(
+                            splitSource,
+                            SentenceSplitter.spans(splitSource),
+                            true,
+                        )
+                        if (offsetMap != null) {
+                            plainGroups.map { g ->
+                                val gs = offsetMap.plainToRendered(g.start).coerceIn(0, measureSource.length)
+                                val ge = offsetMap.plainToRendered(g.end).coerceIn(gs, measureSource.length)
+                                DisplayGroup(gs, ge, g.spans)
+                            }
+                        } else {
+                            plainGroups
+                        }
                     } else {
                         ReaderDisplay.groupsForBlock(block, true)
                     }
                 } else {
-                    listOf(DisplayGroup(0, source.length, listOf(SentenceSpan(0, source.length))))
+                    listOf(
+                        DisplayGroup(
+                            0,
+                            measureSource.length,
+                            listOf(SentenceSpan(0, measureSource.length)),
+                        ),
+                    )
                 }
                 val baseStyle = if (block.kind == BlockKind.Heading) headingStyle else paragraphStyle
                 groups.forEach { group ->
                     if (group.end <= group.start) return@forEach
-                    val raw = source.substring(group.start, group.end)
+                    val raw = measureSource.substring(group.start, group.end)
                     val text = if (
-                        translated == null &&
+                        plain == null &&
                         block.kind == BlockKind.Paragraph &&
                         !split
                     ) {

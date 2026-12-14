@@ -14,6 +14,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -23,6 +25,7 @@ import dev.mirutime.app.features.reader.document.SentenceSpan
 import dev.mirutime.app.features.reader.document.SentenceSplitter
 import dev.mirutime.feature.reader.ReaderStyle
 import dev.mirutime.feature.tts.api.TtsHighlight
+import dev.mirutime.glossary.RenderedTermRange
 
 internal const val SentenceTintAlpha = 0.16f
 internal const val WordTintAlpha = 0.30f
@@ -44,8 +47,22 @@ internal fun GroupTtsText(
     isTranslated: Boolean,
     bleed: Dp,
     textStyle: TextStyle,
+    clickableSpans: List<RenderedTermRange> = emptyList(),
+    renderedBlockText: String = "",
+    bookUrl: String = "",
 ) {
-    val text = style.paragraphText(raw, applyFirstLetterBold = false)
+    val styledBase = style.paragraphText(raw, applyFirstLetterBold = false)
+    val text = if (isTranslated && clickableSpans.isNotEmpty()) {
+        applyGlossarySpans(
+            base = styledBase,
+            spans = clickableSpans,
+            sliceStart = groupStart,
+            sliceEnd = groupStart + raw.length,
+            textColor = Color(style.effectiveTextColor()),
+        )
+    } else {
+        styledBase
+    }
     val wordRange = ttsHighlightRange(raw.length, block.id, highlight, isTranslated, groupStart)
     // Whole spoken paragraph, not only the sentence inside this display group.
     val cursorInGroup = highlight?.let {
@@ -61,6 +78,32 @@ internal fun GroupTtsText(
     val color = highlight?.let { Color(it.colorArgb) }
     val paragraphColor = highlight?.let { Color(it.paragraphColorArgb) }
     var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
+    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val activeClickableSpans = if (style.glossaryHighlight) clickableSpans else emptyList()
+    if (isTranslated && activeClickableSpans.isNotEmpty()) {
+        RegisterTermTextLayout(
+            key = Triple(block.id, true, groupStart),
+            coordinates = coords,
+            layoutResult = layout,
+            blockBaseOffset = groupStart,
+            bookUrl = bookUrl,
+            chapterUrl = block.id.chapterUrl,
+            renderedText = renderedBlockText,
+            spans = activeClickableSpans,
+        )
+    }
+    val glossaryModifier = if (isTranslated && activeClickableSpans.isNotEmpty()) {
+        Modifier.drawBehind {
+            drawGlossaryBands(
+                layout = layout,
+                spans = activeClickableSpans,
+                sliceStart = groupStart,
+                color = textStyle.color,
+            )
+        }
+    } else {
+        Modifier
+    }
     val highlightModifier = if (color != null && paragraphColor != null &&
         (wordRange != null || paragraph != null)
     ) {
@@ -86,7 +129,11 @@ internal fun GroupTtsText(
     Text(
         text = text,
         style = textStyle,
-        modifier = Modifier.fillMaxWidth().then(highlightModifier),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { coords = it }
+            .then(glossaryModifier)
+            .then(highlightModifier),
         onTextLayout = { result -> if (layout != result) layout = result },
     )
 }

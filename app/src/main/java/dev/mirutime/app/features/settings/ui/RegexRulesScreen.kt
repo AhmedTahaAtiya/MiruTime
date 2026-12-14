@@ -86,10 +86,10 @@ import dev.mirutime.core.text.termSeedRule
 import dev.mirutime.uikit.AppBottomSheet
 import dev.mirutime.uikit.LocalMiruExtraColors
 import dev.mirutime.uikit.MiruCard
-import dev.mirutime.uikit.MiruCompactButton
 import dev.mirutime.uikit.MiruFilterChip
 import dev.mirutime.uikit.MiruInlineField
 import dev.mirutime.uikit.MiruRadius
+import dev.mirutime.uikit.MiruRoundIconButton
 import dev.mirutime.uikit.MiruSearchBar
 import dev.mirutime.uikit.MiruSize
 import dev.mirutime.uikit.MiruSpace
@@ -316,7 +316,8 @@ fun RegexRulesScreen(
     ) {
     SettingsPage(
         contentPadding,
-        bottomInset = ime + MiruSize.ButtonCompact,
+        // The list scrolls clear of the floating "+" above the nav inset.
+        bottomInset = ime + MiruSpace.Xl,
     ) {
         item(key = "regex") {
             MiruCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
@@ -534,21 +535,19 @@ fun RegexRulesScreen(
             }
         }
     }
-    RegexBottomBar(
-        addLabel = stringResource(R.string.st_rx_add),
-        onAdd = { addRule() },
+    // The one always-visible way to add a rule: the same floating "+" the
+    // glossary list uses, so a long list never hides the action and no bar
+    // steals a row from the rules.
+    MiruRoundIconButton(
+        icon = Icons.Filled.Add,
+        contentDescription = stringResource(R.string.st_rx_add),
+        onClick = { addRule() },
         modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .fillMaxWidth()
+            .align(Alignment.BottomEnd)
             .padding(
-                start = MiruSize.ScreenPad,
                 end = MiruSize.ScreenPad,
-                bottom = contentPadding.calculateBottomPadding() + ime,
-            )
-            // With the keyboard open the bar would land between the search
-            // field and Apply; drop it one compact row so it covers Apply
-            // cleanly instead of half-covering the search row.
-            .offset(y = if (ime > 0.dp) MiruSpace.Xl else 0.dp),
+                bottom = contentPadding.calculateBottomPadding() + MiruSpace.L,
+            ),
     )
     }
 
@@ -668,26 +667,6 @@ private fun applyToChipLabel(target: RegexRuleScope): String = stringResource(
         RegexRuleScope.Translation -> R.string.st_rx_apply_translation
     },
 )
-
-// The sticky action bar: the one primary action pinned above the navigation
-// inset, so a long rule list never hides it.
-@Composable
-private fun RegexBottomBar(
-    addLabel: String,
-    onAdd: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.padding(vertical = MiruSpace.Xs),
-    ) {
-        MiruCompactButton(
-            label = addLabel,
-            icon = Icons.Filled.Add,
-            onClick = onAdd,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
 
 // One horizontal rule line: drag dots, compact switch, pattern, replacement,
 // [W] and delete. Every part of the row is reachable at >= 32dp.

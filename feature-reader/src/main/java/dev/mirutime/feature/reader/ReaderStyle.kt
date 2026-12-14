@@ -34,6 +34,7 @@ data class ReaderStyle(
     val doubleTapMenu: Boolean = false,
     val autoScrollSpeed: Int = 40,
     val manualHighlight: Boolean = false,
+    val glossaryHighlight: Boolean = true,
     val ttsHighlight: Boolean = false,
     val highlightColor: Long = 0xFFFF6D00,
     val paragraphHighlightColor: Long = 0xFFFF6D00,

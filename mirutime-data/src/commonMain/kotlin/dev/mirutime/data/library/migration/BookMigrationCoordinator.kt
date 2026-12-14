@@ -16,6 +16,11 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import dev.mirutime.data.library.BookWriteLocks
+import dev.mirutime.data.library.GlossaryDao
+import dev.mirutime.data.library.GlossaryEntity
+import dev.mirutime.data.library.newGlossaryTermUid
+import dev.mirutime.glossary.GlossaryScope
+import dev.mirutime.glossary.TranslationOrigin
 import kotlinx.coroutines.withContext
 
 /**
@@ -42,6 +47,7 @@ class BookMigrationCoordinator(
     private val planner: BookMigrationPlanner = BookMigrationPlanner(),
     private val now: () -> Long,
     private val bookLocks: BookWriteLocks = BookWriteLocks(),
+    private val glossaryDao: GlossaryDao? = null,
 ) {
 
     suspend fun plan(
@@ -148,6 +154,7 @@ class BookMigrationCoordinator(
             if (options.transferBodies) {
                 copyPayloads(plan, chapters.oldToNew, newBookId, state, startedAt)
             }
+            copyGlossary(oldBookId, newBookId, state)
             if (options.transferTranslations) {
                 copyTranslations(plan, chapters.oldToNew, newBookId, state)
                 copyBookTranslations(oldBookId, newBookId, state)
@@ -164,6 +171,11 @@ class BookMigrationCoordinator(
             copyDownloadTasks(oldBookId, newBookId, chapters.oldToNew, state)
             currentCoroutineContext().ensureActive()
             settings.copyNovelSettings(oldBook.url, target.book.url)
+            // A global glossary linked to this book shows its title and cover;
+            // the link follows the new key instead of dangling on the old one.
+            if (oldBook.url != target.book.url) {
+                glossaryDao?.relinkGlobalGlossaries(oldBook.url, target.book.url, now())
+            }
 
             val status = if (plan.chaptersMatched == plan.chaptersTotal) {
                 MigrationStatusCompleted
@@ -425,6 +437,71 @@ class BookMigrationCoordinator(
         }
     }
 
+    private suspend fun copyGlossary(
+        oldBookId: Long,
+        newBookId: Long,
+        state: MigrationState,
+    ) {
+        val gDao = glossaryDao ?: return
+
+        val oldSettings = gDao.bookSettings(oldBookId)
+        if (oldSettings != null && (state.bookCreated || gDao.bookSettings(newBookId) == null)) {
+            gDao.upsertBookSettings(oldSettings.copy(bookId = newBookId))
+            state.createdGlossarySettings = true
+        }
+
+        val oldGlossary = gDao.glossaryByBookId(oldBookId) ?: return
+        val existingTarget = if (state.bookCreated) null else gDao.glossaryByBookId(newBookId)
+        val targetGlossaryId = if (existingTarget != null) {
+            existingTarget.glossaryId
+        } else {
+            val newUid = "${oldGlossary.uid}-m$newBookId"
+            val id = gDao.upsertGlossary(
+                GlossaryEntity(
+                    uid = newUid,
+                    scope = GlossaryScope.BOOK.name,
+                    bookId = newBookId,
+                    name = oldGlossary.name,
+                    sourceLanguage = oldGlossary.sourceLanguage,
+                    createdAt = oldGlossary.createdAt,
+                    updatedAt = now(),
+                ),
+            )
+            val resolvedId = gDao.glossaryByBookId(newBookId)?.glossaryId ?: id
+            state.createdTargetGlossaryId = resolvedId
+            resolvedId
+        }
+
+        val termUidMap = LinkedHashMap<String, String>()
+        for (term in gDao.termsForGlossary(oldGlossary.glossaryId)) {
+            val existingTerm = if (existingTarget == null) {
+                null
+            } else {
+                gDao.termByNormalized(targetGlossaryId, term.normalizedOriginal, term.caseSensitive)
+                    ?: gDao.termByUid(targetGlossaryId, term.termUid)
+            }
+            val targetUid = existingTerm?.termUid ?: newGlossaryTermUid()
+            termUidMap[term.termUid] = targetUid
+            if (existingTerm == null) {
+                gDao.upsertTerm(term.copy(termId = 0, glossaryId = targetGlossaryId, termUid = targetUid))
+                state.insertedGlossaryTerms += (targetGlossaryId to targetUid)
+            }
+        }
+
+        for (tr in gDao.allTranslationsForGlossary(oldGlossary.glossaryId)) {
+            val mappedUid = termUidMap[tr.termUid] ?: continue
+            val existingTr = gDao.translation(targetGlossaryId, mappedUid, tr.targetLang)
+            if (existingTr == null || existingTr.origin != TranslationOrigin.USER.name) {
+                gDao.upsertTranslation(tr.copy(glossaryId = targetGlossaryId, termUid = mappedUid))
+            }
+        }
+
+        for (variant in gDao.variantsForGlossary(oldGlossary.glossaryId)) {
+            val mappedUid = termUidMap[variant.termUid] ?: continue
+            gDao.insertVariantIgnore(variant.copy(glossaryId = targetGlossaryId, termUid = mappedUid))
+        }
+    }
+
     private suspend fun copyTranslations(
         plan: BookMigrationPlan,
         oldToNew: Map<Long, ChapterEntity>,
@@ -565,6 +642,22 @@ class BookMigrationCoordinator(
                 for (chunk in state.createdChapterIds.toList().chunked(MigrationIdChunk)) {
                     runCatching { dao.deleteChapterRows(chunk) }
                 }
+                glossaryDao?.let { gDao ->
+                    state.createdTargetGlossaryId?.let { id ->
+                        runCatching { gDao.deleteGlossary(id) }
+                    }
+                    if (state.createdTargetGlossaryId == null && state.insertedGlossaryTerms.isNotEmpty()) {
+                        state.insertedGlossaryTerms.groupBy({ it.first }, { it.second })
+                            .forEach { (glossaryId, uids) ->
+                                uids.chunked(MigrationIdChunk).forEach { chunk ->
+                                    runCatching { gDao.deleteTermsByUids(glossaryId, chunk) }
+                                }
+                            }
+                    }
+                    if (state.createdGlossarySettings) {
+                        runCatching { gDao.deleteBookSettings(state.newBookId) }
+                    }
+                }
             }
             runCatching {
                 val current = dao.bookMigrationByBatch(batchId) ?: record
@@ -698,6 +791,9 @@ class BookMigrationCoordinator(
         val insertedTranslationIds = LinkedHashSet<Long>()
         val insertedBookTranslationIds = LinkedHashSet<Long>()
         val insertedTaskIds = LinkedHashSet<Long>()
+        var createdTargetGlossaryId: Long? = null
+        val insertedGlossaryTerms = LinkedHashSet<Pair<Long, String>>()
+        var createdGlossarySettings: Boolean = false
     }
 
     private data class ChapterWriteResult(

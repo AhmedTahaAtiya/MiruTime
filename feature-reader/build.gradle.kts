@@ -34,6 +34,7 @@ android {
 
 dependencies {
     implementation(project(":core-reader-model"))
+    implementation(project(":core-glossary"))
     implementation(project(":core-log"))
     implementation(project(":ui-kit"))
     implementation(project(":feature-tts"))

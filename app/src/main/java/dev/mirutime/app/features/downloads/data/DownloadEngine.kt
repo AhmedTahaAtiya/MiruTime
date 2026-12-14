@@ -952,7 +952,7 @@ class DownloadEngine(
         if (html.isBlank()) error("Chapter text is empty")
         // File write and row commit share the book lock, so a concurrent
         // delete (or a second writer) cannot interleave them.
-        return lockFor(book.bookId).withLock {
+        val saved = lockFor(book.bookId).withLock {
             if (!stillRunning(task.id) || store.book(book.bookId) == null) {
                 discardUncommittedOutput(book.bookId, chapter.chapterId, task.id)
                 return@withLock false
@@ -972,6 +972,7 @@ class DownloadEngine(
             complete(task)
             true
         }
+        return saved
     }
 
     private suspend fun processManga(

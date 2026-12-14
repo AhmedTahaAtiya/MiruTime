@@ -275,6 +275,38 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun libraryKeyedNovelConfigWinsAndLandsOnTheRawUrl() {
+        // The per-book screens write a library key while older builds wrote the
+        // raw plugin URL. Both spellings must collapse onto one entry, and the
+        // saved one must win: otherwise "Global — <service>" silently kept the
+        // provider from a stale record.
+        val raw = "https://example.com/novel"
+        val key = dev.mirutime.data.library.libraryBookKey("novelphoenix", raw)
+        val values = InMemoryKeyValueStore()
+        SettingsStore(values).save(
+            PersistedSettings(
+                novelPrompts = emptyList(),
+                pluginTranslation = emptyMap(),
+                novelTranslation = mapOf(
+                    raw to TranslationConfig(enabled = true, provider = "GOOGLE_PA"),
+                    key to TranslationConfig(enabled = true, provider = "GEMINI"),
+                ),
+                translationFavorites = emptyList(),
+                translationRecentPairs = emptyList(),
+                globalRegexRules = emptyList(),
+                novelRegexRules = emptyMap(),
+                pinnedSources = emptyList(),
+                filterPresets = emptyMap(),
+            ),
+        )
+
+        val loaded = SettingsStore(values).load()
+
+        assertEquals(listOf(raw), loaded.novelTranslation.keys.toList())
+        assertEquals("GEMINI", loaded.novelTranslation.getValue(raw).provider)
+    }
+
+    @Test
     fun emptyCollectionsRoundTripAsEmptyNotFixtures() {
         val values = InMemoryKeyValueStore()
         val settings = PersistedSettings(

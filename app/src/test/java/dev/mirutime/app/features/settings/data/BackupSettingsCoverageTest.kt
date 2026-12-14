@@ -33,6 +33,8 @@ class BackupSettingsCoverageTest {
         "regexRulesRevision",
         "_regexRulesOriginalRevision",
         "regexRulesOriginalRevision",
+        "_glossaryRevision",
+        "glossaryRevision",
     )
 
     @Test
@@ -106,6 +108,7 @@ class BackupSettingsCoverageTest {
             doubleTapMenu = true,
             autoScrollSpeed = 90,
             manualHighlight = true,
+            glossaryHighlight = false,
             ttsHighlight = true,
             highlightColor = 0xFF00FF00,
             paragraphHighlightColor = 0xFF123456,

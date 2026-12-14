@@ -127,6 +127,10 @@
     <string name="rd_reading">القراءة</string>
     <string name="rd_regex">استبدال المصطلحات</string>
     <string name="rd_regex_desc">إعادة تسمية المصطلحات في الكتاب كله بالقواعد</string>
+    <string name="rd_glossary">مسرد الكتاب</string>
+    <string name="rd_glossary_desc">المصطلحات والأسماء والترجمات لهذا الكتاب</string>
+    <string name="rd_glossary_highlight">تسطير مصطلحات المسرد</string>
+    <string name="rd_glossary_highlight_desc">تمييز المصطلحات في النص المترجم للفتح والتعديل بالضغط</string>
     <string name="rd_reset">إعادة تعيين</string>
     <string name="rd_reset_confirm_desc">ستعود كل إعدادات القارئ إلى قيمها الافتراضية.</string>
     <string name="rd_reset_confirm_title">إعادة تعيين النمط؟</string>

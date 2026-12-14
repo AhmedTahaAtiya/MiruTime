@@ -166,7 +166,15 @@ class BackupRestoreService(
             try {
                 database.importLibraryBackup(
                     source = source.libraryDao(),
+                    sourceGlossary = source.glossaryDao(),
                     coverPathFor = coverPathFor,
+                    // Cache paths are absolute and belong to the install that
+                    // made the archive. Rebase them under this install's
+                    // files/ root, or a restore into another app id (release
+                    // -> debug) prunes every body as "missing".
+                    filePathFor = { path ->
+                        rebaseRestoredCachePath(context.applicationContext.filesDir, path)
+                    },
                     journalId = journalId,
                     journalNow = journalNow,
                     onBookKeyRewritten = onBookKeyRewritten,
@@ -1678,6 +1686,24 @@ class BackupRestoreService(
             if (!looksLikeCover) return oldPath
             val name = File(oldPath).name.ifBlank { "cover" }
             return File(File(filesDir, "covers/$newBookId"), name).absolutePath
+        }
+
+        /**
+         * Rewrites an absolute cache path into the current install's files/
+         * root, keeping its path below files/. Paths that do not point into a
+         * files/ directory (relative or external) are left untouched.
+         */
+        internal fun rebaseRestoredCachePath(filesRoot: File, path: String): String {
+            val normalized = path.replace('\\', '/')
+            val marker = "/files/"
+            val index = normalized.indexOf(marker)
+            if (index < 0) return path
+            val relative = normalized.substring(index + marker.length)
+            if (relative.isBlank()) return path
+            val target = File(filesRoot, relative).normalize()
+            // A tampered archive must not point a cache row outside files/.
+            val root = filesRoot.normalize().absolutePath + File.separator
+            return if (target.absolutePath.startsWith(root)) target.absolutePath else path
         }
 
         private fun remapFileTarget(

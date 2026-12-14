@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -40,6 +41,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -73,6 +76,7 @@ import dev.mirutime.app.features.reader.document.ReaderDocument
 import dev.mirutime.app.features.reader.document.ReadingAnchor
 import dev.mirutime.feature.reader.ChapterLoadStatus
 import dev.mirutime.feature.reader.ReaderStyle
+import dev.mirutime.feature.reader.api.ReaderGlossaryBlock
 import dev.mirutime.feature.reader.paged.PageAlt
 import dev.mirutime.feature.reader.paged.PageBreaker
 import dev.mirutime.feature.reader.paged.PageLine
@@ -86,6 +90,7 @@ import dev.mirutime.feature.reader.ui.headingTextStyle
 import dev.mirutime.feature.reader.ui.paragraphText
 import dev.mirutime.feature.reader.ui.toTextStyle
 import dev.mirutime.feature.tts.api.TtsHighlight
+import dev.mirutime.glossary.RenderedTermRange
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -104,6 +109,10 @@ internal fun ReaderPaged(
     chapterTitle: String,
     translationLabel: String?,
     translations: Map<BlockId, String>,
+    renderedBlocks: Map<BlockId, ReaderGlossaryBlock> = emptyMap(),
+    glossaryRevision: Long = 0L,
+    bookUrl: String = "",
+    onTermTap: ((TermHit) -> Unit)? = null,
     parallel: Boolean = false,
     translationFirst: Boolean = true,
     ttsHighlight: TtsHighlight? = null,
@@ -201,6 +210,8 @@ internal fun ReaderPaged(
                     chapterTitle,
                     hasTranslationBadge,
                     translations,
+                    renderedBlocks,
+                    glossaryRevision,
                 ) {
                     buildString {
                         append(widthPx)
@@ -227,9 +238,13 @@ internal fun ReaderPaged(
                         append('|')
                         // A late translation must re-paginate the whole chapter.
                         append(translations.hashCode())
+                        append('|')
+                        append(glossaryRevision)
+                        append('|')
+                        append(renderedBlocks.hashCode())
                     }
                 }
-                val pages = remember(layoutKey, document, translations, paginationRetry) {
+                val pages = remember(layoutKey, document, translations, renderedBlocks, paginationRetry) {
                     try {
                         measurePages(
                             document = document,
@@ -242,6 +257,7 @@ internal fun ReaderPaged(
                             chapterTitle = chapterTitle,
                             translationLabel = translationLabel,
                             translations = translations,
+                            renderedBlocks = renderedBlocks,
                             parallel = parallel,
                             translationFirst = translationFirst,
                         )
@@ -276,6 +292,9 @@ internal fun ReaderPaged(
                         chapterTitle = chapterTitle,
                         translationLabel = translationLabel,
                         translations = translations,
+                        renderedBlocks = renderedBlocks,
+                        bookUrl = bookUrl,
+                        onTermTap = onTermTap,
                         translationFirst = translationFirst,
                         parallel = parallel,
                         ttsHighlight = ttsHighlight,
@@ -309,6 +328,10 @@ private fun ReaderPagedPager(
     chapterTitle: String,
     translationLabel: String?,
     translations: Map<BlockId, String>,
+    renderedBlocks: Map<BlockId, ReaderGlossaryBlock> = emptyMap(),
+    bookUrl: String = "",
+    isCurrentPage: Boolean = true,
+    onTermTap: ((TermHit) -> Unit)? = null,
     translationFirst: Boolean = true,
     parallel: Boolean = false,
     ttsHighlight: TtsHighlight? = null,
@@ -365,8 +388,11 @@ private fun ReaderPagedPager(
     // like the feed. Pages are sized by text, so a long block may span several
     // pages; matching the char offset (not just the block) turns the page as
     // soon as the cursor crosses the boundary.
-    val ttsTargetPage = remember(pages, ttsHighlight) {
-        ttsFollowPage(pages, ttsHighlight)
+    val ttsTargetPage = remember(pages, ttsHighlight, renderedBlocks) {
+        val mapped = ttsHighlight?.let {
+            mapHighlightToRendered(it, it.blockId, renderedBlocks[it.blockId]?.offsetMap)
+        }
+        ttsFollowPage(pages, mapped)
     }
     LaunchedEffect(ttsTargetPage, pages) {
         if (ttsTargetPage in pages.indices && ttsTargetPage != pagerState.currentPage) {
@@ -387,75 +413,95 @@ private fun ReaderPagedPager(
 
     // In RTL the text flows right to left, so "previous" sits on the right edge.
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Box(
-        modifier = modifier.pointerInput(
-            pages,
-            canPrevChapter,
-            canNextChapter,
-            doubleTapMenu,
-            rtl,
-        ) {
-            var lastHandledTap: ReaderTap? = null
-            awaitEachGesture {
-                // SelectionContainer sits inside the pager, so taps are read
-                // at the Initial pass: handled short taps consume their up
-                // before selection sees them, while long presses and swipes
-                // pass through untouched.
-                val tap = awaitReaderTap(lastHandledTap) { x, isDouble ->
-                    val width = size.width.toFloat()
-                    val prevEdge = if (rtl) x > width * 0.75f else x < width * 0.25f
-                    val nextEdge = if (rtl) x < width * 0.25f else x > width * 0.75f
-                    when {
-                        prevEdge -> {
-                            // Edge taps turn pages immediately, even in
-                            // two-tap mode.
-                            if (pagerState.currentPage > 0) {
-                                scope.launch {
-                                    pagerState.animateScrollToPage(pagerState.currentPage - 1)
+    val tapRegistry = remember { TermTapRegistry() }
+    var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val termHitSlopPx = with(density) { 6.dp.toPx() }
+    CompositionLocalProvider(LocalTermTapRegistry provides tapRegistry) {
+        Box(
+            modifier = modifier
+                .onGloballyPositioned { rootCoords = it }
+                .pointerInput(
+                    pages,
+                    canPrevChapter,
+                    canNextChapter,
+                    doubleTapMenu,
+                    rtl,
+                    onTermTap,
+                ) {
+                    var lastHandledTap: ReaderTap? = null
+                    awaitEachGesture {
+                        // SelectionContainer sits inside the pager, so taps are read
+                        // at the Initial pass: handled short taps consume their up
+                        // before selection sees them, while long presses and swipes
+                        // pass through untouched.
+                        val tap = awaitReaderTap(
+                            previousTap = lastHandledTap,
+                            onHitTest = { pos ->
+                                val handler = onTermTap ?: return@awaitReaderTap false
+                                val hit = tapRegistry.hitTest(pos, rootCoords, termHitSlopPx)
+                                    ?: return@awaitReaderTap false
+                                handler(hit)
+                                true
+                            },
+                        ) { x, isDouble ->
+                            val width = size.width.toFloat()
+                            val prevEdge = if (rtl) x > width * 0.75f else x < width * 0.25f
+                            val nextEdge = if (rtl) x < width * 0.25f else x > width * 0.75f
+                            when {
+                                prevEdge -> {
+                                    // Edge taps turn pages immediately, even in
+                                    // two-tap mode.
+                                    if (pagerState.currentPage > 0) {
+                                        scope.launch {
+                                            pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                                        }
+                                    } else if (canPrevChapter) {
+                                        onPrevChapter()
+                                    }
                                 }
-                            } else if (canPrevChapter) {
-                                onPrevChapter()
-                            }
-                        }
-                        nextEdge -> {
-                            if (pagerState.currentPage < pages.lastIndex) {
-                                scope.launch {
-                                    pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                nextEdge -> {
+                                    if (pagerState.currentPage < pages.lastIndex) {
+                                        scope.launch {
+                                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                        }
+                                    } else if (canNextChapter) {
+                                        onNextChapter()
+                                    }
                                 }
-                            } else if (canNextChapter) {
-                                onNextChapter()
+                                else -> {
+                                    if (menuTapToggles(isDouble = isDouble, doubleTapMenu = doubleTapMenu)) {
+                                        onToggleChrome()
+                                    }
+                                }
                             }
                         }
-                        else -> {
-                            if (menuTapToggles(isDouble = isDouble, doubleTapMenu = doubleTapMenu)) {
-                                onToggleChrome()
-                            }
-                        }
+                        // A recognized pair is closed: the next tap starts a new one.
+                        lastHandledTap = if (tap?.isDouble == true) null else tap
                     }
-                }
-                // A recognized pair is closed: the next tap starts a new one.
-                lastHandledTap = if (tap?.isDouble == true) null else tap
+                },
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                key = { it },
+                modifier = Modifier.fillMaxSize(),
+            ) { pageIndex ->
+                val page = pages.getOrNull(pageIndex) ?: return@HorizontalPager
+                ReaderPageContent(
+                    page = page,
+                    blocks = blocks,
+                    style = style,
+                    density = density,
+                    chapterTitle = chapterTitle,
+                    translationLabel = translationLabel,
+                    translations = translations,
+                    renderedBlocks = renderedBlocks,
+                    bookUrl = bookUrl,
+                    isCurrentPage = pageIndex == pagerState.currentPage,
+                    translationFirst = translationFirst,
+                    ttsHighlight = ttsHighlight,
+                    selectionActions = selectionActions,
+                )
             }
-        },
-    ) {
-        HorizontalPager(
-            state = pagerState,
-            key = { it },
-            modifier = Modifier.fillMaxSize(),
-        ) { pageIndex ->
-            val page = pages.getOrNull(pageIndex) ?: return@HorizontalPager
-            ReaderPageContent(
-                page = page,
-                blocks = blocks,
-                style = style,
-                density = density,
-                chapterTitle = chapterTitle,
-                translationLabel = translationLabel,
-                translations = translations,
-                translationFirst = translationFirst,
-                ttsHighlight = ttsHighlight,
-                selectionActions = selectionActions,
-            )
         }
     }
 }
@@ -469,6 +515,10 @@ private fun ReaderPageContent(
     chapterTitle: String,
     translationLabel: String?,
     translations: Map<BlockId, String>,
+    renderedBlocks: Map<BlockId, ReaderGlossaryBlock> = emptyMap(),
+    bookUrl: String = "",
+    isCurrentPage: Boolean = true,
+    onTermTap: ((TermHit) -> Unit)? = null,
     translationFirst: Boolean = true,
     ttsHighlight: TtsHighlight? = null,
     selectionActions: SelectionActions?,
@@ -477,8 +527,8 @@ private fun ReaderPageContent(
     val paragraphStyle = style.toTextStyle()
     val headingStyle = style.headingTextStyle()
     val selectionLabels = rememberSelectionMenuLabels()
-    val activeParagraph = remember(page, blocks, translations, ttsHighlight, style.splitSentences) {
-        pagedActiveParagraph(page, blocks, translations, ttsHighlight, style.splitSentences)
+    val activeParagraph = remember(page, blocks, translations, renderedBlocks, ttsHighlight, style.splitSentences) {
+        pagedActiveParagraph(page, blocks, translations, ttsHighlight, style.splitSentences, renderedBlocks)
     }
     PagedSelection(
         style = style,
@@ -546,20 +596,28 @@ private fun ReaderPageContent(
                             }
                             BlockKind.Heading, BlockKind.Paragraph -> {
                                 val block = blocks[line.blockId]
-                                val translated = translations[line.blockId]?.takeIf { it.isNotBlank() }
+                                val glossaryBlock = renderedBlocks[line.blockId]
+                                val translated = (glossaryBlock?.renderedText?.takeIf { it.isNotBlank() }
+                                    ?: translations[line.blockId])
+                                    ?.takeIf { it.isNotBlank() }
+                                val mappedHighlight = if (translated != null) {
+                                    mapHighlightToRendered(ttsHighlight, line.blockId, glossaryBlock?.offsetMap)
+                                } else {
+                                    ttsHighlight
+                                }
                                 Box(
                                     Modifier
                                         .fillMaxWidth()
                                         .then(
                                             pagedLineHighlightModifier(
                                                 line = line,
-                                                paragraph = if (line.blockId == ttsHighlight?.blockId) {
+                                                paragraph = if (line.blockId == mappedHighlight?.blockId) {
                                                     activeParagraph
                                                 } else {
                                                     null
                                                 },
-                                                paragraphColorArgb = ttsHighlight?.paragraphColorArgb ?: 0L,
-                                                translated = ttsHighlight?.translated == true,
+                                                paragraphColorArgb = mappedHighlight?.paragraphColorArgb ?: 0L,
+                                                translated = mappedHighlight?.translated == true,
                                             ),
                                         ),
                                 ) {
@@ -570,10 +628,14 @@ private fun ReaderPageContent(
                                             alt = paired,
                                             block = block,
                                             translated = translated,
+                                            glossaryBlock = glossaryBlock,
+                                            bookUrl = bookUrl,
+                                            isCurrentPage = isCurrentPage,
+                                            textColor = textColor,
                                             style = style,
                                             density = density,
                                             translationFirst = translationFirst,
-                                            ttsHighlight = ttsHighlight,
+                                            ttsHighlight = mappedHighlight,
                                         )
                                     } else {
                                         val raw = lineText(block, line, translated)
@@ -583,19 +645,34 @@ private fun ReaderPageContent(
                                             paragraphStyle
                                         }
                                         val indent = line.start == 0 || line.isSegmentStart
+                                        val clickableSpans = if (translated != null) {
+                                            glossaryBlock?.clickableSpans.orEmpty()
+                                        } else {
+                                            emptyList()
+                                        }
+                                        val styledText = if (
+                                            line.kind == BlockKind.Paragraph &&
+                                            translated == null &&
+                                            !line.isSegmentStart
+                                        ) {
+                                            style.paragraphText(
+                                                raw = raw,
+                                                applyFirstLetterBold = line.start == 0,
+                                            )
+                                        } else if (clickableSpans.isNotEmpty() && translated != null) {
+                                            applyGlossarySpans(
+                                                base = AnnotatedString(raw),
+                                                spans = clickableSpans,
+                                                sliceStart = line.start,
+                                                sliceEnd = line.end,
+                                                textColor = textColor,
+                                            )
+                                        } else {
+                                            AnnotatedString(raw)
+                                        }
+                                        val activeClickable = if (style.glossaryHighlight) clickableSpans else emptyList()
                                         PagedTextLine(
-                                            text = if (
-                                                line.kind == BlockKind.Paragraph &&
-                                                translated == null &&
-                                                !line.isSegmentStart
-                                            ) {
-                                                style.paragraphText(
-                                                    raw = raw,
-                                                    applyFirstLetterBold = line.start == 0,
-                                                )
-                                            } else {
-                                                AnnotatedString(raw)
-                                            },
+                                            text = styledText,
                                             style = baseStyle.copy(
                                                 textIndent = if (indent) baseStyle.textIndent else null,
                                             ),
@@ -604,14 +681,24 @@ private fun ReaderPageContent(
                                             wordRange = ttsHighlightRange(
                                                 textLength = raw.length,
                                                 blockId = line.blockId,
-                                                highlight = ttsHighlight,
+                                                highlight = mappedHighlight,
                                                 isTranslated = translated != null,
                                                 baseOffset = line.start,
                                             ),
-                                            wordColor = ttsHighlight?.let {
+                                            wordColor = mappedHighlight?.let {
                                                 Color(it.colorArgb).copy(alpha = WordTintAlpha)
                                             },
                                             oneLine = true,
+                                            glossaryKey = if (isCurrentPage && activeClickable.isNotEmpty()) {
+                                                Triple(line.blockId, line.start, index)
+                                            } else {
+                                                null
+                                            },
+                                            blockBaseOffset = line.start,
+                                            bookUrl = bookUrl,
+                                            chapterUrl = line.blockId.chapterUrl,
+                                            renderedBlockText = translated.orEmpty(),
+                                            clickableSpans = activeClickable,
                                         )
                                     }
                                 }
@@ -635,13 +722,31 @@ private fun PairedText(
     alt: PageAlt,
     block: ReaderBlock?,
     translated: String?,
+    glossaryBlock: ReaderGlossaryBlock? = null,
+    bookUrl: String = "",
+    isCurrentPage: Boolean = true,
+    textColor: Color = Color.Unspecified,
     style: ReaderStyle,
     density: Density,
     translationFirst: Boolean,
     ttsHighlight: TtsHighlight?,
 ) {
-    val primary = slice(translated.orEmpty(), alt.start, alt.end)
+    val primarySource = glossaryBlock?.renderedText?.takeIf { it.isNotBlank() } ?: translated.orEmpty()
+    val primary = slice(primarySource, alt.start, alt.end)
     val secondary = slice(block?.original.orEmpty(), line.start, line.end)
+    val clickableSpans = glossaryBlock?.clickableSpans.orEmpty()
+    val activeClickable = if (style.glossaryHighlight) clickableSpans else emptyList()
+    val styledPrimary = if (clickableSpans.isNotEmpty() && primary.isNotEmpty()) {
+        applyGlossarySpans(
+            base = AnnotatedString(primary),
+            spans = clickableSpans,
+            sliceStart = alt.start,
+            sliceEnd = alt.end,
+            textColor = if (textColor == Color.Unspecified) Color(style.effectiveTextColor()) else textColor,
+        )
+    } else {
+        AnnotatedString(primary)
+    }
     val gapPx = with(density) { PagedAltGap.toPx() }
     // An empty translated span marks an original-only row from pairedRows.
     val hasPrimary = alt.end > alt.start
@@ -679,7 +784,7 @@ private fun PairedText(
     val wordColor = ttsHighlight?.let { Color(it.colorArgb).copy(alpha = WordTintAlpha) }
     val translatedText: @Composable () -> Unit = {
         PagedTextLine(
-            text = AnnotatedString(primary),
+            text = styledPrimary,
             style = translatedStyle,
             heightPx = translatedHeightPx,
             density = density,
@@ -692,6 +797,16 @@ private fun PairedText(
             ),
             wordColor = wordColor,
             oneLine = false,
+            glossaryKey = if (isCurrentPage && activeClickable.isNotEmpty()) {
+                Triple(line.blockId, alt.start, "paired")
+            } else {
+                null
+            },
+            blockBaseOffset = alt.start,
+            bookUrl = bookUrl,
+            chapterUrl = line.blockId.chapterUrl,
+            renderedBlockText = primarySource,
+            clickableSpans = activeClickable,
         )
     }
     val originalText: @Composable () -> Unit = {
@@ -738,11 +853,51 @@ private fun PagedTextLine(
     wordRange: IntRange?,
     wordColor: Color?,
     oneLine: Boolean,
+    glossaryKey: Any? = null,
+    blockBaseOffset: Int = 0,
+    bookUrl: String = "",
+    chapterUrl: String = "",
+    renderedBlockText: String = "",
+    clickableSpans: List<RenderedTermRange> = emptyList(),
 ) {
     var layout by remember(text, wordRange) { mutableStateOf<TextLayoutResult?>(null) }
+    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    if (glossaryKey != null && clickableSpans.isNotEmpty()) {
+        RegisterTermTextLayout(
+            key = glossaryKey,
+            coordinates = coords,
+            layoutResult = layout,
+            blockBaseOffset = blockBaseOffset,
+            bookUrl = bookUrl,
+            chapterUrl = chapterUrl,
+            renderedText = renderedBlockText,
+            spans = clickableSpans,
+        )
+    }
     val modifier = Modifier
         .fillMaxWidth()
         .height(with(density) { heightPx.toDp() })
+        .then(
+            if (glossaryKey != null && clickableSpans.isNotEmpty()) {
+                Modifier.onGloballyPositioned { coords = it }
+            } else {
+                Modifier
+            },
+        )
+        .then(
+            if (clickableSpans.isNotEmpty()) {
+                Modifier.drawBehind {
+                    drawGlossaryBands(
+                        layout = layout,
+                        spans = clickableSpans,
+                        sliceStart = blockBaseOffset,
+                        color = style.color,
+                    )
+                }
+            } else {
+                Modifier
+            },
+        )
         .then(
             if (wordRange != null && wordColor != null) {
                 Modifier.drawBehind {
@@ -822,7 +977,11 @@ private fun PagedSelection(
     }
     val state = rememberSelectionState()
     val modifier = if (selectionActions != null) {
-        Modifier.selectionActionsMenu(state, selectionLabels, selectionActions)
+        Modifier.selectionActionsMenu(
+            state = state,
+            labels = selectionLabels,
+            actions = selectionActions,
+        )
     } else {
         Modifier
     }
@@ -898,19 +1057,46 @@ internal fun pagedActiveParagraph(
     translations: Map<BlockId, String>,
     highlight: TtsHighlight?,
     splitSentences: Boolean,
+    renderedBlocks: Map<BlockId, ReaderGlossaryBlock> = emptyMap(),
 ): IntRange? {
     if (highlight == null || page.lines.none { it.blockId == highlight.blockId }) return null
     val block = blocks[highlight.blockId] ?: return null
-    val text = if (highlight.translated) {
-        translations[highlight.blockId]?.takeIf { it.isNotBlank() } ?: return null
+    val glossaryBlock = renderedBlocks[highlight.blockId]
+    val effectiveHighlight = if (highlight.translated) {
+        mapHighlightToRendered(highlight, highlight.blockId, glossaryBlock?.offsetMap) ?: return null
     } else {
-        block.original
+        highlight
     }
+    if (!effectiveHighlight.translated) {
+        val text = block.original
+        if (!ReaderSplit.shouldSplit(block, splitSentences)) {
+            return SentenceSplitter.paragraphRange(text, effectiveHighlight.start)
+        }
+        val groups = ReaderDisplay.groupsForText(text, SentenceSplitter.spans(text), splitEnabled = true)
+        return activeGroupRange(groups, effectiveHighlight, effectiveHighlight.blockId, false)
+    }
+    val plainSource = (glossaryBlock?.plainText?.takeIf { it.isNotBlank() }
+        ?: translations[highlight.blockId])
+        ?.takeIf { it.isNotBlank() }
+        ?: return null
+    val renderedLength = glossaryBlock?.renderedText?.takeIf { it.isNotBlank() }?.length
+        ?: plainSource.length
+    val offsetMap = glossaryBlock?.offsetMap
     if (!ReaderSplit.shouldSplit(block, splitSentences)) {
-        return SentenceSplitter.paragraphRange(text, highlight.start)
+        val plainRange = SentenceSplitter.paragraphRange(plainSource, highlight.start) ?: return null
+        if (offsetMap == null) return plainRange
+        val start = offsetMap.plainToRendered(plainRange.first).coerceIn(0, renderedLength)
+        val endInclusive = offsetMap.plainToRendered(plainRange.last + 1)
+            .coerceIn(start, renderedLength) - 1
+        return if (endInclusive >= start) start..endInclusive else start..start
     }
-    val groups = ReaderDisplay.groupsForText(text, SentenceSplitter.spans(text), splitEnabled = true)
-    return activeGroupRange(groups, highlight, highlight.blockId, highlight.translated)
+    val plainGroups = ReaderDisplay.groupsForText(
+        plainSource,
+        SentenceSplitter.spans(plainSource),
+        splitEnabled = true,
+    )
+    val groups = mapDisplayGroupsToRendered(plainGroups, offsetMap, renderedLength)
+    return activeGroupRange(groups, effectiveHighlight, effectiveHighlight.blockId, true)
 }
 
 private fun lineText(block: ReaderBlock?, line: PageLine, translated: String?): String {
@@ -983,6 +1169,7 @@ private suspend fun AwaitPointerEventScope.awaitUpOfOwnedGesture(): PointerInput
  */
 internal suspend fun AwaitPointerEventScope.awaitReaderTap(
     previousTap: ReaderTap?,
+    onHitTest: ((Offset) -> Boolean)? = null,
     onTap: (x: Float, isDouble: Boolean) -> Unit,
 ): ReaderTap? {
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -1011,6 +1198,7 @@ internal suspend fun AwaitPointerEventScope.awaitReaderTap(
     // A long press belongs to text selection: it is never a menu tap, and the
     // pointer is left alone so SelectionContainer keeps the gesture.
     if (up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return null
+    if (!secondTap && onHitTest?.invoke(up.position) == true) return null
     onTap(up.position.x, secondTap)
     return ReaderTap(up.uptimeMillis, up.position, secondTap)
 }

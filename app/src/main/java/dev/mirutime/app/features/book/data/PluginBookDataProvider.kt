@@ -202,7 +202,12 @@ class PluginBookDataProvider(
     private val chapterCache: ChapterCacheStore? by lazy {
         val repo = library ?: return@lazy null
         val files = chapterFiles ?: return@lazy null
-        ChapterCacheStore(LibraryChapterCacheRepository(repo), files, now, bookLocks)
+        ChapterCacheStore(
+            repository = LibraryChapterCacheRepository(repo),
+            files = files,
+            now = now,
+            bookLocks = bookLocks,
+        )
     }
 
     override fun invalidateBookCache(bookUrl: String) {

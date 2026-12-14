@@ -3,6 +3,8 @@ package dev.mirutime.feature.reader.api
 import dev.mirutime.app.features.reader.document.ReaderBook
 import dev.mirutime.app.features.reader.document.ReaderDocument
 import dev.mirutime.feature.reader.SavedReading
+import dev.mirutime.glossary.OffsetMap
+import dev.mirutime.glossary.RenderedTermRange
 import kotlinx.coroutines.flow.StateFlow
 
 /** Everything the reader session needs from book storage. */
@@ -82,6 +84,15 @@ enum class ReaderTranslationStatus { Loading, Ready, Failed }
 /** Actionable failure reasons; null keeps the generic failed label. */
 enum class ReaderTranslationFailure { LocalNetworkRequired, CleartextNotAllowed }
 
+/** Resolved glossary representation of one translated block for reader UI. */
+@androidx.compose.runtime.Immutable
+data class ReaderGlossaryBlock(
+    val plainText: String,
+    val renderedText: String,
+    val clickableSpans: List<RenderedTermRange> = emptyList(),
+    val offsetMap: OffsetMap = OffsetMap.identity(plainText.length),
+)
+
 /** One chapter's translation state, mirrored from the app translation cache. */
 data class ReaderChapterTranslation(
     val status: ReaderTranslationStatus,
@@ -90,6 +101,8 @@ data class ReaderChapterTranslation(
     // Owning book: the reader must never show another book's translation.
     val bookUrl: String,
     val failure: ReaderTranslationFailure? = null,
+    val renderedBlocks: Map<Int, ReaderGlossaryBlock> = emptyMap(),
+    val glossaryRevision: Long = 0L,
 )
 
 /** The resolved translation pair of a book; null when translation is off. */
@@ -153,6 +166,15 @@ interface ReaderTranslationPort {
     fun submitChapterTitles(bookUrl: String, title: String, chapters: List<Pair<Int, String>>)
 }
 
+/** Reader-facing port for Glossary glossary toggles, taps, and selection actions. */
+interface ReaderGlossaryPort {
+    val enabled: Boolean
+    val revisionFlow: StateFlow<Long>
+    fun onTermTap(bookUrl: String, chapterUrl: String, termUid: String, surfaceText: String)
+    val canOpenGlossaryScreen: Boolean get() = false
+    fun onOpenGlossaryScreen(bookUrl: String) {}
+}
+
 private val EmptyTranslatedPages =
     kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
 private val EmptyMangaProgress =
@@ -186,6 +208,7 @@ interface ReaderUiGraph {
     val ttsCoordinator: dev.mirutime.feature.reader.session.TtsChapterCoordinator
     val ttsSessions: dev.mirutime.feature.tts.TtsSessionStore
     val ttsSessionTracker: ReaderSessionTracker?
+    val glossary: ReaderGlossaryPort? get() = null
 
     /**
      * Per-URL image request headers (Referer/User-Agent) for remote manga

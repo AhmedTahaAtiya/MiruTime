@@ -75,3 +75,39 @@ internal fun translatedBookTitle(
     ?.takeIf { it.config == metadataConfigFor(bookUrl) }
     ?.title
     ?.takeIf { it.isNotBlank() }
+
+/**
+ * [translatedBookTitle] for every item: a book without a stored title keeps its
+ * original, so the caller falls back by looking the key up.
+ */
+internal fun storedBookTitles(
+    state: Map<String, BookMetadataTranslation>,
+    items: List<TitleItem>,
+): Map<String, String> = buildMap {
+    items.forEach { item ->
+        translatedBookTitle(state, item.bookKey)?.let { put(item.bookKey, it) }
+    }
+}
+
+/**
+ * Stored titles for surfaces outside the title lane (glossary header, the
+ * per-book translation list): the persisted row is hydrated into the
+ * controller, but nothing is submitted, so browsing a list never spends a
+ * provider request.
+ */
+@Composable
+internal fun rememberStoredBookTitles(
+    controller: MetadataTranslationController,
+    items: List<TitleItem>,
+): Map<String, String> {
+    val jobs = remember(items) {
+        items.mapNotNull { item ->
+            if (item.title.isBlank()) return@mapNotNull null
+            val config = metadataConfigFor(item.bookKey) ?: return@mapNotNull null
+            TitleTranslationJob(item.bookKey, item.title, config)
+        }.distinctBy { it.bookKey }
+    }
+    val state by controller.state.collectAsState()
+    LaunchedEffect(jobs) { controller.hydrateTitles(jobs) }
+    return remember(state, items) { storedBookTitles(state, items) }
+}

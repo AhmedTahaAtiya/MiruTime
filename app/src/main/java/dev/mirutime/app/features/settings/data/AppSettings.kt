@@ -218,6 +218,30 @@ object AppSettings {
     // TRANSLATION_PARALLEL_ENABLED / _ORDER (TRANSLATION_FIRST | ORIGINAL_FIRST)
     var parallelEnabled by mutableStateOf(false)
     var parallelOrder by mutableStateOf("TRANSLATION_FIRST")
+    // GLOSSARY_ENABLED: term glossary anchoring & self-learning. On by default.
+    var glossaryEnabled by mutableStateOf(true)
+        private set
+    // LLM_GLOSSARY_LEARNING: extract terms from chapters translated by an LLM.
+    var llmGlossaryLearning by mutableStateOf(true)
+        private set
+    private val _glossaryRevision = MutableStateFlow(0L)
+    val glossaryRevision: StateFlow<Long> = _glossaryRevision.asStateFlow()
+
+    @JvmName("updateGlossaryEnabled")
+    fun setGlossaryEnabledValue(enabled: Boolean) {
+        if (glossaryEnabled != enabled) {
+            glossaryEnabled = enabled
+            _glossaryRevision.update { it + 1 }
+        }
+    }
+
+    @JvmName("updateLlmGlossaryLearning")
+    fun setLlmGlossaryLearningValue(enabled: Boolean) {
+        if (llmGlossaryLearning != enabled) {
+            llmGlossaryLearning = enabled
+            _glossaryRevision.update { it + 1 }
+        }
+    }
     // TRANSLATION_NOVEL_PROMPTS. Starts empty: a novel prompt is user data,
     // not a bundled sample.
     val novelPrompts = mutableStateListOf<NovelPrompt>()
@@ -227,6 +251,20 @@ object AppSettings {
     // TRANSLATION_BOOK_LANG_PAIR / TRANSLATION_BOOK_ENABLED_MAP, key = bookUrl.
     // Starts empty: per-book behavior is opt-in.
     val novelTranslation = mutableStateMapOf<String, NovelTranslation>()
+
+    /**
+     * Per-book translation config of [url]. One key only: writers may pass a
+     * raw plugin URL or a library key, readers always get the raw URL. Two
+     * spellings of the same book used to shadow each other (a stale entry won
+     * over the one the user had just saved), so "Global — <service>" silently
+     * kept the old provider.
+     */
+    fun novelTranslationFor(url: String): NovelTranslation? =
+        novelTranslation[url] ?: novelTranslation[dev.mirutime.data.library.bookKeyUrl(url)]
+
+    fun setNovelTranslation(url: String, config: NovelTranslation) {
+        novelTranslation[dev.mirutime.data.library.bookKeyUrl(url)] = config
+    }
 
     // TRANSLATION_FAVORITE_LANGUAGES / TRANSLATION_RECENT_PAIRS:
     // pinned ISO codes and up to five recent pairs, newest first. Both are user
@@ -464,6 +502,8 @@ object AppSettings {
         useJsonSchema = useJsonSchema,
         parallelEnabled = parallelEnabled,
         parallelOrder = parallelOrder,
+        glossaryEnabled = glossaryEnabled,
+        llmGlossaryLearning = llmGlossaryLearning,
         novelPrompts = novelPrompts.toList(),
         pluginTranslation = pluginTranslation.toMap(),
         novelTranslation = novelTranslation.toMap(),
@@ -561,6 +601,11 @@ object AppSettings {
         useJsonSchema = settings.useJsonSchema
         parallelEnabled = settings.parallelEnabled
         parallelOrder = settings.parallelOrder
+        if (glossaryEnabled != settings.glossaryEnabled) {
+            glossaryEnabled = settings.glossaryEnabled
+            _glossaryRevision.update { it + 1 }
+        }
+        llmGlossaryLearning = settings.llmGlossaryLearning
         novelPrompts.clear()
         novelPrompts.addAll(settings.novelPrompts)
         pluginTranslation.clear()

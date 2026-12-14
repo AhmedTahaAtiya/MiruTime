@@ -127,6 +127,10 @@
     <string name="rd_reading">Lectura</string>
     <string name="rd_regex">Reemplazo de términos</string>
     <string name="rd_regex_desc">Renombrar términos en todo el libro con reglas</string>
+    <string name="rd_glossary">Glosario del libro</string>
+    <string name="rd_glossary_desc">Términos, nombres y traducciones de este libro</string>
+    <string name="rd_glossary_highlight">Subrayar términos del glosario</string>
+    <string name="rd_glossary_highlight_desc">Destacar términos en el texto traducido para editarlos al tocar</string>
     <string name="rd_reset">Restablecer</string>
     <string name="rd_reset_confirm_desc">Todos los ajustes del lector volverán a sus valores predeterminados.</string>
     <string name="rd_reset_confirm_title">¿Restablecer el estilo?</string>

@@ -275,11 +275,24 @@ class TranslationConfigResolverTest {
     }
 
     @Test
-    fun `blank novel provider falls through to the plugin`() {
+    fun `enabled novel with a blank provider uses the global provider`() {
+        // The UI's "Global — <service>" option stores a blank provider; it
+        // must not be captured by the plugin's fallback.
         val provider = resolveTranslationProvider(
             novel = TranslationConfig(enabled = true, provider = "   "),
             plugin = TranslationConfig(enabled = true, provider = " DEEPL "),
-            globalProvider = "GOOGLE_PA",
+            globalProvider = "GEMINI",
+        )
+
+        assertEquals("GEMINI", provider)
+    }
+
+    @Test
+    fun `plugin provider applies when the novel has no config`() {
+        val provider = resolveTranslationProvider(
+            novel = null,
+            plugin = TranslationConfig(enabled = true, provider = " DEEPL "),
+            globalProvider = "GEMINI",
         )
 
         assertEquals("DEEPL", provider)

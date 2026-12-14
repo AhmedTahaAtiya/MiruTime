@@ -37,4 +37,16 @@ interface TtsHandoffSource {
         language: TtsLanguage,
     ) {
     }
+
+    /**
+     * Updates cached translation text for the open [document] without interrupting
+     * the currently spoken utterance if its text is unchanged, and without starting
+     * playback on a paused session.
+     */
+    fun refreshTranslations(
+        document: ReaderDocument,
+        translations: Map<Int, String>,
+        language: TtsLanguage,
+    ) {
+    }
 }

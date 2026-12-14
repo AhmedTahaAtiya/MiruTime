@@ -43,6 +43,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.painterResource
@@ -75,8 +77,11 @@ import dev.mirutime.app.features.reader.document.ReaderSplit
 import dev.mirutime.app.features.reader.document.SentenceSpan
 import dev.mirutime.app.features.reader.document.SentenceSplitter
 import dev.mirutime.feature.reader.ReaderStyle
+import dev.mirutime.feature.reader.api.ReaderGlossaryBlock
 import dev.mirutime.feature.reader.paged.parallelPairs
 import dev.mirutime.feature.tts.api.TtsHighlight
+import dev.mirutime.glossary.OffsetMap
+import dev.mirutime.glossary.RenderedTermRange
 import dev.mirutime.uikit.MiruRadius
 import coil3.compose.AsyncImage
 import java.io.File
@@ -92,16 +97,46 @@ fun ReaderBlockView(
     ttsHighlight: TtsHighlight? = null,
     selectionActions: SelectionActions? = null,
     bleed: Dp = 0.dp,
+    glossaryBlock: ReaderGlossaryBlock? = null,
+    bookUrl: String = "",
 ) {
     val searchable = SelectionSearch.isSearchable(block.kind)
     val selectionState = rememberSelectionState()
     val selectionLabels = rememberSelectionMenuLabels()
+    val plainTranslated = glossaryBlock?.plainText?.takeIf { it.isNotBlank() } ?: translated
+    val renderedTranslated = glossaryBlock?.renderedText?.takeIf { it.isNotBlank() } ?: plainTranslated
+    val clickableSpans = glossaryBlock?.clickableSpans.orEmpty()
+    val offsetMap = glossaryBlock?.offsetMap
+    val translatedHighlight = mapHighlightToRendered(ttsHighlight, block.id, offsetMap)
     val body: @Composable () -> Unit = {
         when {
-            translated != null && searchable && parallel ->
-                ParallelTranslation(block, translated, style, translationFirst, ttsHighlight, bleed)
-            translated != null && searchable ->
-                TranslatedText(block.kind, translated, style, block, ttsHighlight, bleed)
+            plainTranslated != null && renderedTranslated != null && searchable && parallel ->
+                ParallelTranslation(
+                    block = block,
+                    plainTranslated = plainTranslated,
+                    renderedTranslated = renderedTranslated,
+                    offsetMap = offsetMap,
+                    clickableSpans = clickableSpans,
+                    bookUrl = bookUrl,
+                    style = style,
+                    translationFirst = translationFirst,
+                    highlight = ttsHighlight,
+                    translatedHighlight = translatedHighlight,
+                    bleed = bleed,
+                )
+            plainTranslated != null && renderedTranslated != null && searchable ->
+                TranslatedText(
+                    kind = block.kind,
+                    plainText = plainTranslated,
+                    renderedText = renderedTranslated,
+                    offsetMap = offsetMap,
+                    clickableSpans = clickableSpans,
+                    bookUrl = bookUrl,
+                    style = style,
+                    block = block,
+                    highlight = translatedHighlight,
+                    bleed = bleed,
+                )
             else -> OriginalText(block, style, ttsHighlight, bleed)
         }
     }
@@ -116,7 +151,11 @@ fun ReaderBlockView(
     }
     if (style.selectableText) {
         val menuModifier = if (searchable && selectionActions != null) {
-            Modifier.selectionActionsMenu(selectionState, selectionLabels, selectionActions)
+            Modifier.selectionActionsMenu(
+                state = selectionState,
+                labels = selectionLabels,
+                actions = selectionActions,
+            )
         } else {
             Modifier
         }
@@ -308,27 +347,34 @@ private fun OriginalText(
 @Composable
 private fun TranslatedText(
     kind: BlockKind,
-    text: String,
+    plainText: String,
+    renderedText: String,
+    offsetMap: OffsetMap?,
+    clickableSpans: List<RenderedTermRange>,
+    bookUrl: String,
     style: ReaderStyle,
     block: ReaderBlock? = null,
     highlight: TtsHighlight? = null,
     bleed: Dp = 0.dp,
 ) {
     val textStyle = if (kind == BlockKind.Heading) style.headingTextStyle() else style.toTextStyle()
-    val cursorParagraph = block?.let { cursorParagraphRange(highlight, it.id, text, isTranslated = true) }
+    val cursorParagraph = block?.let { cursorParagraphRange(highlight, it.id, renderedText, isTranslated = true) }
     // Split paragraphs tint each sentence box; the tint spans the paragraph and
     // the box top bleed closes the gap to the previous sentence.
     if (block != null && ReaderSplit.shouldSplit(block, style.splitSentences)) {
-        val spans = remember(text) { SentenceSplitter.spans(text) }
-        val groups = remember(text, style.splitSentences) {
-            ReaderDisplay.groupsForText(text, spans, splitEnabled = true)
+        val plainGroups = remember(plainText, style.splitSentences) {
+            val spans = SentenceSplitter.spans(plainText)
+            ReaderDisplay.groupsForText(plainText, spans, splitEnabled = true)
         }
-        val activeGroup = activeGroupRange(groups, highlight, block.id, isTranslated = true)
+        val renderedGroups = remember(plainGroups, renderedText, offsetMap) {
+            mapDisplayGroupsToRendered(plainGroups, offsetMap, renderedText.length)
+        }
+        val activeGroup = activeGroupRange(renderedGroups, highlight, block.id, isTranslated = true)
         Column(verticalArrangement = Arrangement.spacedBy(style.paragraphSpacingDp.dp)) {
-            groups.forEach { group ->
+            renderedGroups.forEach { group ->
                 if (group.spans.size <= 1) {
                     val span = group.spans.firstOrNull() ?: SentenceSpan(group.start, group.end)
-                    val sentence = text.substring(span.start, span.end)
+                    val sentence = renderedText.sliceSpan(span.start, span.end)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -351,11 +397,14 @@ private fun TranslatedText(
                             isTranslated = true,
                             baseOffset = span.start,
                             textStyle = textStyle,
+                            clickableSpans = clickableSpans,
+                            renderedBlockText = renderedText,
+                            bookUrl = bookUrl,
                         )
                     }
                 } else {
                     GroupTtsText(
-                        raw = text.substring(group.start, group.end),
+                        raw = renderedText.sliceSpan(group.start, group.end),
                         groupStart = group.start,
                         groupSpans = group.spans,
                         block = block,
@@ -364,13 +413,16 @@ private fun TranslatedText(
                         isTranslated = true,
                         bleed = bleed,
                         textStyle = textStyle,
+                        clickableSpans = clickableSpans,
+                        renderedBlockText = renderedText,
+                        bookUrl = bookUrl,
                     )
                 }
             }
         }
     } else if (block != null) {
         TtsHighlightedText(
-            raw = text,
+            raw = renderedText,
             block = block,
             style = style,
             highlight = highlight,
@@ -379,12 +431,44 @@ private fun TranslatedText(
             paragraphTint = cursorParagraph,
             bleed = bleed,
             textStyle = textStyle,
+            clickableSpans = clickableSpans,
+            renderedBlockText = renderedText,
+            bookUrl = bookUrl,
         )
     } else {
+        val text = if (clickableSpans.isNotEmpty()) {
+            applyGlossarySpans(
+                base = style.paragraphText(renderedText, applyFirstLetterBold = false),
+                spans = clickableSpans,
+                sliceStart = 0,
+                sliceEnd = renderedText.length,
+                textColor = Color(style.effectiveTextColor()),
+            )
+        } else {
+            style.paragraphText(renderedText, applyFirstLetterBold = false)
+        }
         Text(
-            text = style.paragraphText(text, applyFirstLetterBold = false),
+            text = text,
             style = textStyle,
         )
+    }
+}
+
+internal fun mapDisplayGroupsToRendered(
+    groups: List<DisplayGroup>,
+    offsetMap: OffsetMap?,
+    renderedLength: Int,
+): List<DisplayGroup> {
+    if (offsetMap == null) return groups
+    return groups.map { group ->
+        val rStart = offsetMap.plainToRendered(group.start).coerceIn(0, renderedLength)
+        val rEnd = offsetMap.plainToRendered(group.end).coerceIn(rStart, renderedLength)
+        val mappedSpans = group.spans.map { sp ->
+            val s = offsetMap.plainToRendered(sp.start).coerceIn(0, renderedLength)
+            val e = offsetMap.plainToRendered(sp.end).coerceIn(s, renderedLength)
+            SentenceSpan(s, e)
+        }
+        DisplayGroup(start = rStart, end = rEnd, spans = mappedSpans)
     }
 }
 
@@ -406,17 +490,26 @@ internal fun feedPairPlan(
     block: ReaderBlock,
     translated: String,
     splitSentences: Boolean,
+    renderedTranslated: String = translated,
+    offsetMap: OffsetMap? = null,
 ): List<FeedPairCopy> =
     ReaderDisplay.mergePunctuationPairs(block.original, parallelPairs(block, translated, splitSentences))
         .mapNotNull { pair ->
-        val primary = translated.sliceSpan(pair.translated.start, pair.translated.end)
-        val secondary = block.original.sliceSpan(pair.original.start, pair.original.end)
-        if (primary.isBlank() && secondary.isBlank()) {
-            null
-        } else {
-            FeedPairCopy(primary, pair.translated.start, secondary, pair.original.start)
+            val rStart = offsetMap?.plainToRendered(pair.translated.start) ?: pair.translated.start
+            val rEnd = offsetMap?.plainToRendered(pair.translated.end) ?: pair.translated.end
+            val primary = renderedTranslated.sliceSpan(rStart, rEnd)
+            val secondary = block.original.sliceSpan(pair.original.start, pair.original.end)
+            if (primary.isBlank() && secondary.isBlank()) {
+                null
+            } else {
+                FeedPairCopy(
+                    translated = primary,
+                    translatedStart = rStart.coerceIn(0, renderedTranslated.length),
+                    original = secondary,
+                    originalStart = pair.original.start,
+                )
+            }
         }
-    }
 
 private fun String.sliceSpan(start: Int, end: Int): String {
     val from = start.coerceIn(0, length)
@@ -433,10 +526,15 @@ private fun String.sliceSpan(start: Int, end: Int): String {
 @Composable
 private fun ParallelTranslation(
     block: ReaderBlock,
-    translated: String,
+    plainTranslated: String,
+    renderedTranslated: String,
+    offsetMap: OffsetMap?,
+    clickableSpans: List<RenderedTermRange>,
+    bookUrl: String,
     style: ReaderStyle,
     translationFirst: Boolean,
     highlight: TtsHighlight? = null,
+    translatedHighlight: TtsHighlight? = null,
     bleed: Dp = 0.dp,
 ) {
     val primaryStyle = if (block.kind == BlockKind.Heading) {
@@ -455,8 +553,20 @@ private fun ParallelTranslation(
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         if (pairMode) {
-            val pairPlan = remember(block.sentences, translated, style.splitSentences) {
-                feedPairPlan(block, translated, style.splitSentences)
+            val pairPlan = remember(
+                block.sentences,
+                plainTranslated,
+                renderedTranslated,
+                offsetMap,
+                style.splitSentences,
+            ) {
+                feedPairPlan(
+                    block = block,
+                    translated = plainTranslated,
+                    splitSentences = style.splitSentences,
+                    renderedTranslated = renderedTranslated,
+                    offsetMap = offsetMap,
+                )
             }
             // Pairs inside one display group flow together; only a group start
             // gets the paragraph gap. Pair identity/highlight is unchanged.
@@ -466,20 +576,28 @@ private fun ParallelTranslation(
             // Tint only the display group that is being spoken, not the whole
             // blank-line paragraph: a split group is its own visual paragraph.
             val spokenTranslated = highlight?.translated == true
+            val activeSpokenHighlight = if (spokenTranslated) translatedHighlight else highlight
             val spokenGroups = remember(
                 block.sentences,
                 block.original,
-                translated,
+                plainTranslated,
+                renderedTranslated,
+                offsetMap,
                 style.splitSentences,
                 spokenTranslated,
             ) {
                 if (spokenTranslated) {
-                    ReaderDisplay.groupsForText(translated, SentenceSplitter.spans(translated), splitEnabled = true)
+                    val plainGroups = ReaderDisplay.groupsForText(
+                        plainTranslated,
+                        SentenceSplitter.spans(plainTranslated),
+                        splitEnabled = true,
+                    )
+                    mapDisplayGroupsToRendered(plainGroups, offsetMap, renderedTranslated.length)
                 } else {
                     ReaderDisplay.groupsForBlock(block, splitEnabled = true)
                 }
             }
-            val pairParagraph = activeGroupRange(spokenGroups, highlight, block.id, spokenTranslated)
+            val pairParagraph = activeGroupRange(spokenGroups, activeSpokenHighlight, block.id, spokenTranslated)
             pairPlan.forEachIndexed { index, copy ->
                 val startsGroup = index == 0 || copy.originalStart in groupStarts
                 if (index > 0 && startsGroup) {
@@ -491,7 +609,7 @@ private fun ParallelTranslation(
                         .then(
                             parallelPairHighlightModifier(
                                 copy,
-                                highlight,
+                                activeSpokenHighlight,
                                 pairParagraph,
                                 bleed,
                             ),
@@ -505,8 +623,12 @@ private fun ParallelTranslation(
                             translatedStyle = translatedStyle,
                             originalStyle = originalStyle,
                             translationFirst = translationFirst,
-                            highlight = highlight,
+                            originalHighlight = highlight,
+                            translatedHighlight = translatedHighlight,
                             startsGroup = startsGroup,
+                            clickableSpans = clickableSpans,
+                            renderedBlockText = renderedTranslated,
+                            bookUrl = bookUrl,
                         )
                     }
                 }
@@ -515,13 +637,16 @@ private fun ParallelTranslation(
             Column(verticalArrangement = Arrangement.spacedBy(copyGap)) {
                 val translatedBlock: @Composable () -> Unit = {
                     SplitTtsText(
-                        text = translated,
+                        text = renderedTranslated,
                         block = block,
                         style = style,
                         textStyle = translatedStyle,
-                        highlight = highlight,
+                        highlight = translatedHighlight,
                         isTranslated = true,
                         bleed = bleed,
+                        clickableSpans = clickableSpans,
+                        renderedBlockText = renderedTranslated,
+                        bookUrl = bookUrl,
                     )
                 }
                 val originalBlock: @Composable () -> Unit = {
@@ -555,8 +680,12 @@ private fun ParallelPairCopy(
     translatedStyle: TextStyle,
     originalStyle: TextStyle,
     translationFirst: Boolean,
-    highlight: TtsHighlight?,
+    originalHighlight: TtsHighlight?,
+    translatedHighlight: TtsHighlight?,
     startsGroup: Boolean = true,
+    clickableSpans: List<RenderedTermRange> = emptyList(),
+    renderedBlockText: String = "",
+    bookUrl: String = "",
 ) {
     // A pair inside a merged group flows on from the previous one: only the
     // group start gets the first-line indent, so a quoted paragraph does not
@@ -569,11 +698,14 @@ private fun ParallelPairCopy(
                 raw = copy.translated,
                 block = block,
                 style = style,
-                highlight = highlight,
+                highlight = translatedHighlight,
                 applyFirstLetterBold = false,
                 isTranslated = true,
                 baseOffset = copy.translatedStart,
                 textStyle = translatedTextStyle,
+                clickableSpans = clickableSpans,
+                renderedBlockText = renderedBlockText,
+                bookUrl = bookUrl,
             )
         }
     }
@@ -583,7 +715,7 @@ private fun ParallelPairCopy(
                 raw = copy.original,
                 block = block,
                 style = style,
-                highlight = highlight,
+                highlight = originalHighlight,
                 applyFirstLetterBold = false,
                 isTranslated = false,
                 baseOffset = copy.originalStart,
@@ -821,6 +953,9 @@ private fun SplitTtsText(
     highlight: TtsHighlight?,
     isTranslated: Boolean,
     bleed: Dp = 0.dp,
+    clickableSpans: List<RenderedTermRange> = emptyList(),
+    renderedBlockText: String = "",
+    bookUrl: String = "",
 ) {
     // Reached only when the block is not split (its callers already decided),
     // so one paragraph tint covers the whole copy.
@@ -834,6 +969,9 @@ private fun SplitTtsText(
         paragraphTint = cursorParagraphRange(highlight, block.id, text, isTranslated),
         bleed = bleed,
         textStyle = textStyle,
+        clickableSpans = clickableSpans,
+        renderedBlockText = renderedBlockText,
+        bookUrl = bookUrl,
     )
 }
 
@@ -877,12 +1015,40 @@ private fun TtsHighlightedText(
     paragraphTint: IntRange? = null,
     bleed: Dp = 0.dp,
     modifier: Modifier = Modifier,
+    clickableSpans: List<RenderedTermRange> = emptyList(),
+    renderedBlockText: String = "",
+    bookUrl: String = "",
 ) {
-    val text = style.paragraphText(raw, applyFirstLetterBold)
+    val styledBase = style.paragraphText(raw, applyFirstLetterBold)
+    val text = if (isTranslated && clickableSpans.isNotEmpty()) {
+        applyGlossarySpans(
+            base = styledBase,
+            spans = clickableSpans,
+            sliceStart = baseOffset,
+            sliceEnd = baseOffset + raw.length,
+            textColor = Color(style.effectiveTextColor()),
+        )
+    } else {
+        styledBase
+    }
     val range = ttsHighlightRange(raw.length, block.id, highlight, isTranslated, baseOffset)
     val color = highlight?.let { Color(it.colorArgb).copy(alpha = WordTintAlpha) }
     val paragraphColor = highlight?.let { Color(it.paragraphColorArgb).copy(alpha = SentenceTintAlpha) }
     var layout by remember(text, range, paragraphTint) { mutableStateOf<TextLayoutResult?>(null) }
+    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val activeClickableSpans = if (style.glossaryHighlight) clickableSpans else emptyList()
+    if (isTranslated && activeClickableSpans.isNotEmpty()) {
+        RegisterTermTextLayout(
+            key = Triple(block.id, true, baseOffset),
+            coordinates = coords,
+            layoutResult = layout,
+            blockBaseOffset = baseOffset,
+            bookUrl = bookUrl,
+            chapterUrl = block.id.chapterUrl,
+            renderedText = renderedBlockText,
+            spans = activeClickableSpans,
+        )
+    }
     val highlightModifier = if ((range != null && color != null) || (paragraphTint != null && paragraphColor != null)) {
         Modifier.drawBehind {
             val result = layout ?: return@drawBehind
@@ -902,10 +1068,26 @@ private fun TtsHighlightedText(
     } else {
         Modifier
     }
+    val glossaryModifier = if (isTranslated && activeClickableSpans.isNotEmpty()) {
+        Modifier.drawBehind {
+            drawGlossaryBands(
+                layout = layout,
+                spans = activeClickableSpans,
+                sliceStart = baseOffset,
+                color = textStyle.color,
+            )
+        }
+    } else {
+        Modifier
+    }
     Text(
         text = text,
         style = textStyle,
-        modifier = modifier.fillMaxWidth().then(highlightModifier),
+        modifier = modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { coords = it }
+            .then(glossaryModifier)
+            .then(highlightModifier),
         onTextLayout = { result -> if (layout != result) layout = result },
     )
 }

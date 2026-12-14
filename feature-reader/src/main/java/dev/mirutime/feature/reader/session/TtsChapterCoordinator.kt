@@ -142,7 +142,14 @@ class TtsChapterCoordinator(
                 val bookUrl = input.bookUrl?.takeIf { it.isNotBlank() } ?: return@collect
                 val current = tts.sessionLanguage ?: return@collect
                 val source = textSource(bookUrl, document, input.translations)
-                if (source.language == current) return@collect
+                if (source.language == current) {
+                    tts.refreshTranslations(
+                        document = document,
+                        translations = source.translations,
+                        language = source.language,
+                    )
+                    return@collect
+                }
                 MiruLog.event(
                     "tts",
                     "language-switch",

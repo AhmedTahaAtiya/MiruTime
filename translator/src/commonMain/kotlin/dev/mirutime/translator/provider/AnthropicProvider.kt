@@ -9,14 +9,16 @@ import dev.mirutime.translator.TranslationUnit
 import dev.mirutime.translator.internal.KeyRotator
 import dev.mirutime.translator.internal.KeyedHttpExecutor
 import dev.mirutime.translator.internal.LLM_UNIT_OVERHEAD
+import dev.mirutime.translator.internal.ParsedResponse
 import dev.mirutime.translator.internal.ProviderRequest
 import dev.mirutime.translator.internal.ProviderResult
 import dev.mirutime.translator.internal.TranslationProvider
+import dev.mirutime.translator.internal.aggregateTerms
 import dev.mirutime.translator.internal.boundedMap
 import dev.mirutime.translator.internal.chunkUnitGroups
 import dev.mirutime.translator.internal.jsonInput
 import dev.mirutime.translator.internal.llmMaxChars
-import dev.mirutime.translator.internal.parseTranslations
+import dev.mirutime.translator.internal.parseResponse
 import dev.mirutime.translator.internal.renderPrompt
 import dev.mirutime.translator.internal.splitToBudget
 import dev.mirutime.translator.internal.translationsJsonSchema
@@ -62,28 +64,34 @@ internal class AnthropicProvider(
         )
         val plan = splitToBudget(request.units, maxChars, id)
         val groups = chunkUnitGroups(plan.units, maxChars, overheadPerUnit = LLM_UNIT_OVERHEAD)
+        val extractTerms = request.prompt?.extractTerms == true
         val results = if (concurrency == 1) {
-            groups.map { group -> translateGroup(group, prompt) }
+            groups.map { group -> translateGroup(group, prompt, extractTerms) }
         } else {
-            boundedMap(groups, concurrency) { group -> translateGroup(group, prompt) }
+            boundedMap(groups, concurrency) { group -> translateGroup(group, prompt, extractTerms) }
         }
         val translations = linkedMapOf<String, String>()
         for (parsed in results) {
-            translations.putAll(parsed)
+            translations.putAll(parsed.translations)
         }
 
-        return ProviderResult(plan.restore(translations), model)
+        return ProviderResult(
+            translations = plan.restore(translations),
+            model = model,
+            termsJson = aggregateTerms(results.map { it.termsJson }),
+        )
     }
 
     private suspend fun translateGroup(
         group: List<TranslationUnit>,
         prompt: String,
-    ): Map<String, String> = executor.execute(
+        extractTerms: Boolean,
+    ): ParsedResponse = executor.execute(
         request = { key ->
             withProviderTimeout(id, timeout) {
                 http.post(
                     url = endpoint,
-                    body = body(prompt, jsonInput(group)),
+                    body = body(prompt, jsonInput(group), extractTerms),
                     contentType = ContentType.Application.Json.toString(),
                     headers = mapOf(
                         "x-api-key" to key.orEmpty(),
@@ -93,11 +101,11 @@ internal class AnthropicProvider(
             }
         },
         parse = { response ->
-            parseTranslations(parseContent(response.bodyAsText(), group.size), group, id)
+            parseResponse(parseContent(response.bodyAsText(), group.size), group, id)
         },
     )
 
-    private fun body(prompt: String, input: String): String = buildJsonObject {
+    private fun body(prompt: String, input: String, extractTerms: Boolean): String = buildJsonObject {
         put("model", model)
         put("max_tokens", maxTokens)
         put("system", prompt)
@@ -112,7 +120,7 @@ internal class AnthropicProvider(
         putJsonObject("output_config") {
             putJsonObject("format") {
                 put("type", "json_schema")
-                put("schema", translationsJsonSchema)
+                put("schema", translationsJsonSchema(extractTerms))
             }
         }
     }.toString()

@@ -203,6 +203,7 @@ internal fun styleToJson(style: ReaderStyle): JsonObject = buildJsonObject {
     put("doubleTapMenu", style.doubleTapMenu)
     put("autoScrollSpeed", style.autoScrollSpeed)
     put("manualHighlight", style.manualHighlight)
+    put("glossaryHighlight", style.glossaryHighlight)
     put("ttsHighlight", style.ttsHighlight)
     put("highlightColor", style.highlightColor)
     put("paragraphHighlightColor", style.paragraphHighlightColor)
@@ -250,6 +251,7 @@ internal fun styleFromJson(json: JsonObject): ReaderStyle {
         doubleTapMenu = json.bool("doubleTapMenu", defaults.doubleTapMenu),
         autoScrollSpeed = json.int("autoScrollSpeed", defaults.autoScrollSpeed),
         manualHighlight = json.bool("manualHighlight", defaults.manualHighlight),
+        glossaryHighlight = json.bool("glossaryHighlight", defaults.glossaryHighlight),
         ttsHighlight = json.bool("ttsHighlight", defaults.ttsHighlight),
         highlightColor = json.long("highlightColor", defaults.highlightColor),
         paragraphHighlightColor = json.long("paragraphHighlightColor", defaults.paragraphHighlightColor),

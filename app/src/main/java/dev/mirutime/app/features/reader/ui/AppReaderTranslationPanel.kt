@@ -38,7 +38,7 @@ fun AppReaderTranslationPanel(
 ) {
     val s = AppSettings
     var config by remember(bookUrl) {
-        mutableStateOf(s.novelTranslation[bookUrl] ?: s.novelTranslation[dev.mirutime.data.library.bookKeyUrl(bookUrl)] ?: NovelTranslation())
+        mutableStateOf(s.novelTranslationFor(bookUrl) ?: NovelTranslation())
     }
     val plugin = s.pluginTranslation[dev.mirutime.app.features.translation.data.translationSourceId(bookUrl)]
     val level = when {
@@ -55,7 +55,7 @@ fun AppReaderTranslationPanel(
         doneLabel = stringResource(R.string.st_save),
         doneEnabled = isTranslationSaveEnabled(config),
         onDone = {
-            s.novelTranslation[bookUrl] = config
+            s.setNovelTranslation(bookUrl, config)
             onDismiss()
         },
     ) {

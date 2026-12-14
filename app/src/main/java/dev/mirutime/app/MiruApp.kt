@@ -27,6 +27,7 @@ import dev.mirutime.app.di.TranslationGraph
 import dev.mirutime.app.di.host.AndroidFileSystem
 import dev.mirutime.app.pdf.PdfPageRenderer
 import dev.mirutime.app.features.book.data.BookEpubExporter
+import dev.mirutime.app.features.book.data.resolveEpubChapterTranslations
 import dev.mirutime.app.features.book.data.BookCbzExporter
 import dev.mirutime.app.features.book.data.CbzBookInfo
 import dev.mirutime.app.features.book.data.PluginBookDataProvider
@@ -78,6 +79,7 @@ import dev.mirutime.app.features.settings.backup.AutoBackupScheduler
 import dev.mirutime.app.features.translation.data.ChapterTranslationStatus
 import dev.mirutime.app.features.translation.data.DownloadTranslationQueue
 import dev.mirutime.app.features.translation.data.DownloadTranslationRunner
+import dev.mirutime.app.features.translation.data.GlossaryTranslationCoordinator
 import dev.mirutime.app.features.translation.data.RoomTranslationCache
 import dev.mirutime.app.features.translation.data.RoomTranslationQueueStore
 import dev.mirutime.app.features.translation.data.WorkManagerTranslationScheduler
@@ -89,11 +91,13 @@ import dev.mirutime.app.features.updates.data.AppUpdateScheduler
 import dev.mirutime.app.features.video.data.VideoDownloadManager
 import dev.mirutime.data.library.LibraryDatabase
 import dev.mirutime.data.library.BookWriteLocks
+import dev.mirutime.data.library.GlossaryRepository
 import dev.mirutime.data.library.LibraryRepository
 import dev.mirutime.data.library.bookKeyUrl
 import dev.mirutime.data.library.buildLibraryDatabase
 import dev.mirutime.data.library.libraryDatabaseBuilder
 import dev.mirutime.data.library.migration.BookMigrationCoordinator
+import dev.mirutime.glossary.GlossaryAutomatonCache
 import dev.mirutime.imageloader.ImageCacheConfig
 import dev.mirutime.imageloader.ImageMemoryTrimPolicy
 import dev.mirutime.imageloader.MemoryTrim
@@ -129,7 +133,10 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
         )
     }
     val libraryRepository: LibraryRepository by lazy {
-        LibraryRepository(libraryDatabase.libraryDao(), bookLocks = bookWriteLocks) { bookIds ->
+        LibraryRepository(
+            libraryDatabase.libraryDao(),
+            bookLocks = bookWriteLocks,
+        ) { bookIds ->
             // Deleting a book must cancel its unique work before the row
             // disappears; otherwise a worker can race the cascade.
             bookIds.forEach { bookId ->
@@ -138,6 +145,15 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             }
         }
     }
+    val glossaryRepository: GlossaryRepository by lazy {
+        GlossaryRepository(
+            db = libraryDatabase,
+            libraryDao = libraryDatabase.libraryDao(),
+            glossaryDao = libraryDatabase.glossaryDao(),
+            bookLocks = bookWriteLocks,
+        )
+    }
+    val glossaryAutomatonCache: GlossaryAutomatonCache by lazy { GlossaryAutomatonCache() }
     private val recoverySweeper by lazy {
         RecoverySweeper(
             filesDir = filesDir,
@@ -150,7 +166,9 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
     }
     // Read-only L2 view for exports; the reader keeps its own instance, both
     // are stateless wrappers over the same Room tables.
-    private val translationCache by lazy { RoomTranslationCache(libraryRepository) }
+    private val translationCache by lazy {
+        RoomTranslationCache(libraryRepository)
+    }
     // "Download + translate": intent and worker both persist in the existing
     // chapter_translations table, so no Room schema change is needed.
     private val translationQueueStore by lazy {
@@ -164,7 +182,12 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
     val downloadTranslationRunner: DownloadTranslationRunner by lazy {
         DownloadTranslationRunner(
             store = translationQueueStore,
-            engine = ManagerTranslationEngine { translationGraph.manager },
+            engine = GlossaryTranslationCoordinator(
+                delegate = ManagerTranslationEngine { translationGraph.manager },
+                library = libraryRepository,
+                glossaryRepository = glossaryRepository,
+                automatonCache = glossaryAutomatonCache,
+            ),
             cache = translationCache,
             files = downloadFiles,
         )
@@ -251,6 +274,7 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
                 settings = settings,
                 now = System::currentTimeMillis,
                 bookLocks = bookWriteLocks,
+                glossaryDao = libraryDatabase.glossaryDao(),
             ),
             search = MigrationSearch(finderProvider, sourceGate),
             targets = BookMigrationTargets(pluginBookProvider, libraryRepository, sourceGate),
@@ -344,6 +368,8 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             pluginGraph.cfGate,
             pluginGraph.plainEngine,
             pdfPageRenderer,
+            glossaryRepository,
+            glossaryAutomatonCache,
         )
     }
     val downloadEngine: DownloadEngine by lazy {
@@ -620,9 +646,9 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
                     ?.bytes
             },
             translationsFor = { bookUrl, chapterUrl, html ->
+                val actualUrl = bookKeyUrl(bookUrl)
                 val mode = translationMode(
-                    novel = AppSettings.novelTranslation[bookUrl]
-                        ?: AppSettings.novelTranslation[bookKeyUrl(bookUrl)],
+                    novel = AppSettings.novelTranslationFor(bookUrl),
                     plugin = AppSettings.pluginTranslation[
                         dev.mirutime.app.features.translation.data.translationSourceId(bookUrl)
                     ],
@@ -631,33 +657,26 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
                     globalTarget = AppSettings.globalTarget,
                     globalProvider = AppSettings.provider,
                 )
-                val live = readerGraph.translations.state.value[chapterUrl]
-                    ?.takeIf { it.status == ChapterTranslationStatus.Ready }
-                    ?.translations
-                if (mode == null) {
-                    null
-                } else if (!live.isNullOrEmpty()) {
-                    live
-                } else {
-                    val novelPrompt = AppSettings.novelPrompts.firstOrNull { it.bookUrl == bookUrl }
-                    val prompt = composePrompt(
-                        base = AppSettings.activePrompt,
-                        override = novelPrompt?.prompt.orEmpty(),
-                        append = novelPrompt?.append == true,
-                    )
-                    val request = cachedTranslationRequest(bookUrl, chapterUrl, html, mode, prompt)
-                    if (request == null) {
-                        null
-                    } else {
-                        try {
-                            translationCache.load(request)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            null
-                        }
-                    }
+                val novelPrompt = AppSettings.novelPrompts.firstOrNull {
+                    it.bookUrl == bookUrl || it.bookUrl == actualUrl
                 }
+                val prompt = composePrompt(
+                    base = AppSettings.activePrompt,
+                    override = novelPrompt?.prompt.orEmpty(),
+                    append = novelPrompt?.append == true,
+                )
+                resolveEpubChapterTranslations(
+                    bookUrl = bookUrl,
+                    chapterUrl = chapterUrl,
+                    html = html,
+                    mode = mode,
+                    prompt = prompt,
+                    liveEntry = readerGraph.translations.state.value[chapterUrl],
+                    loadCachedWithSpans = { req -> translationCache.loadWithSpans(req) },
+                    libraryRepository = libraryRepository,
+                    glossaryRepository = glossaryRepository,
+                    isGlossaryEnabled = AppSettings.glossaryEnabled,
+                )
             },
             sourceIdFor = { PluginBookIndex.sourceForBook(it).orEmpty() },
             // Same cleanup the reader applies on load: the exported chapter

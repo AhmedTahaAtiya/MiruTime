@@ -16,6 +16,8 @@ internal data class ProviderResult(
     val translations: Map<String, String>,
     val model: String?,
     val detectedSource: LanguageCode? = null,
+    /** Raw JSON array of LLM-extracted glossary terms, aggregated over all groups. */
+    val termsJson: String? = null,
 )
 
 internal interface TranslationProvider {

@@ -204,6 +204,7 @@ class TtsController(
     private val utteranceChunks = java.util.concurrent.ConcurrentHashMap<Int, Int>()
     private var nextUtteranceId = 0
     private var queuedUpTo = -1
+    private var staleLookaheadPending = false
     private var bookUrl = ""
     private var chapterIndex = 0
     private var voiceId: String? = _settings.value.voiceId
@@ -773,6 +774,110 @@ class TtsController(
         seekToBlock(document, translations, blockIndex, charOffset = 0, language = language)
     }
 
+    override fun refreshTranslations(
+        document: ReaderDocument,
+        translations: Map<Int, String>,
+        language: TtsLanguage,
+    ) {
+        val status = _state.value.status
+        if (status == TtsStatus.Idle || status == TtsStatus.Failed) return
+        if (handoffPending) return
+        if (sessionDocument?.chapterUrl != document.chapterUrl) return
+        if (sessionLanguage != language || language != TtsLanguage.Translation) return
+
+        val spoken = sessionTranslations(language, translations)
+        val snapshot = spokenSnapshot(spoken)
+        if (snapshot == sessionSpoken) return
+
+        val oldCurrent = current
+        val oldChunk = chunks.getOrNull(oldCurrent)
+        val wasPlaying = status == TtsStatus.Playing
+        val next = TtsChunker.chunks(document, spoken)
+        if (next.isEmpty()) return
+
+        val exactMatch = if (oldChunk != null) {
+            next.indexOfFirst {
+                it.blockId == oldChunk.blockId && it.sentenceIndex == oldChunk.sentenceIndex
+            }
+        } else {
+            -1
+        }
+        val blockMatch = if (exactMatch < 0 && oldChunk != null) {
+            next.indexOfFirst { it.blockId == oldChunk.blockId }
+        } else {
+            -1
+        }
+        val newIndex = when {
+            exactMatch >= 0 -> exactMatch
+            blockMatch >= 0 -> blockMatch
+            else -> oldCurrent.coerceIn(0, next.lastIndex)
+        }
+
+        val currentUnchanged = oldChunk != null && oldChunk.text == next[newIndex].text
+        chunks = next
+        sessionDocument = document
+        sessionSpoken = snapshot
+        current = newIndex
+        rebuildChunkCharStats()
+
+        MiruLog.event(
+            "tts",
+            "translations-refresh",
+            "chapter" to document.chapterIndex,
+            "chunks" to next.size,
+            "playing" to wasPlaying,
+            "currentUnchanged" to currentUnchanged,
+        )
+
+        if (!wasPlaying) {
+            setState(chunkState(current, status))
+            persist(wasPlaying = status == TtsStatus.Loading, immediate = false)
+            return
+        }
+
+        if (currentUnchanged) {
+            val activeUtteranceId = utteranceChunks.entries.firstOrNull { it.value == oldCurrent }?.key
+            if (activeUtteranceId != null) {
+                utteranceChunks.clear()
+                utteranceChunks[activeUtteranceId] = newIndex
+                queuedUpTo = newIndex
+                staleLookaheadPending = true
+                val newChunk = next[newIndex]
+                val prevState = _state.value
+                val delta = newChunk.startOffset - oldChunk.startOffset
+                val shiftedStart = (prevState.rangeStart + delta)
+                    .coerceIn(newChunk.startOffset, newChunk.endOffset)
+                val shiftedEnd = (prevState.rangeEnd + delta)
+                    .coerceIn(shiftedStart, newChunk.endOffset)
+                val consumed = (shiftedStart - newChunk.startOffset).coerceIn(0, newChunk.text.length)
+                val remainingChars = (chunkCharSuffix.getOrElse(newIndex) { 0 } - consumed)
+                    .coerceAtLeast(0)
+                setState(
+                    prevState.copy(
+                        currentChunk = newIndex,
+                        chunkCount = next.size,
+                        blockId = newChunk.blockId,
+                        sentenceIndex = newChunk.sentenceIndex,
+                        rangeStart = shiftedStart,
+                        rangeEnd = shiftedEnd,
+                        translated = newChunk.translated,
+                        atEnd = newIndex >= next.lastIndex,
+                        estimatedTotalSeconds = ttsEstimatedSeconds(chunkCharSuffix.getOrElse(0) { 0 }, speed),
+                        estimatedRemainingSeconds = ttsEstimatedSeconds(remainingChars, speed),
+                    ),
+                )
+                return
+            }
+        }
+
+        if (ready) {
+            speakFrom(newIndex)
+        } else {
+            pending = { speakFrom(newIndex) }
+            setState(chunkState(newIndex, TtsStatus.Loading))
+        }
+    }
+
     fun resetSettings() {
         updateSettings(TtsSettings())
     }
@@ -958,6 +1063,7 @@ class TtsController(
     private fun invalidateUtterances() {
         utteranceChunks.clear()
         queuedUpTo = -1
+        staleLookaheadPending = false
     }
 
     private fun onEngineReady() {
@@ -1142,7 +1248,9 @@ class TtsController(
                 setState(chunkState(index, TtsStatus.Playing))
                 persist(wasPlaying = true, immediate = true, background = true)
             }
-            topUpQueue(index)
+            if (!staleLookaheadPending) {
+                topUpQueue(index)
+            }
         }
 
         override fun onDone(utteranceId: Int) {
@@ -1152,6 +1260,7 @@ class TtsController(
                 val nextIndex = index + 1
                 if (queuedUpTo <= index) {
                     MiruLog.d("tts", "event=tts_queue_reprime next=$nextIndex total=${chunks.size}")
+                    staleLookaheadPending = false
                     current = nextIndex
                     setState(chunkState(nextIndex, TtsStatus.Playing))
                     persist(wasPlaying = true, immediate = true, background = true)
@@ -1166,6 +1275,10 @@ class TtsController(
                     topUpQueue(nextIndex)
                 }
                 return
+            }
+            if (staleLookaheadPending) {
+                staleLookaheadPending = false
+                engine.stop()
             }
             current = index
             active = false

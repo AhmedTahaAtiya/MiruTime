@@ -32,6 +32,9 @@ kotlin {
             // LibraryDatabase exposes RoomDatabase/Builder in its public API,
             // so consumers (the app) need the runtime on their compile classpath.
             api(libs.androidx.room3.runtime)
+            // GlossaryRepository exposes dev.mirutime.glossary types in its
+            // public API, so the module has to be on a consumer's compile path.
+            api(project(":core-glossary"))
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.kotlinx.coroutines.core)
         }

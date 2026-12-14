@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,13 +23,16 @@ import dev.mirutime.feature.reader.ReaderMode
 import dev.mirutime.feature.reader.ReaderPalette
 import dev.mirutime.feature.reader.ReaderStyle
 import dev.mirutime.feature.reader.api.ReaderAssetPort
+import dev.mirutime.feature.reader.api.ReaderGlossaryPort
 import dev.mirutime.feature.tts.TtsCapabilities
 import dev.mirutime.feature.tts.TtsSettings
 import dev.mirutime.feature.tts.TtsSleepTimerState
 import dev.mirutime.feature.tts.TtsStatus
 import dev.mirutime.feature.tts.ui.TtsSettingsPanel
 import dev.mirutime.uikit.AppBottomSheet
+import dev.mirutime.uikit.LocalMiruExtraColors
 import dev.mirutime.uikit.MiruActionRow
+import dev.mirutime.uikit.MiruChipFlow
 import dev.mirutime.uikit.MiruFilterChip
 import dev.mirutime.uikit.MiruSpace
 import dev.mirutime.uikit.SettingsSwitchRow
@@ -83,6 +88,7 @@ fun ReaderPanelHost(
     onSleepTimerMinutes: (Int) -> Unit = {},
     onSleepTimerChapters: (Int) -> Unit = {},
     onSleepTimerCancel: () -> Unit = {},
+    glossary: ReaderGlossaryPort? = null,
 ) {
     when (panel) {
         ReaderPanel.Style -> if (manga) {
@@ -113,6 +119,7 @@ fun ReaderPanelHost(
                 mode = mode,
                 onModeChange = onModeChange,
                 showMode = showMode,
+                glossary = glossary,
             )
         }
         ReaderPanel.Translation -> translationPanel(bookUrl, manga, onDismiss)
@@ -283,6 +290,7 @@ private fun ReaderMorePanel(
     mode: ReaderMode,
     onModeChange: (ReaderMode) -> Unit,
     showMode: Boolean,
+    glossary: ReaderGlossaryPort? = null,
 ) {
     var draft by remember(style) { mutableStateOf(style) }
 
@@ -306,6 +314,17 @@ private fun ReaderMorePanel(
                     onOpenRegex(bookUrl)
                 },
             )
+            if (glossary?.enabled == true && glossary.canOpenGlossaryScreen) {
+                MiruActionRow(
+                    icon = Icons.AutoMirrored.Filled.MenuBook,
+                    title = stringResource(R.string.rd_glossary),
+                    subtitle = stringResource(R.string.rd_glossary_desc),
+                    onClick = {
+                        onDismiss()
+                        glossary.onOpenGlossaryScreen(bookUrl)
+                    },
+                )
+            }
         }
         if (showMode) {
             SheetSection(title = stringResource(R.string.rd_mode)) {
@@ -352,6 +371,15 @@ private fun ReaderMorePanel(
             }
         }
         SheetSection(title = stringResource(R.string.rd_highlighting)) {
+            if (glossary?.enabled == true) {
+                SettingsSwitchRow(
+                    title = stringResource(R.string.rd_glossary_highlight),
+                    subtitle = stringResource(R.string.rd_glossary_highlight_desc),
+                    checked = draft.glossaryHighlight,
+                    onChange = { draft = draft.copy(glossaryHighlight = it).sanitized() },
+                    horizontalPadding = 0.dp,
+                )
+            }
             SettingsSwitchRow(
                 title = stringResource(R.string.rd_manual_highlight),
                 checked = draft.manualHighlight,

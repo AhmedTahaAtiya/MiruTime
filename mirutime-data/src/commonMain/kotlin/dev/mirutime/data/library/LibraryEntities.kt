@@ -693,3 +693,187 @@ data class HistoryEntity(
     val chapterIndex: Int? = null,
     val chapterId: Long? = null,
 )
+
+// --- Glossary terminology ----------------------------------------------------
+
+/**
+ * A glossary is one source language. `GLOBAL` belongs to every book with the
+ * same language pair and is switched on from the hub; `BOOK` belongs to exactly
+ * one book and ignores [enabled] (the book setting owns it).
+ */
+@Entity(
+    tableName = "glossaries",
+    foreignKeys = [
+        ForeignKey(
+            entity = BookEntity::class,
+            parentColumns = ["bookId"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index(value = ["uid"], unique = true),
+        Index(value = ["bookId"], unique = true),
+        Index("scope"),
+    ],
+)
+data class GlossaryEntity(
+    @PrimaryKey(autoGenerate = true) val glossaryId: Long = 0,
+    val uid: String,
+    val scope: String,
+    val bookId: Long? = null,
+    val name: String,
+    val sourceLanguage: String? = null,
+    val targetLanguage: String? = null,
+    val enabled: Boolean = true,
+    /** GLOBAL only: the library book this glossary was written for, by URL. */
+    val linkedBookUrl: String? = null,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Entity(
+    tableName = "glossary_book_settings",
+    foreignKeys = [
+        ForeignKey(
+            entity = BookEntity::class,
+            parentColumns = ["bookId"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class GlossaryBookSettingsEntity(
+    @PrimaryKey val bookId: Long,
+    val enabledOverride: Boolean? = null,
+    val showOriginalMode: String = "OFF",
+    val updatedAt: Long,
+)
+
+@Entity(
+    tableName = "glossary_terms",
+    foreignKeys = [
+        ForeignKey(
+            entity = GlossaryEntity::class,
+            parentColumns = ["glossaryId"],
+            childColumns = ["glossaryId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index(value = ["glossaryId", "termUid"], unique = true),
+        Index(value = ["glossaryId", "normalizedOriginal", "caseSensitive"], unique = true),
+        Index("glossaryId", "ignored"),
+    ],
+)
+data class GlossaryTermEntity(
+    @PrimaryKey(autoGenerate = true) val termId: Long = 0,
+    val glossaryId: Long,
+    val termUid: String,
+    val canonicalOriginal: String,
+    val normalizedOriginal: String,
+    val category: String? = null,
+    val gender: String? = null,
+    val note: String? = null,
+    val caseSensitive: Boolean = false,
+    val ignored: Boolean = false,
+    val origin: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Entity(
+    tableName = "glossary_translations",
+    primaryKeys = ["glossaryId", "termUid", "targetLang"],
+    foreignKeys = [
+        ForeignKey(
+            entity = GlossaryTermEntity::class,
+            parentColumns = ["glossaryId", "termUid"],
+            childColumns = ["glossaryId", "termUid"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("glossaryId", "targetLang")],
+)
+data class GlossaryTranslationEntity(
+    val glossaryId: Long,
+    val termUid: String,
+    val targetLang: String,
+    val preferredText: String,
+    val origin: String,
+    val updatedAt: Long,
+)
+
+@Entity(
+    tableName = "glossary_variants",
+    primaryKeys = ["glossaryId", "termUid", "targetLang", "text"],
+    foreignKeys = [
+        ForeignKey(
+            entity = GlossaryTermEntity::class,
+            parentColumns = ["glossaryId", "termUid"],
+            childColumns = ["glossaryId", "termUid"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("glossaryId", "termUid", "targetLang")],
+)
+data class GlossaryVariantEntity(
+    val glossaryId: Long,
+    val termUid: String,
+    val targetLang: String,
+    val text: String,
+    val origin: String,
+    val updatedAt: Long,
+)
+
+/** Statistical candidates: a "add manually" queue that never applies anything. */
+@Entity(
+    tableName = "glossary_candidates",
+    primaryKeys = ["bookId", "source"],
+    foreignKeys = [
+        ForeignKey(
+            entity = BookEntity::class,
+            parentColumns = ["bookId"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class GlossaryCandidateEntity(
+    val bookId: Long,
+    val source: String,
+    val count: Int,
+    val chapters: Int,
+    val category: String? = null,
+    // Target surface the book's own machine translation already uses, if any.
+    val translation: String? = null,
+    val targetLang: String? = null,
+    /** JSON array of the other target spellings the book's translation used, most frequent first. */
+    val variantsJson: String? = null,
+    val scannedAt: Long,
+)
+
+/** Idempotency stamp of one completed LLM extraction batch. */
+@Entity(
+    tableName = "glossary_extractions",
+    primaryKeys = ["chapterId", "bodySha256", "provider", "model", "targetLang"],
+)
+data class GlossaryExtractionEntity(
+    val chapterId: Long,
+    val bodySha256: String,
+    val provider: String,
+    val model: String,
+    /**
+     * The target language is part of the identity: a chapter translated to a
+     * second language must learn its own terms, since terms are stored
+     * per-target. Empty for stamps written before v17.
+     */
+    val targetLang: String,
+    val termsCount: Int,
+    val extractedAt: Long,
+    /**
+     * Which extraction contract produced the terms. A stamp from an older
+     * contract does not count as extracted, so the chapter is learned again.
+     */
+    val contractVersion: Int = 0,
+)

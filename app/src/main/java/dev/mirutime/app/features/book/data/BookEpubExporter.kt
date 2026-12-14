@@ -1,9 +1,15 @@
 package dev.mirutime.app.features.book.data
 
+import dev.mirutime.app.features.reader.data.bookShowOriginalMode
+import dev.mirutime.app.features.reader.data.resolveUniqueBookId
 import dev.mirutime.app.features.reader.document.BlockKind
+import dev.mirutime.app.features.translation.data.CachedChapterTranslation
+import dev.mirutime.app.features.translation.data.ChapterTranslation
 import dev.mirutime.app.features.translation.data.ChapterTranslationConfig
 import dev.mirutime.app.features.translation.data.ChapterTranslationPlanner
+import dev.mirutime.app.features.translation.data.ChapterTranslationStatus
 import dev.mirutime.app.features.translation.data.TranslationMode
+import dev.mirutime.app.features.translation.data.translationConfigKey
 import dev.mirutime.app.features.translation.domain.TranslationRequest
 import dev.mirutime.core.local.exportStreaming
 import dev.mirutime.core.log.MiruLog
@@ -12,6 +18,10 @@ import dev.mirutime.core.text.RegexRule
 import dev.mirutime.core.text.RegexRuleTarget
 import dev.mirutime.core.text.applyRulesFor
 import dev.mirutime.core.text.normalizeAngles
+import dev.mirutime.data.library.GlossaryRepository
+import dev.mirutime.data.library.LibraryRepository
+import dev.mirutime.glossary.GlossaryTextResolver
+import dev.mirutime.glossary.normalizeLanguageTag
 import dev.mirutime.translator.PromptSpec
 import java.io.File
 import java.io.OutputStream
@@ -336,6 +346,74 @@ internal fun cachedTranslationRequest(
     html = html,
     config = ChapterTranslationConfig(mode = mode, prompt = prompt),
 )
+
+/**
+ * Resolves cached chapter translations for EPUB export:
+ * - Honors live L1 state only when [ChapterTranslation.status] is Ready and
+ *   [ChapterTranslation.configKey] matches the active request config.
+ * - Falls back to L2 Room cache (`loadCachedWithSpans`) when stale or absent.
+ * - Applies Glossary `GlossaryTextResolver.resolveChapter` when the book has
+ *   glossary entries, producing clean `plainText` WITHOUT running
+ *   `RegexRuleTarget.Translation`, so [BookEpubExporter.translatedChapterHtml]
+ *   runs regex rules exactly once.
+ */
+internal suspend fun resolveEpubChapterTranslations(
+    bookUrl: String,
+    chapterUrl: String,
+    html: String,
+    mode: TranslationMode?,
+    prompt: PromptSpec?,
+    liveEntry: ChapterTranslation?,
+    loadCachedWithSpans: suspend (TranslationRequest) -> CachedChapterTranslation?,
+    libraryRepository: LibraryRepository?,
+    glossaryRepository: GlossaryRepository?,
+    isGlossaryEnabled: Boolean,
+): Map<Int, String>? {
+    if (mode == null) return null
+    val request = cachedTranslationRequest(bookUrl, chapterUrl, html, mode, prompt)
+    val expectedKey = request?.let(::translationConfigKey)
+    val live = liveEntry?.takeIf {
+        it.status == ChapterTranslationStatus.Ready &&
+            expectedKey != null &&
+            it.configKey == expectedKey
+    }
+    val rawTranslations: Map<Int, String>
+    if (live != null && live.translations.isNotEmpty()) {
+        rawTranslations = live.translations
+    } else if (request != null) {
+        val cached = try {
+            loadCachedWithSpans(request)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        rawTranslations = cached.translations
+    } else {
+        return null
+    }
+    if (!isGlossaryEnabled || glossaryRepository == null) {
+        return rawTranslations
+    }
+    val bookId = resolveUniqueBookId(libraryRepository, bookUrl) ?: return rawTranslations
+    if (!glossaryRepository.isGlossaryEnabledForBook(bookId)) {
+        return rawTranslations
+    }
+    val targetCode = normalizeLanguageTag(request?.target?.value ?: mode.target)
+    val snapshot = glossaryRepository.buildEffectiveSnapshot(bookId, targetCode)
+    if (snapshot.entries.isEmpty()) return rawTranslations
+    // EPUB follows the book's show-original setting; only `plainText` is used,
+    // so the suffix mode changes nothing but keeps reader/TTS/EPUB in one path.
+    val resolved = GlossaryTextResolver.resolveChapter(
+        blocks = rawTranslations.mapValues { (_, text) -> text to emptyList() },
+        snapshot = snapshot,
+        showOriginalMode = bookShowOriginalMode(glossaryRepository, bookId),
+        targetLang = targetCode,
+    )
+    return rawTranslations.mapValues { (idx, text) ->
+        resolved[idx]?.plainText ?: text
+    }
+}
 
 /** Reads a file:// image; anything else is left to the remote loader. */
 internal fun readFileUrlBytes(src: String): ByteArray? {

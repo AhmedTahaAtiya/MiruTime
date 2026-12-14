@@ -109,9 +109,7 @@ fun resolvePageTranslationFor(
     val pluginId = sourceId?.trim()?.takeIf { it.isNotEmpty() }
         ?: book?.let(::pluginIdOf)
     return resolvePageTranslation(
-        novel = book?.let {
-            AppSettings.novelTranslation[it] ?: AppSettings.novelTranslation[bookKeyUrl(it)]
-        },
+        novel = book?.let(AppSettings::novelTranslationFor),
         plugin = pluginId?.let { AppSettings.pluginTranslation[it] },
         globalSource = AppSettings.globalSource,
         globalTarget = AppSettings.globalTarget,

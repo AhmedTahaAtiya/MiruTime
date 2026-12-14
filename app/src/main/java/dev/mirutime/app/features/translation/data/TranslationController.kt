@@ -1,10 +1,12 @@
 package dev.mirutime.app.features.translation.data
 
 import dev.mirutime.core.log.MiruLog
+import dev.mirutime.app.features.translation.domain.ExtractionStats
 import dev.mirutime.app.features.translation.domain.TranslationEngine
 import dev.mirutime.app.features.translation.domain.TranslationRequest
 import dev.mirutime.core.api.MiruError
 import dev.mirutime.core.api.Outcome
+import dev.mirutime.glossary.TranslatedTermSpan
 import dev.mirutime.translator.PromptSpec
 import dev.mirutime.translator.TranslationError
 import kotlinx.coroutines.CancellationException
@@ -23,8 +25,8 @@ import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** Hard cap for one provider call; a hung request must never leave Loading forever. */
-internal val DefaultChapterTimeout = 120.seconds
+/** Hard cap for one chapter (primary call + one un-anchored retry); a hung request must never leave Loading forever. */
+internal val DefaultChapterTimeout = 300.seconds
 
 enum class ChapterTranslationStatus { Loading, Ready, Failed }
 
@@ -38,6 +40,9 @@ data class ChapterTranslation(
     // Owning book: per-novel cleanup rules are resolved from it at read time.
     val bookUrl: String = "",
     val failure: ChapterTranslationFailure? = null,
+    val termSpans: Map<Int, List<TranslatedTermSpan>> = emptyMap(),
+    // Glossary learning of this run only; a cached chapter has none.
+    val extraction: ExtractionStats? = null,
 )
 
 /**
@@ -57,7 +62,7 @@ class TranslationController(
     private data class PendingRequest(
         val request: TranslationRequest,
         val force: Boolean,
-        val previous: Map<Int, String>? = null,
+        val previous: CachedChapterTranslation? = null,
         val previousKey: String? = null,
         val outcome: CompletableDeferred<Boolean>? = null,
         val queueId: Long = 0,
@@ -70,7 +75,7 @@ class TranslationController(
     private val queueLock = Any()
     // shortcut: one FIFO worker and a 12-entry cache; the translator already
     // retries, so no priorities, backoff or circuit breaker here.
-    private val memoryCache = LinkedHashMap<String, Map<Int, String>>()
+    private val memoryCache = LinkedHashMap<String, CachedChapterTranslation>()
     // configKey -> chapterUrl: forget() must be able to drop L1 entries, and
     // configKey starts with the BOOK url, so a chapter-url prefix never matched.
     private val memoryCacheChapter = HashMap<String, String>()
@@ -104,14 +109,15 @@ class TranslationController(
                     "hit" to true,
                     "kind" to "memory",
                     "chapter" to chapterHash(request.chapterUrl),
-                    "blocks" to cached.size,
+                    "blocks" to cached.translations.size,
                 )
                 _state.update {
                     it + (request.chapterUrl to ChapterTranslation(
                         status = ChapterTranslationStatus.Ready,
-                        translations = cached,
+                        translations = cached.translations,
                         configKey = key,
                         bookUrl = request.bookUrl,
+                        termSpans = cached.termSpans,
                     ))
                 }
                 return true
@@ -140,6 +146,65 @@ class TranslationController(
     }
 
     /**
+     * Queues a chapter even when it already shows the same config: the
+     * already-current short-circuit and both caches are bypassed, so the engine
+     * runs again (the glossary only learns from an actual translation call).
+     */
+    fun submitForce(request: TranslationRequest): Boolean {
+        val key = translationConfigKey(request)
+        val enqueued = synchronized(queueLock) {
+            if (queued.isQueued(queueKey(request.chapterUrl, key))) return false
+            val previous = _state.value[request.chapterUrl]
+                ?.takeIf { it.configKey == key }
+                ?.translations
+                .orEmpty()
+            _state.update {
+                it + (request.chapterUrl to ChapterTranslation(
+                    status = ChapterTranslationStatus.Loading,
+                    // A forced re-run must not blank the text the reader shows.
+                    translations = previous,
+                    configKey = key,
+                    bookUrl = request.bookUrl,
+                ))
+            }
+            enqueueForced(request) != null
+        }
+        if (!enqueued) return false
+        MiruLog.event(
+            "translation",
+            "chapter-submit",
+            "chapter" to chapterHash(request.chapterUrl),
+            "provider" to request.provider.name,
+            "units" to request.units.size,
+            "forced" to true,
+        )
+        return true
+    }
+
+    /** Claims and enqueues a forced request; null when the key is already queued. */
+    private fun enqueueForced(
+        request: TranslationRequest,
+        previous: CachedChapterTranslation? = null,
+        previousKey: String? = null,
+        outcome: CompletableDeferred<Boolean>? = null,
+        front: Boolean = false,
+    ): PendingRequest? = synchronized(queueLock) {
+        val queueKey = queueKey(request.chapterUrl, translationConfigKey(request))
+        if (queued.isQueued(queueKey)) return null
+        val entry = PendingRequest(
+            request = request,
+            force = true,
+            previous = previous,
+            previousKey = previousKey,
+            outcome = outcome,
+            queueId = queued.claim(queueKey),
+        )
+        if (front) pending.addFirst(entry) else pending.addLast(entry)
+        startWorkerLocked()
+        entry
+    }
+
+    /**
      * Re-runs one chapter while keeping the existing translation on screen.
      *
      * The ready text is captured only when the config identity is unchanged and
@@ -154,7 +219,7 @@ class TranslationController(
         val previousKey = current?.configKey
         val captured = current
             ?.takeIf { it.status == ChapterTranslationStatus.Ready }
-            ?.translations
+            ?.let { CachedChapterTranslation(it.translations, it.termSpans) }
         // Old text belongs to the old config; keep it only when the identity
         // is unchanged, otherwise publish Loading and never relabel it.
         val previous = captured.takeIf { previousKey == key }
@@ -166,27 +231,26 @@ class TranslationController(
                 } else {
                     ChapterTranslationStatus.Loading
                 },
-                translations = previous.orEmpty(),
+                translations = previous?.translations.orEmpty(),
                 configKey = key,
                 bookUrl = request.bookUrl,
+                termSpans = previous?.termSpans.orEmpty(),
             ))
         }
         val outcome = CompletableDeferred<Boolean>()
         val queueKey = queueKey(request.chapterUrl, key)
-        val queueId = synchronized(queueLock) { queued.claim(queueKey) }
         // A manual retry is the user's foreground action; do not put it
         // behind a bulk queue.
-        val entry = PendingRequest(
+        val entry = enqueueForced(
             request = request,
-            force = true,
             previous = previous,
             previousKey = previousKey,
             outcome = outcome,
-            queueId = queueId,
-        )
-        synchronized(queueLock) {
-            pending.addFirst(entry)
-            startWorkerLocked()
+            front = true,
+        ) ?: run {
+            // Re-queued by another path after forget(): this one never ran.
+            outcome.complete(false)
+            return false
         }
         // A worker that already finished this request is not a dead worker:
         // only abandon when the outcome is still open.
@@ -196,7 +260,7 @@ class TranslationController(
             // `owners` is a plain map and must not be touched from outside.
             synchronized(queueLock) {
                 pending.removeAll { it.outcome === outcome }
-                queued.release(queueKey, queueId)
+                queued.release(queueKey, entry.queueId)
             }
             abandon(entry)
             outcome.complete(false)
@@ -222,15 +286,16 @@ class TranslationController(
         val current = _state.value[request.chapterUrl]
         if (current?.configKey == key) return current.status == ChapterTranslationStatus.Ready
         val fromMemory = synchronized(queueLock) { memoryCache[key] }
-        val cached = fromMemory ?: cacheRead { cache?.load(request) }
+        val cached = fromMemory ?: cacheRead { cache?.loadWithSpans(request) }
         if (cached == null) return false
         if (fromMemory == null) remember(key, request.chapterUrl, cached)
         _state.update {
             it + (request.chapterUrl to ChapterTranslation(
                 status = ChapterTranslationStatus.Ready,
-                translations = cached,
+                translations = cached.translations,
                 configKey = key,
                 bookUrl = request.bookUrl,
+                termSpans = cached.termSpans,
             ))
         }
         MiruLog.event(
@@ -239,7 +304,7 @@ class TranslationController(
             "hit" to true,
             "kind" to if (fromMemory != null) "memory" else "disk",
             "chapter" to chapterHash(request.chapterUrl),
-            "blocks" to cached.size,
+            "blocks" to cached.translations.size,
         )
         return true
     }
@@ -352,7 +417,7 @@ class TranslationController(
 
         try {
             if (!entry.force) {
-                val disk = cacheRead { cache?.load(request) }
+                val disk = cacheRead { cache?.loadWithSpans(request) }
                 if (disk != null && !forgotten()) {
                     MiruLog.event(
                         "translation",
@@ -360,15 +425,16 @@ class TranslationController(
                         "hit" to true,
                         "kind" to "disk",
                         "chapter" to chapterHash(request.chapterUrl),
-                        "blocks" to disk.size,
+                        "blocks" to disk.translations.size,
                     )
                     remember(key, request.chapterUrl, disk)
                     _state.update {
                         it + (request.chapterUrl to ChapterTranslation(
                             status = ChapterTranslationStatus.Ready,
-                            translations = disk,
+                            translations = disk.translations,
                             configKey = key,
                             bookUrl = request.bookUrl,
+                            termSpans = disk.termSpans,
                         ))
                     }
                     return
@@ -439,13 +505,19 @@ class TranslationController(
                     // failed (the text is already persisted).
                     val live = _state.value[request.chapterUrl]
                     if (live == null || live.configKey == key) {
-                        remember(key, request.chapterUrl, outcome.value.translations)
+                        val resolved = CachedChapterTranslation(
+                            translations = outcome.value.translations,
+                            termSpans = outcome.value.termSpans,
+                        )
+                        remember(key, request.chapterUrl, resolved)
                         _state.update {
                             it + (request.chapterUrl to ChapterTranslation(
                                 status = ChapterTranslationStatus.Ready,
-                                translations = outcome.value.translations,
+                                translations = resolved.translations,
                                 configKey = key,
                                 bookUrl = request.bookUrl,
+                                termSpans = resolved.termSpans,
+                                extraction = outcome.value.extraction,
                             ))
                         }
                     }
@@ -453,11 +525,15 @@ class TranslationController(
                 }
                 is Outcome.Err -> {
                     if (forgotten()) return
+                    // The error kind is the only place a failed chapter names
+                    // its cause; without it the reader only sees "failed".
                     MiruLog.event(
                         "translation",
                         "chapter-result",
                         "ok" to false,
                         "chapter" to chapterHash(request.chapterUrl),
+                        "provider" to request.provider.name,
+                        "error" to outcome.error::class.simpleName,
                     )
                     handleFailure(entry, key, outcome.error)
                 }
@@ -486,7 +562,7 @@ class TranslationController(
             // restore only a row with the same prompt/pipeline (any revision).
             val sameKey = entry.previousKey == key
             val previous = when {
-                entry.previousKey == null -> cacheRead { cache?.loadSameConfig(request) }
+                entry.previousKey == null -> cacheRead { cache?.loadSameConfigWithSpans(request) }
                 sameKey -> entry.previous
                 else -> null
             }
@@ -497,9 +573,10 @@ class TranslationController(
                 _state.update {
                     it + (request.chapterUrl to ChapterTranslation(
                         status = ChapterTranslationStatus.Ready,
-                        translations = previous,
+                        translations = previous.translations,
                         configKey = key,
                         bookUrl = request.bookUrl,
+                        termSpans = previous.termSpans,
                     ))
                 }
                 return
@@ -511,7 +588,7 @@ class TranslationController(
         // text of the same prompt on screen but stay Failed, so the badge
         // explains it and the chapter remains retryable. A row made with
         // another prompt is a different translation and must not be shown.
-        val previous = cacheRead { cache?.loadSameConfig(request) }
+        val previous = cacheRead { cache?.loadSameConfigWithSpans(request) }
         if (previous == null) {
             cacheWrite { cache?.markFailed(request) }
             fail(request.chapterUrl, key, request.bookUrl, error)
@@ -519,10 +596,11 @@ class TranslationController(
             _state.update {
                 it + (request.chapterUrl to ChapterTranslation(
                     status = ChapterTranslationStatus.Failed,
-                    translations = previous,
+                    translations = previous.translations,
                     configKey = key,
                     bookUrl = request.bookUrl,
                     failure = failureFor(error),
+                    termSpans = previous.termSpans,
                 ))
             }
         }
@@ -546,9 +624,10 @@ class TranslationController(
             _state.update {
                 it + (request.chapterUrl to ChapterTranslation(
                     status = ChapterTranslationStatus.Ready,
-                    translations = entry.previous,
+                    translations = entry.previous.translations,
                     configKey = key,
                     bookUrl = request.bookUrl,
+                    termSpans = entry.previous.termSpans,
                 ))
             }
         } else {
@@ -606,10 +685,10 @@ class TranslationController(
         }
     }
 
-    private fun remember(key: String, chapterUrl: String, translations: Map<Int, String>) {
+    private fun remember(key: String, chapterUrl: String, cached: CachedChapterTranslation) {
         synchronized(queueLock) {
             memoryCache.remove(key)
-            memoryCache[key] = translations
+            memoryCache[key] = cached
             memoryCacheChapter[key] = chapterUrl
             while (memoryCache.size > CACHE_LIMIT) {
                 val oldest = memoryCache.keys.firstOrNull() ?: break

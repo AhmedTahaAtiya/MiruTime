@@ -73,6 +73,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import dev.mirutime.app.features.glossary.ui.GlossaryHubScreen
+import dev.mirutime.app.features.glossary.ui.HubTab
+import dev.mirutime.glossary.GlossaryScope
+import dev.mirutime.app.features.glossary.ui.GlossaryScreen
+import dev.mirutime.app.features.reader.data.EditTermSheetRequest
+import dev.mirutime.app.features.reader.ui.EditTermSheet
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.navigation.navArgument
 import dev.mirutime.app.R
 import dev.mirutime.uikit.R as UiKitR
@@ -138,6 +145,7 @@ import dev.mirutime.app.features.settings.ui.ReaderSettingsScreen
 import dev.mirutime.app.features.settings.ui.RegexRulesScreen
 import dev.mirutime.app.features.settings.ui.SettingsRoutes
 import dev.mirutime.app.features.settings.ui.SettingsScreen
+import dev.mirutime.app.features.settings.ui.TranslationProviderScreen
 import dev.mirutime.app.features.settings.ui.TranslationSettingsScreen
 import dev.mirutime.app.features.settings.ui.UpdatesSettingsScreen
 import dev.mirutime.app.features.settings.ui.settingsHeaderRes
@@ -214,6 +222,11 @@ fun MiruShell(
     val context = LocalContext.current
     val readerGraph = remember(context) {
         (context.applicationContext as dev.mirutime.app.MiruApp).readerGraph
+    }
+    LaunchedEffect(readerGraph, navController) {
+        readerGraph.appGlossary?.onOpenGlossaryHandler = { targetBookUrl ->
+            navController.navigate("glossary/book/${Uri.encode(targetBookUrl)}")
+        }
     }
     val pluginProvider = remember(context) {
         (context.applicationContext as dev.mirutime.app.MiruApp).finderProvider
@@ -318,6 +331,10 @@ fun MiruShell(
         )
     }
     val shellScope = rememberCoroutineScope()
+    // One underline setting: the reader style, read/written here for the
+    // glossary screens so both surfaces stay on the same pref store.
+    val readerConfig by readerGraph.config.config.collectAsState()
+    val underlineOn = readerConfig.style.glossaryHighlight
     // Route transitions only: one line per committed back-stack entry.
     val navEntry by navController.currentBackStackEntryAsState()
     LaunchedEffect(navEntry) {
@@ -499,6 +516,7 @@ fun MiruShell(
             val onCatalog = route == CatalogRoute
             val onManageExt = route == "finder/extensions"
             val settingsHeader = settingsHeaderRes(route)
+            val onBookGlossary = route?.startsWith("glossary/") == true
             val onUpdates = route == "updates"
             val onHistory = route == "history"
             val onMigration = route == MigrationRoutes.Screen
@@ -525,21 +543,29 @@ fun MiruShell(
                         .background(miruTopVeilBrush(opaque = onMigration || bookTitle != null)),
                 )
                 AppHeader(
-                    title = webViewHeaderTitle ?: bookTitle ?: sourceName ?: settingsHeader?.let { stringResource(it.first) } ?: if (onGlobalSearch) {
-                        stringResource(R.string.finder_gs_title)
-                    } else if (onManageExt) {
-                        stringResource(R.string.finder_manage_extensions)
-                    } else if (onUpdates) {
-                        stringResource(R.string.header_updates)
-                    } else if (onHistory) {
-                        stringResource(R.string.header_history)
-                    } else if (onMigration) {
-                        stringResource(R.string.migration_title)
+                    title = if (onBookGlossary) {
+                        bookTitle ?: stringResource(R.string.gl_book_title)
                     } else {
-                        tab?.destination?.let { stringResource(it.titleRes) }
-                            ?: stringResource(MiruDestination.Dashboard.titleRes)
+                        webViewHeaderTitle ?: bookTitle ?: sourceName ?: settingsHeader?.let { stringResource(it.first) } ?: if (onGlobalSearch) {
+                            stringResource(R.string.finder_gs_title)
+                        } else if (onManageExt) {
+                            stringResource(R.string.finder_manage_extensions)
+                        } else if (onUpdates) {
+                            stringResource(R.string.header_updates)
+                        } else if (onHistory) {
+                            stringResource(R.string.header_history)
+                        } else if (onMigration) {
+                            stringResource(R.string.migration_title)
+                        } else {
+                            tab?.destination?.let { stringResource(it.titleRes) }
+                                ?: stringResource(MiruDestination.Dashboard.titleRes)
+                        }
                     },
-                    description = if (onWebView) {
+                    description = if (onBookGlossary) {
+                        bookUrl?.let { BookPageSnapshotStore.summaryFor(it) }
+                            ?.takeIf { it.isNotBlank() }
+                            ?: stringResource(R.string.gl_book_header_desc)
+                    } else if (onWebView) {
                         webViewHost.ifBlank { webViewDisplayUrl }
                     } else if (bookTitle != null) {
                         bookUrl?.let { BookPageSnapshotStore.summaryFor(it) }.orEmpty()
@@ -716,7 +742,6 @@ fun MiruShell(
                 )
             }
             composable(MiruDestination.Settings.route) {
-                val readerConfig by readerGraph.config.config.collectAsState()
                 SettingsScreen(
                     contentPadding = padding,
                     onOpen = { route -> navController.navigate(route) },
@@ -766,6 +791,35 @@ fun MiruShell(
                     onOpen = { route -> navController.navigate(route) },
                 )
             }
+            composable(SettingsRoutes.TranslationProvider) {
+                TranslationProviderScreen(
+                    contentPadding = padding,
+                    onOpen = { route -> navController.navigate(route) },
+                )
+            }
+            // One hub, two entries: the settings row lands on Books, the book
+            // glossary's Shared chip lands straight on the shared list.
+            listOf(
+                SettingsRoutes.Glossary to HubTab.BOOK,
+                SettingsRoutes.GlossaryGlobal to HubTab.GLOBAL,
+            ).forEach { (hubRoute, startTab) ->
+                composable(hubRoute) {
+                    GlossaryHubScreen(
+                        contentPadding = padding,
+                        startTab = startTab,
+                        onOpenBookGlossary = { targetUrl ->
+                            navController.navigate("glossary/book/${Uri.encode(targetUrl)}")
+                        },
+                        onOpenGlobalGlossary = { id ->
+                            navController.navigate("glossary/shared/$id")
+                        },
+                        underline = underlineOn,
+                        onUnderlineChange = { on ->
+                            readerGraph.config.setStyle(readerGraph.config.config.value.style.copy(glossaryHighlight = on))
+                        },
+                    )
+                }
+            }
             composable(SettingsRoutes.NovelPrompts) { NovelPromptsScreen(contentPadding = padding) }
             composable(SettingsRoutes.NovelTranslation) {
                 NovelTranslationScreen(contentPadding = padding, provider = libraryProvider)
@@ -794,6 +848,46 @@ fun MiruShell(
                         ?.takeIf { it.isNotBlank() }
                         ?.let(Uri::decode),
                     contentPadding = padding,
+                )
+            }
+            composable(
+                route = "glossary/book/{bookUrl}",
+                arguments = listOf(navArgument("bookUrl") { type = NavType.StringType }),
+            ) { entry ->
+                val targetBookUrl = entry.arguments?.getString("bookUrl")?.let(Uri::decode).orEmpty()
+                val mode = readerGraph.translation.activeMode(targetBookUrl)
+                GlossaryScreen(
+                    scope = GlossaryScope.BOOK,
+                    bookUrl = targetBookUrl,
+                    contentPadding = padding,
+                    targetLanguage = mode?.target
+                        ?: dev.mirutime.app.features.settings.data.AppSettings
+                            .novelTranslationFor(targetBookUrl)?.target
+                        ?: dev.mirutime.app.features.settings.data.AppSettings
+                            .translationRecentPairs.firstOrNull()?.target
+                        ?: dev.mirutime.app.features.settings.data.AppSettings.globalTarget,
+                    sourceLanguage = mode?.source,
+                    underline = underlineOn,
+                    onUnderlineChange = { on ->
+                        readerGraph.config.setStyle(readerGraph.config.config.value.style.copy(glossaryHighlight = on))
+                    },
+                    onOpenShared = { navController.navigate(SettingsRoutes.GlossaryGlobal) },
+                    onDeleted = { navController.popBackStack() },
+                )
+            }
+            composable(
+                route = "glossary/shared/{glossaryId}",
+                arguments = listOf(navArgument("glossaryId") { type = NavType.LongType }),
+            ) { entry ->
+                GlossaryScreen(
+                    scope = GlossaryScope.GLOBAL,
+                    glossaryId = entry.arguments?.getLong("glossaryId"),
+                    contentPadding = padding,
+                    underline = underlineOn,
+                    onUnderlineChange = { on ->
+                        readerGraph.config.setStyle(readerGraph.config.config.value.style.copy(glossaryHighlight = on))
+                    },
+                    onDeleted = { navController.popBackStack() },
                 )
             }
             composable(SettingsRoutes.Network) { NetworkSettingsScreen(contentPadding = padding) }
@@ -954,6 +1048,9 @@ fun MiruShell(
                     libraryProvider = libraryProvider,
                     onOpenRegex = { novelUrl ->
                         navController.navigate("${SettingsRoutes.Regex}?novel=${Uri.encode(novelUrl)}")
+                    },
+                    onOpenGlossary = { targetUrl ->
+                        navController.navigate("glossary/book/${Uri.encode(targetUrl)}")
                     },
                     onOpenWebView = { url, title ->
                         navController.navigate(
@@ -1134,6 +1231,20 @@ fun MiruShell(
                         }
                     },
                 )
+                val emptySheet = remember { MutableStateFlow<EditTermSheetRequest?>(null) }
+                val activeTermSheet by (readerGraph.appGlossary?.activeSheet ?: emptySheet)
+                    .collectAsState()
+                activeTermSheet?.let { sheetReq ->
+                    val app = context.applicationContext as dev.mirutime.app.MiruApp
+                    EditTermSheet(
+                        request = sheetReq,
+                        libraryRepository = app.libraryRepository,
+                        targetLanguageForBook = { url ->
+                            readerGraph.translation.activeMode(url)?.target.orEmpty()
+                        },
+                        onDismiss = { readerGraph.appGlossary?.dismissSheet() },
+                    )
+                }
             }
             composable("updates") {
                 UpdatesScreen(

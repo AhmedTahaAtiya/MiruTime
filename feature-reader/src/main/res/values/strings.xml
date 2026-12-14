@@ -127,6 +127,10 @@
     <string name="rd_reading">Reading</string>
     <string name="rd_regex">Term replacement</string>
     <string name="rd_regex_desc">Rename terms across this book with rules</string>
+    <string name="rd_glossary">Book glossary</string>
+    <string name="rd_glossary_desc">Terms, names, and translations for this book</string>
+    <string name="rd_glossary_highlight">Underline &amp; tap glossary terms</string>
+    <string name="rd_glossary_highlight_desc">Highlight known terms in translated text so tapping edits them</string>
     <string name="rd_reset">Reset</string>
     <string name="rd_reset_confirm_desc">All reader settings will return to their defaults.</string>
     <string name="rd_reset_confirm_title">Reset style?</string>

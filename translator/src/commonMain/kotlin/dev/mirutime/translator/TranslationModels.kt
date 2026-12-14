@@ -61,6 +61,18 @@ enum class ProviderId {
     }
 }
 
+/** Providers that accept a prompt and can return an LLM `terms` array. */
+val ProviderId.isLlm: Boolean
+    get() = when (this) {
+        ProviderId.GEMINI,
+        ProviderId.OPENAI,
+        ProviderId.OPENAI_COMPATIBLE,
+        ProviderId.ANTHROPIC,
+        -> true
+
+        else -> false
+    }
+
 enum class TranslationScope {
     STANDARD,
     FULL,
@@ -69,6 +81,18 @@ enum class TranslationScope {
 data class PromptSpec(
     val text: String,
     val version: String = "",
+    /**
+     * Per-request instructions appended after the rendered base prompt (or
+     * built-in default prompt when [text] is blank). Excluded from cache
+     * prompt identity (`promptHash`).
+     */
+    val ephemeralAppendix: String? = null,
+    /**
+     * Ask the provider for the glossary `terms` array. Strict structured-output
+     * providers only accept a schema where every property is required, so the
+     * field is offered only when a caller actually wants terms.
+     */
+    val extractTerms: Boolean = false,
 )
 
 data class TranslationRevision(
@@ -104,6 +128,8 @@ data class BatchTranslationResult(
     val model: String?,
     val promptHash: String,
     val detectedSource: LanguageCode?,
+    /** Raw JSON array of LLM-extracted glossary terms; null when the provider found none. */
+    val termsJson: String? = null,
 )
 
 /**

@@ -25,7 +25,7 @@ data class TranslationPresentation(
 internal fun translationConfigsFor(bookUrl: String): Pair<TranslationConfig?, TranslationConfig?> {
     val actualUrl = bookKeyUrl(bookUrl)
     val sourceId = bookKeyInstallId(bookUrl) ?: translationSourceId(actualUrl)
-    return (AppSettings.novelTranslation[bookUrl] ?: AppSettings.novelTranslation[actualUrl]) to
+    return AppSettings.novelTranslationFor(bookUrl) to
         AppSettings.pluginTranslation[sourceId]
 }
 

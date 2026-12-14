@@ -106,6 +106,17 @@ internal fun clearCompiledRuleCache() {
     wholeWordsCache.clear()
 }
 
+data class RegexTextEdit(
+    val start: Int,
+    val end: Int,
+    val replacementLength: Int,
+)
+
+data class RegexRuleStepResult(
+    val text: String,
+    val edits: List<RegexTextEdit>,
+)
+
 // Applies the ENABLED rules in order. A rule that fails to compile is skipped
 // (it never breaks the text).
 fun applyRules(rules: List<RegexRule>, text: String): String = applyFiltered(rules, text)
@@ -113,6 +124,57 @@ fun applyRules(rules: List<RegexRule>, text: String): String = applyFiltered(rul
 // Applies only the ENABLED rules that target this stage (original / translation).
 fun applyRulesFor(rules: List<RegexRule>, text: String, target: RegexRuleTarget): String =
     applyFiltered(rules, text) { it.appliesTo(target) }
+
+/**
+ * Applies matching enabled rules sequentially while recording exact character
+ * replacement segments per active pass so external term spans and offset maps
+ * stay aligned with the cleaned text.
+ */
+fun applyRulesForWithSteps(
+    rules: List<RegexRule>,
+    text: String,
+    target: RegexRuleTarget,
+): List<RegexRuleStepResult> {
+    val active = rules.filter { it.enabled && it.pattern.isNotBlank() && it.appliesTo(target) }
+    if (active.isEmpty() || text.isEmpty()) return emptyList()
+    val steps = ArrayList<RegexRuleStepResult>(active.size)
+    var acc = text
+    for (rule in active) {
+        val regex = rule.compiled() ?: continue
+        try {
+            val matcher = regex.toPattern().matcher(acc)
+            if (!matcher.find()) continue
+            val edits = ArrayList<RegexTextEdit>()
+            val sb = StringBuffer(acc.length)
+            var lastAppendPos = 0
+            do {
+                val mStart = matcher.start()
+                val mEnd = matcher.end()
+                sb.append(acc, lastAppendPos, mStart)
+                val repSb = StringBuffer()
+                matcher.appendReplacement(repSb, rule.replacement)
+                // appendReplacement prepends everything since previous matcher cursor;
+                // compute replacement-only length by re-slicing after the gap `(mStart - lastAppendPos)`.
+                val gapLen = mStart - lastAppendPos
+                val repLen = (repSb.length - gapLen).coerceAtLeast(0)
+                sb.append(repSb, gapLen, repSb.length)
+                edits += RegexTextEdit(start = mStart, end = mEnd, replacementLength = repLen)
+                lastAppendPos = mEnd
+            } while (matcher.find())
+            if (lastAppendPos < acc.length) {
+                sb.append(acc, lastAppendPos, acc.length)
+            }
+            if (edits.isNotEmpty()) {
+                val nextText = sb.toString()
+                acc = nextText
+                steps += RegexRuleStepResult(text = nextText, edits = edits)
+            }
+        } catch (_: Exception) {
+            // Preserve previous acc on malformed replacement group references.
+        }
+    }
+    return steps
+}
 
 private inline fun applyFiltered(
     rules: List<RegexRule>,

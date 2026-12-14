@@ -3,7 +3,6 @@ package dev.mirutime.app.features.translation.data
 import dev.mirutime.app.features.book.data.BookDataProvider
 import dev.mirutime.app.features.reader.document.ReaderDocument
 import dev.mirutime.app.features.settings.data.AppSettings
-import dev.mirutime.data.library.bookKeyUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -32,6 +31,7 @@ class ChapterBulkTranslator(
     suspend fun translate(
         bookUrl: String,
         chapterIndexes: Collection<Int>,
+        force: Set<Int> = emptySet(),
     ): BulkTranslationResult {
         val config = configFor(bookUrl)
             ?: return BulkTranslationResult(
@@ -64,7 +64,14 @@ class ChapterBulkTranslator(
                 skipped++
                 continue
             }
-            if (controller.submit(request)) enqueued++ else alreadyCurrent++
+            // Forced indexes were translated before the glossary could learn
+            // from them: re-run the engine instead of trusting the cache.
+            val submitted = if (index in force) {
+                controller.submitForce(request)
+            } else {
+                controller.submit(request)
+            }
+            if (submitted) enqueued++ else alreadyCurrent++
         }
         return BulkTranslationResult(
             configured = true,
@@ -78,8 +85,7 @@ class ChapterBulkTranslator(
 
 /** The same mode resolution the reader uses; kept here for the bulk caller. */
 fun activeTranslationMode(bookUrl: String): TranslationMode? = translationMode(
-    novel = AppSettings.novelTranslation[bookUrl]
-        ?: AppSettings.novelTranslation[bookKeyUrl(bookUrl)],
+    novel = AppSettings.novelTranslationFor(bookUrl),
     plugin = AppSettings.pluginTranslation[translationSourceId(bookUrl)],
     globalEnabled = AppSettings.translationGlobalMode,
     globalSource = AppSettings.globalSource,

@@ -200,7 +200,9 @@ class TranslationModeTest {
     }
 
     @Test
-    fun `blank novel provider falls through to the enabled plugin`() {
+    fun `blank novel provider uses the global provider`() {
+        // The UI's "Global — <service>" option stores a blank provider; the
+        // plugin's provider must not capture it.
         val mode = translationMode(
             novel = TranslationConfig(
                 enabled = true,
@@ -220,7 +222,7 @@ class TranslationModeTest {
             globalProvider = "GOOGLE_PA",
         )
 
-        assertEquals("DEEPL", mode?.provider)
+        assertEquals("GOOGLE_PA", mode?.provider)
     }
 
     @Test

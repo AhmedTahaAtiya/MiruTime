@@ -88,6 +88,70 @@ class StringResourceParityTest {
                         .toSet()
             }
 
+    /**
+     * A locale must not use a format specifier the default does not have, and
+     * must not change its type or index: the call site passes the default's
+     * arguments, so an invented `%2$d` crashes at format time. Dropping one is
+     * legitimate and common (Arabic dual/zero forms say `فصلان` instead of
+     * `%1$d فصلان`), so absence is not reported.
+     */
+    @Test
+    fun `every locale stays within the default format specifiers`() {
+        val problems = mutableListOf<String>()
+        for ((module, files) in modules) {
+            for (file in files) {
+                val base = File(root, "$module/src/main/res/values/$file")
+                val baseStrings = stringSpecifiers(base)
+                val basePlurals = pluralSpecifiers(base)
+                for (locale in locales) {
+                    val translated = File(root, "$module/src/main/res/values-$locale/$file")
+                    if (!translated.isFile) continue
+                    for ((key, spec) in stringSpecifiers(translated)) {
+                        val allowed = baseStrings[key] ?: continue
+                        val extra = spec - allowed.toMutableList()
+                        if (extra.isNotEmpty()) {
+                            problems += "$locale: $module/$file $key invents $extra (default $allowed)"
+                        }
+                    }
+                    for ((key, quantities) in pluralSpecifiers(translated)) {
+                        val allowed = basePlurals[key]?.values?.firstOrNull() ?: continue
+                        for ((quantity, spec) in quantities) {
+                            val extra = spec - allowed.toMutableList()
+                            if (extra.isNotEmpty()) {
+                                problems +=
+                                    "$locale: $module/$file plurals $key/$quantity invents " +
+                                        "$extra (default $allowed)"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assertEquals(problems.joinToString("\n"), emptyList<String>(), problems.toList())
+    }
+
+    private fun stringSpecifiers(file: File): Map<String, List<String>> =
+        Regex("""<string\s+name="([^"]+)"[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
+            .findAll(file.readText())
+            .associate { match ->
+                match.groupValues[1] to formatSpecifiers(match.groupValues[2])
+            }
+
+    private fun pluralSpecifiers(file: File): Map<String, Map<String, List<String>>> =
+        Regex("""<plurals\s+name="([^"]+)"[^>]*>(.*?)</plurals>""", RegexOption.DOT_MATCHES_ALL)
+            .findAll(file.readText())
+            .associate { block ->
+                block.groupValues[1] to
+                    Regex("""<item\s+quantity="([^"]+)"[^>]*>(.*?)</item>""", RegexOption.DOT_MATCHES_ALL)
+                        .findAll(block.groupValues[2])
+                        .associate { item ->
+                            item.groupValues[1] to formatSpecifiers(item.groupValues[2])
+                        }
+            }
+
+    private fun formatSpecifiers(text: String): List<String> =
+        Regex("""%\d+\$[sd]""").findAll(text).map { it.value }.toList()
+
     /** `<string name=…>` and `<plurals name=…>`, skipping translatable="false". */
     private fun keys(file: File): Set<String> =
         Regex("""<(string|plurals)\s+name="([^"]+)"([^>]*)>""")

@@ -5,7 +5,7 @@ import dev.mirutime.core.api.Outcome
 import dev.mirutime.translator.internal.KtorTranslationHttpClient
 import dev.mirutime.translator.internal.ProviderRequest
 import dev.mirutime.translator.internal.TranslationProvider
-import dev.mirutime.translator.internal.renderPrompt
+import dev.mirutime.translator.internal.renderBasePrompt
 import dev.mirutime.translator.internal.stableHash
 import dev.mirutime.translator.provider.AnthropicProvider
 import dev.mirutime.translator.provider.DeepLProvider
@@ -192,6 +192,7 @@ class TranslationManagerImpl(
                 model = result.model,
                 promptHash = promptHash(translator.id, prompt, resolvedSource, target),
                 detectedSource = detected,
+                termsJson = result.termsJson,
             ),
         )
     }
@@ -280,19 +281,12 @@ class TranslationManagerImpl(
         prompt: PromptSpec?,
         source: LanguageCode?,
         target: LanguageCode,
-    ): String = if (provider in LLM_PROVIDERS) {
-        stableHash(renderPrompt(prompt, source, target))
+    ): String = if (provider.isLlm) {
+        stableHash(renderBasePrompt(prompt, source, target))
     } else {
         ""
     }
 }
-
-private val LLM_PROVIDERS = setOf(
-    ProviderId.GEMINI,
-    ProviderId.OPENAI,
-    ProviderId.OPENAI_COMPATIBLE,
-    ProviderId.ANTHROPIC,
-)
 
 /** Free backends — the only ones metadata may use. */
 private val FREE_PROVIDERS = setOf(

@@ -92,6 +92,10 @@ class PluginHttpClient(
     private val solver: CfChallengeSolver? = null,
     private val ssrfGuard: SsrfGuard? = null,
     private val maxResponseBytes: Long = 25L * 1024 * 1024,
+    // Read-phase timeout for one attempt. The 10s default fits plugin pages;
+    // a non-streaming LLM call sends nothing until the whole generation is
+    // ready, so its client must wait longer than the first token.
+    private val socketTimeoutMillis: Long = 10_000,
     // Per-host override registry (CF options, UA, Referer): registered at
     // plugin install / engine load, cleared on dispose.
     private val hostOptions: HostOptionsRegistry? = null,
@@ -145,7 +149,7 @@ class PluginHttpClient(
         // The retry ladder (sendRequest) overrides these per attempt.
         install(HttpTimeout) {
             connectTimeoutMillis = 10_000
-            socketTimeoutMillis = 10_000
+            socketTimeoutMillis = this@PluginHttpClient.socketTimeoutMillis
         }
         // Transparently decode gzip/deflate/br response bodies. Ktor core does NOT
         // decompress; without this a compressed body arrives raw. Registered from

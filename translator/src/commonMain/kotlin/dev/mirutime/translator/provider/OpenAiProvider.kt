@@ -9,16 +9,19 @@ import dev.mirutime.translator.TranslationUnit
 import dev.mirutime.translator.internal.KeyRotator
 import dev.mirutime.translator.internal.KeyedHttpExecutor
 import dev.mirutime.translator.internal.LLM_UNIT_OVERHEAD
+import dev.mirutime.translator.internal.ParsedResponse
 import dev.mirutime.translator.internal.ProviderRequest
 import dev.mirutime.translator.internal.ProviderResult
 import dev.mirutime.translator.internal.TranslationProvider
+import dev.mirutime.translator.internal.aggregateTerms
 import dev.mirutime.translator.internal.boundedMap
 import dev.mirutime.translator.internal.chunkUnitGroups
 import dev.mirutime.translator.internal.jsonInput
 import dev.mirutime.translator.internal.llmMaxChars
-import dev.mirutime.translator.internal.parseTranslations
+import dev.mirutime.translator.internal.parseResponse
 import dev.mirutime.translator.internal.renderPrompt
 import dev.mirutime.translator.internal.splitToBudget
+import dev.mirutime.translator.internal.translationsJsonSchema
 import dev.mirutime.translator.internal.withProviderTimeout
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
@@ -63,28 +66,34 @@ internal class OpenAiProvider(
         )
         val plan = splitToBudget(request.units, maxChars, id)
         val groups = chunkUnitGroups(plan.units, maxChars, overheadPerUnit = LLM_UNIT_OVERHEAD)
+        val extractTerms = request.prompt?.extractTerms == true
         val results = if (concurrency == 1) {
-            groups.map { group -> translateGroup(group, prompt) }
+            groups.map { group -> translateGroup(group, prompt, extractTerms) }
         } else {
-            boundedMap(groups, concurrency) { group -> translateGroup(group, prompt) }
+            boundedMap(groups, concurrency) { group -> translateGroup(group, prompt, extractTerms) }
         }
         val translations = linkedMapOf<String, String>()
         for (parsed in results) {
-            translations.putAll(parsed)
+            translations.putAll(parsed.translations)
         }
 
-        return ProviderResult(plan.restore(translations), model)
+        return ProviderResult(
+            translations = plan.restore(translations),
+            model = model,
+            termsJson = aggregateTerms(results.map { it.termsJson }),
+        )
     }
 
     private suspend fun translateGroup(
         group: List<TranslationUnit>,
         prompt: String,
-    ): Map<String, String> = executor.execute(
+        extractTerms: Boolean,
+    ): ParsedResponse = executor.execute(
         request = { key ->
             withProviderTimeout(id, timeout) {
                 http.post(
                     url = endpoint,
-                    body = body(prompt, jsonInput(group)),
+                    body = body(prompt, jsonInput(group), extractTerms),
                     contentType = ContentType.Application.Json.toString(),
                     headers = mapOf(
                         HttpHeaders.Authorization to "Bearer ${key.orEmpty()}",
@@ -93,11 +102,11 @@ internal class OpenAiProvider(
             }
         },
         parse = { response ->
-            parseTranslations(parseOpenAi(response.bodyAsText(), group.size), group, id)
+            parseResponse(parseOpenAi(response.bodyAsText(), group.size), group, id)
         },
     )
 
-    private fun body(prompt: String, input: String): String = buildJsonObject {
+    private fun body(prompt: String, input: String, extractTerms: Boolean): String = buildJsonObject {
         put("model", model)
         put("instructions", prompt)
         put("input", input)
@@ -107,7 +116,7 @@ internal class OpenAiProvider(
                 put("type", "json_schema")
                 put("name", "translations")
                 put("strict", true)
-                put("schema", responseSchema)
+                put("schema", translationsJsonSchema(extractTerms))
             }
         }
     }.toString()
@@ -171,30 +180,5 @@ internal class OpenAiProvider(
         const val BASE_URL = "https://api.openai.com"
         const val DEFAULT_MODEL = "gpt-4o-mini"
         const val DEFAULT_MAX_OUTPUT = 16_384
-
-        val responseSchema: JsonObject = buildJsonObject {
-            put("type", "object")
-            putJsonObject("properties") {
-                putJsonObject("translations") {
-                    put("type", "array")
-                    putJsonObject("items") {
-                        put("type", "object")
-                        putJsonObject("properties") {
-                            putJsonObject("id") { put("type", "string") }
-                            putJsonObject("text") { put("type", "string") }
-                        }
-                        putJsonArray("required") {
-                            add(JsonPrimitive("id"))
-                            add(JsonPrimitive("text"))
-                        }
-                        put("additionalProperties", false)
-                    }
-                }
-            }
-            putJsonArray("required") {
-                add(JsonPrimitive("translations"))
-            }
-            put("additionalProperties", false)
-        }
     }
 }

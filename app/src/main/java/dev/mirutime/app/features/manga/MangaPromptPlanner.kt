@@ -4,6 +4,7 @@ import dev.mirutime.app.features.settings.data.NovelPrompt
 import dev.mirutime.app.features.translation.data.composePrompt
 import dev.mirutime.translator.PromptSpec
 import dev.mirutime.translator.ProviderId
+import dev.mirutime.translator.isLlm
 
 /**
  * Builds the [PromptSpec] sent for manga bubbles on LLM providers.
@@ -12,13 +13,6 @@ import dev.mirutime.translator.ProviderId
  * editing a global or per-book LLM prompt never invalidates non-LLM manga caches.
  */
 object MangaPromptPlanner {
-
-    private val LlmProviders = setOf(
-        ProviderId.GEMINI,
-        ProviderId.OPENAI,
-        ProviderId.OPENAI_COMPATIBLE,
-        ProviderId.ANTHROPIC,
-    )
 
     internal const val MANGA_DEFAULT_PROMPT: String =
         "Translate manga/comic speech bubbles from {source_language} to {target_language}. " +
@@ -34,7 +28,7 @@ object MangaPromptPlanner {
             "Use adjacent bubbles as context, respect the max character limit when present, and return only JSON " +
             "{\"translations\":[{\"id\":\"...\",\"text\":\"...\"}]} with exact input ids and item count."
 
-    fun isLlmProvider(provider: ProviderId): Boolean = provider in LlmProviders
+    fun isLlmProvider(provider: ProviderId): Boolean = provider.isLlm
 
     fun resolvePrompt(
         provider: ProviderId,

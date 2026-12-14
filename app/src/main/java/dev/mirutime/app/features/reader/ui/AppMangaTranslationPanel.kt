@@ -36,7 +36,7 @@ fun AppMangaTranslationPanel(
         }
     }
     var config by remember(bookUrl) {
-        mutableStateOf(s.novelTranslation[bookUrl] ?: s.novelTranslation[dev.mirutime.data.library.bookKeyUrl(bookUrl)] ?: TranslationConfig())
+        mutableStateOf(s.novelTranslationFor(bookUrl) ?: TranslationConfig())
     }
 
     AppBottomSheet(
@@ -46,7 +46,7 @@ fun AppMangaTranslationPanel(
         doneLabel = stringResource(R.string.st_save),
         doneEnabled = isTranslationSaveEnabled(config),
         onDone = {
-            s.novelTranslation[bookUrl] = config
+            s.setNovelTranslation(bookUrl, config)
             onDismiss()
         },
     ) {

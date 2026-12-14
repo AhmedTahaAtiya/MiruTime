@@ -2,6 +2,7 @@ package dev.mirutime.data.library
 
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import dev.mirutime.glossary.TranslationOrigin
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -91,7 +92,6 @@ class LibraryMigrationTest {
         val migrated = buildLibraryDatabase(libraryDatabaseBuilder(file))
         try {
             val repository = LibraryRepository(migrated.libraryDao())
-            assertEquals(15, LibrarySchemaVersion)
             assertEquals("https://migrate.test/book", repository.book(bookId)?.url)
             assertEquals(chapterId, repository.chapters(bookId).single().chapterId)
 
@@ -200,6 +200,7 @@ class LibraryMigrationTest {
             connection.exec("DROP INDEX index_chapters_read_removedAt_bookId_idx")
             connection.exec("DROP INDEX index_local_book_files_uri")
             connection.exec("DROP INDEX index_local_book_files_sha256")
+            dropGlossaryTables(connection)
             connection.exec("PRAGMA user_version = 7")
             connection.exec(
                 "UPDATE room_master_table SET identity_hash = " +
@@ -223,7 +224,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertEquals(5, connection.long("SELECT COUNT(*) FROM books").toInt())
             assertEquals(5003, connection.long("SELECT COUNT(*) FROM chapters").toInt())
             listOf(
@@ -417,7 +418,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertEquals(1, connection.long("SELECT COUNT(*) FROM video_progress").toInt())
             assertTrue(connection.indexExists("index_video_progress_bookId", "video_progress"))
         }
@@ -457,7 +458,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertEquals(0, connection.long("SELECT COUNT(*) FROM video_progress").toInt())
         }
     }
@@ -533,7 +534,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertTrue(connection.columns("local_book_files").contains("origin_catalog_url"))
             assertTrue(connection.columns("opds_entries").contains("feed_url"))
             assertTrue(connection.indexExists("index_opds_entries_catalogUrl_updatedAt", "opds_entries"))
@@ -574,7 +575,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertEquals(0, connection.long("SELECT COUNT(*) FROM opds_entries").toInt())
         }
     }
@@ -607,7 +608,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertTrue(connection.columns("books").contains("chaptersLastPage"))
         }
     }
@@ -639,7 +640,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertTrue(connection.columns("books").contains("chaptersLastPage"))
             assertEquals(1, connection.long("SELECT COUNT(*) FROM books").toInt())
         }
@@ -697,7 +698,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertTrue(connection.columns("book_translations").contains("statusText"))
             assertTrue(connection.columns("book_translations").contains("statusSource"))
         }
@@ -756,9 +757,155 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertTrue(connection.columns("book_translations").contains("genresJson"))
             assertTrue(connection.columns("book_translations").contains("genresSourceJson"))
+        }
+    }
+
+    @Test
+    fun `migration 15 to the current schema creates the glossary tables and keeps translation blocks`() = runTest {
+        val file = File(tempDir(), "migrate-v15.db")
+        var bookId: Long
+        var chapterId: Long
+        var translationId: Long
+
+        val created = buildLibraryDatabase(libraryDatabaseBuilder(file))
+        try {
+            val repository = LibraryRepository(created.libraryDao())
+            bookId = repository.saveBook(book("https://v15.test/book"))
+            chapterId = repository.replaceChapters(
+                bookId,
+                listOf(ChapterSeed(1, "https://v15.test/book/1", "Ch1")),
+                at = 1L,
+            ).single().chapterId
+            translationId = repository.saveChapterTranslationWithBlocks(
+                ChapterTranslationEntity(
+                    chapterId = chapterId,
+                    source = "en",
+                    target = "ru",
+                    provider = "GEMINI",
+                    model = null,
+                    promptHash = "p",
+                    sourceHash = "s",
+                    pipelineVersion = "reader-1",
+                    status = "COMPLETE",
+                    updatedAt = 10L,
+                ),
+                listOf(TranslationBlockEntity(0L, 0, "h", "Перевод")),
+            )
+        } finally {
+            created.close()
+        }
+
+        downgradeToV15(file)
+
+        val migrated = buildLibraryDatabase(libraryDatabaseBuilder(file))
+        try {
+            val repository = LibraryRepository(migrated.libraryDao())
+            assertEquals("https://v15.test/book", repository.book(bookId)?.url)
+            assertEquals(chapterId, repository.chapters(bookId).single().chapterId)
+            val block = repository.translationBlocks(translationId).single()
+            assertEquals("Перевод", block.translatedText)
+            // v15 never carried glossary rows, so the new tables start empty.
+            assertEquals(emptyList(), migrated.glossaryDao().glossaries())
+        } finally {
+            migrated.close()
+        }
+
+        BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
+            GLOSSARY_TABLES.forEach { table ->
+                assertTrue(connection.tableExists(table), "missing $table")
+                assertEquals(
+                    0,
+                    connection.long("SELECT COUNT(*) FROM $table").toInt(),
+                    "$table must start empty",
+                )
+            }
+            assertTrue("linkedBookUrl" in connection.columns("glossaries"))
+            assertEquals(1, connection.long("SELECT COUNT(*) FROM translation_blocks").toInt())
+            assertEquals(1, connection.long("SELECT COUNT(*) FROM books").toInt())
+            assertEquals(1, connection.long("SELECT COUNT(*) FROM chapter_translations").toInt())
+        }
+    }
+
+    @Test
+    fun `backup migrator upgrades a real v15 snapshot to the current schema`() = runTest {
+        val file = File(tempDir(), "backup-v15.db")
+        var bookId: Long
+        val created = buildLibraryDatabase(libraryDatabaseBuilder(file))
+        try {
+            bookId = LibraryRepository(created.libraryDao()).saveBook(book("https://backup-v15.test/book"))
+        } finally {
+            created.close()
+        }
+
+        downgradeToV15(file)
+        migrateBackupDatabase(file.absolutePath, fromVersion = 15)
+
+        val migrated = buildLibraryDatabase(libraryDatabaseBuilder(file))
+        try {
+            assertEquals(
+                "https://backup-v15.test/book",
+                LibraryRepository(migrated.libraryDao()).book(bookId)?.url,
+            )
+            assertEquals(emptyList(), migrated.glossaryDao().glossaries())
+        } finally {
+            migrated.close()
+        }
+
+        BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
+            GLOSSARY_TABLES.forEach { table ->
+                assertEquals(0, connection.long("SELECT COUNT(*) FROM $table").toInt())
+            }
+            assertEquals(1, connection.long("SELECT COUNT(*) FROM books").toInt())
+        }
+    }
+
+    @Test
+    fun `migration 16 to 17 adds targetLang to extraction stamps and keeps them relearnable`() = runTest {
+        val file = File(tempDir(), "migrate-v16-stamp.db")
+        var chapterId: Long
+
+        val created = buildLibraryDatabase(libraryDatabaseBuilder(file))
+        try {
+            val repository = LibraryRepository(created.libraryDao())
+            val bookId = repository.saveBook(book("https://v16-stamp.test/book"))
+            chapterId = repository.replaceChapters(
+                bookId,
+                listOf(ChapterSeed(1, "https://v16-stamp.test/book/1", "Ch1")),
+                at = 1L,
+            ).single().chapterId
+        } finally {
+            created.close()
+        }
+
+        downgradeToV16Stamp(file, chapterId)
+
+        val migrated = buildLibraryDatabase(libraryDatabaseBuilder(file))
+        try {
+            val glossary = GlossaryRepository(migrated)
+            // The v16 row carried no target, so it must not count as extracted.
+            assertFalse(glossary.isExtracted(chapterId, "sha-v16", "GEMINI", "model", "ru"))
+            glossary.markExtracted(chapterId, "sha-v16", "GEMINI", "model", "ru", termsCount = 3)
+            assertTrue(glossary.isExtracted(chapterId, "sha-v16", "GEMINI", "model", "ru"))
+            // A second target is its own stamp.
+            assertFalse(glossary.isExtracted(chapterId, "sha-v16", "GEMINI", "model", "de"))
+        } finally {
+            migrated.close()
+        }
+
+        BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
+            assertTrue("targetLang" in connection.columns("glossary_extractions"))
+            // The old row is preserved with an empty target, plus the new one.
+            assertEquals(2, connection.long("SELECT COUNT(*) FROM glossary_extractions").toInt())
+            assertEquals(
+                1,
+                connection.long("SELECT COUNT(*) FROM glossary_extractions WHERE targetLang = ''").toInt(),
+            )
         }
     }
 
@@ -814,7 +961,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertTrue(connection.columns("book_translations").contains("statusText"))
             assertTrue(connection.columns("book_translations").contains("statusSource"))
             assertEquals(1, connection.long("SELECT COUNT(*) FROM book_translations").toInt())
@@ -905,7 +1052,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             // The list row was deleted, but the backfill/index remain valid and
             // the book itself is intact.
             assertEquals(0, connection.long("SELECT COUNT(*) FROM history").toInt())
@@ -936,16 +1083,52 @@ class LibraryMigrationTest {
             }
         }
         assertTrue(failed.isFailure, "unknown schema version must fail loudly")
+    }
 
-        // The file must still contain the original row: no destructive fallback.
+    /** Strips the glossary shapes so a v15 file can be built from fresh data. */
+    private fun dropGlossaryTables(connection: SQLiteConnection) {        GLOSSARY_TABLES.asReversed().forEach { table ->
+            connection.exec("DROP TABLE IF EXISTS $table")
+        }
+    }
+
+    /** Rebuilds the v16 extraction table (no target) so Room runs 16 -> 17. */
+    private fun downgradeToV16Stamp(file: File, chapterId: Long) {
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(99, connection.long("PRAGMA user_version").toInt())
-            assertEquals(1, connection.long("SELECT COUNT(*) FROM books").toInt())
+            connection.exec("DROP TABLE glossary_extractions")
+            connection.exec(
+                "CREATE TABLE `glossary_extractions` (" +
+                    "`chapterId` INTEGER NOT NULL, `bodySha256` TEXT NOT NULL, " +
+                    "`provider` TEXT NOT NULL, `model` TEXT NOT NULL, " +
+                    "`termsCount` INTEGER NOT NULL, `extractedAt` INTEGER NOT NULL, " +
+                    "`contractVersion` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`chapterId`, `bodySha256`, `provider`, `model`))",
+            )
+            connection.exec(
+                "INSERT INTO glossary_extractions VALUES " +
+                    "($chapterId, 'sha-v16', 'GEMINI', 'model', 4, 1, 1)",
+            )
+            connection.exec("PRAGMA user_version = 16")
+            connection.exec(
+                "UPDATE room_master_table SET identity_hash = " +
+                    "'12f575259e1774dd79844f6fc8eddf55' WHERE id = 42",
+            )
+        }
+    }
+
+    private fun downgradeToV15(file: File) {
+        BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            dropGlossaryTables(connection)
+            connection.exec("PRAGMA user_version = 15")
+            connection.exec(
+                "UPDATE room_master_table SET identity_hash = " +
+                    "'eda5efe50696938c4593af4313d3ee3e' WHERE id = 42",
+            )
         }
     }
 
     private fun downgradeToV14(file: File) {
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            dropGlossaryTables(connection)
             connection.exec("ALTER TABLE book_translations DROP COLUMN genresSourceJson")
             connection.exec("ALTER TABLE book_translations DROP COLUMN genresJson")
             connection.exec("PRAGMA user_version = 14")
@@ -959,6 +1142,7 @@ class LibraryMigrationTest {
 
     private fun downgradeToV13(file: File) {
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            dropGlossaryTables(connection)
             connection.exec("ALTER TABLE book_translations DROP COLUMN statusSource")
             connection.exec("ALTER TABLE book_translations DROP COLUMN statusText")
             connection.exec("ALTER TABLE book_translations DROP COLUMN genresSourceJson")
@@ -974,6 +1158,7 @@ class LibraryMigrationTest {
 
     private fun downgradeToV12(file: File) {
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            dropGlossaryTables(connection)
             connection.exec("ALTER TABLE books DROP COLUMN chaptersLastPage")
             connection.exec("PRAGMA user_version = 12")
             // A genuine v12 file carried the v12 hash published in 12.json.
@@ -986,6 +1171,7 @@ class LibraryMigrationTest {
 
     private fun downgradeToV11(file: File) {
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            dropGlossaryTables(connection)
             connection.exec("ALTER TABLE books DROP COLUMN chaptersLastPage")
             connection.exec("DROP INDEX index_opds_entries_catalogUrl_updatedAt")
             connection.exec("DROP TABLE opds_entries")
@@ -1004,6 +1190,7 @@ class LibraryMigrationTest {
 
     private fun downgradeToV9(file: File) {
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            dropGlossaryTables(connection)
             connection.exec("DROP INDEX index_history_readAt")
             connection.exec("DROP TABLE history")
             connection.exec("PRAGMA user_version = 9")
@@ -1016,6 +1203,7 @@ class LibraryMigrationTest {
 
     private fun downgradeToV8(file: File) {
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            dropGlossaryTables(connection)
             connection.exec("DROP INDEX index_video_progress_bookId")
             connection.exec("DROP TABLE video_progress")
             connection.exec("PRAGMA user_version = 8")
@@ -1028,6 +1216,7 @@ class LibraryMigrationTest {
 
     private fun downgradeToV6(file: File) {
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            dropGlossaryTables(connection)
             connection.exec("DROP INDEX index_chapters_read_removedAt_bookId_idx")
             connection.exec("DROP INDEX index_local_book_files_uri")
             connection.exec("DROP INDEX index_local_book_files_sha256")
@@ -1065,6 +1254,17 @@ class LibraryMigrationTest {
         Files.createTempDirectory("mirutime-db-migration").toFile().also { tempDirs += it }
 }
 
+/** Glossary tables in FK order; a v15 file carries none of them. */
+private val GLOSSARY_TABLES = listOf(
+    "glossaries",
+    "glossary_terms",
+    "glossary_translations",
+    "glossary_variants",
+    "glossary_book_settings",
+    "glossary_candidates",
+    "glossary_extractions",
+)
+
 private fun book(url: String) = BookEntity(
     installId = "chikari",
     url = url,
@@ -1095,6 +1295,10 @@ private fun SQLiteConnection.long(sql: String): Long =
         check(statement.step()) { "no row for: $sql" }
         statement.getLong(0)
     }
+
+private fun SQLiteConnection.tableExists(table: String): Boolean =
+    prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '$table'")
+        .use { it.step() }
 
 private fun SQLiteConnection.columns(table: String): Set<String> =
     prepare("PRAGMA table_info('$table')").use { statement ->

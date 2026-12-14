@@ -468,6 +468,67 @@ class LibraryBackupImportTest {
     }
 
     @Test
+    fun `restore keeps a newer live chapter translation and its blocks`() = runTest {
+        val source = openRoom()
+        val sourceRepo = LibraryRepository(source.libraryDao())
+        val sourceBook = sourceRepo.saveBook(book("https://s/tr"))
+        val sourceChapter = sourceRepo.replaceChapters(
+            sourceBook,
+            listOf(ChapterSeed(1, "https://s/tr/1", "One")),
+            at = 1L,
+        ).single()
+        sourceRepo.saveChapterTranslationWithBlocks(
+            ChapterTranslationEntity(
+                chapterId = sourceChapter.chapterId,
+                source = "en",
+                target = "ru",
+                provider = "GEMINI",
+                model = null,
+                promptHash = "p",
+                sourceHash = "older",
+                pipelineVersion = "v",
+                status = "COMPLETE",
+                updatedAt = 10L,
+            ),
+            listOf(TranslationBlockEntity(0L, 0, "h", "Архив")),
+        )
+
+        val target = openRoom()
+        val targetRepo = LibraryRepository(target.libraryDao())
+        val targetBook = targetRepo.saveBook(book("https://s/tr"))
+        val liveChapter = targetRepo.replaceChapters(
+            targetBook,
+            listOf(ChapterSeed(1, "https://s/tr/1", "One")),
+            at = 1L,
+        ).single()
+        val liveId = targetRepo.saveChapterTranslationWithBlocks(
+            ChapterTranslationEntity(
+                chapterId = liveChapter.chapterId,
+                source = "en",
+                target = "ru",
+                provider = "GEMINI",
+                model = null,
+                promptHash = "p",
+                sourceHash = "newer",
+                pipelineVersion = "v",
+                status = "COMPLETE",
+                updatedAt = 20L,
+            ),
+            listOf(TranslationBlockEntity(0L, 0, "h", "Свежий")),
+        )
+
+        target.importLibraryBackup(source.libraryDao())
+
+        // The archive is older: the local COMPLETE row and its blocks survive.
+        assertEquals("Свежий", target.libraryDao().translationBlocks(liveId).single().translatedText)
+        assertEquals(
+            20L,
+            target.libraryDao().chapterTranslation(liveChapter.chapterId, "en", "ru", "GEMINI", "p", "newer", "v")
+                ?.updatedAt,
+        )
+    }
+
+    @Test
     fun `restore applies a newer archive reading position over an older live row`() = runTest {
         val source = openRoom()
         val sourceRepo = LibraryRepository(source.libraryDao())
@@ -604,6 +665,61 @@ class LibraryBackupImportTest {
         val chapterId = target.libraryDao().chapters(imported.bookId).single().chapterId
         assertEquals("chapter_bodies/plugin.html", target.libraryDao().chapterBody(chapterId)?.path)
         assertNull(target.libraryDao().chapterPage(chapterId))
+    }
+
+    @Test
+    fun `restore rebases absolute cache paths into the target files root`() = runTest {
+        val oldRoot = "/data/user/0/dev.mirutime.app/files"
+        val newRoot = "/data/user/0/dev.mirutime.app.debug/files"
+        val source = openRoom()
+        val sourceRepo = LibraryRepository(source.libraryDao())
+        val sourceBook = sourceRepo.saveBook(book("https://s/local"))
+        val chapter = sourceRepo.replaceChapters(
+            sourceBook,
+            listOf(ChapterSeed(1, "https://s/local/1", "One")),
+            at = 1L,
+        ).single()
+        sourceRepo.saveChapterBody(
+            ChapterBodyEntity(
+                chapterId = chapter.chapterId,
+                format = "html",
+                path = "$oldRoot/downloads/bodies/a.html",
+                bytes = 3,
+                sha256 = "a".repeat(64),
+                fetchedAt = 1L,
+            ),
+        )
+        source.libraryDao().upsertLocalBookFile(
+            LocalBookFileEntity(
+                bookId = sourceBook,
+                uri = "content://local/1",
+                displayName = "one.epub",
+                format = "epub",
+                mime = null,
+                sizeBytes = 3,
+                sha256 = "b".repeat(64),
+                copyPath = "$oldRoot/local_books/one.epub",
+                parserVersion = 1,
+                importedAt = 1L,
+            ),
+        )
+
+        val target = openRoom()
+        target.importLibraryBackup(
+            source.libraryDao(),
+            importCachedBodies = true,
+            filePathFor = { path -> path.replace(oldRoot, newRoot) },
+        )
+
+        val imported = assertNotNull(
+            target.libraryDao().bookByInstallAndUrl("local-books", "https://s/local"),
+        )
+        val chapterId = target.libraryDao().chapters(imported.bookId).single().chapterId
+        assertEquals("$newRoot/downloads/bodies/a.html", target.libraryDao().chapterBody(chapterId)?.path)
+        assertEquals(
+            "$newRoot/local_books/one.epub",
+            target.libraryDao().localBookFile(imported.bookId)?.copyPath,
+        )
     }
 
     @Test

@@ -133,4 +133,22 @@ class TranslatedTitlesTest {
 
         assertNull(translatedBookTitle(mapOf(one to entry(full, "Перевод")), one))
     }
+
+    @Test
+    fun `stored titles cover only books whose FULL row still matches`() {
+        AppSettings.novelTranslation[one] = config()
+        AppSettings.novelTranslation[two] = config()
+        val oneConfig = metadataConfigFor(one)!!
+
+        val titles = storedBookTitles(
+            mapOf(
+                one to entry(oneConfig, "Перевод"),
+                // A blank stored title is no title.
+                two to entry(oneConfig, "  "),
+            ),
+            items(TitleItem(one, "One"), TitleItem(two, "Two")),
+        )
+
+        assertEquals(mapOf(one to "Перевод"), titles)
+    }
 }

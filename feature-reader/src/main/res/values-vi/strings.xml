@@ -127,6 +127,10 @@
     <string name="rd_reading">Đang đọc</string>
     <string name="rd_regex">Thay thế thuật ngữ</string>
     <string name="rd_regex_desc">Đổi tên thuật ngữ trong toàn bộ sách bằng quy tắc</string>
+    <string name="rd_glossary">Bảng thuật ngữ sách</string>
+    <string name="rd_glossary_desc">Thuật ngữ, tên riêng và bản dịch cho sách này</string>
+    <string name="rd_glossary_highlight">Gạch chân thuật ngữ</string>
+    <string name="rd_glossary_highlight_desc">Làm nổi bật thuật ngữ trong bản dịch để chạm sửa nhanh</string>
     <string name="rd_reset">Đặt lại</string>
     <string name="rd_reset_confirm_desc">Mọi cài đặt trình đọc sẽ trở về mặc định.</string>
     <string name="rd_reset_confirm_title">Đặt lại kiểu?</string>

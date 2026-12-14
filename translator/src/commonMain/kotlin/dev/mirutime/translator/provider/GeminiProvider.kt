@@ -9,14 +9,16 @@ import dev.mirutime.translator.TranslationUnit
 import dev.mirutime.translator.internal.KeyRotator
 import dev.mirutime.translator.internal.KeyedHttpExecutor
 import dev.mirutime.translator.internal.LLM_UNIT_OVERHEAD
+import dev.mirutime.translator.internal.ParsedResponse
 import dev.mirutime.translator.internal.ProviderRequest
 import dev.mirutime.translator.internal.ProviderResult
 import dev.mirutime.translator.internal.TranslationProvider
+import dev.mirutime.translator.internal.aggregateTerms
 import dev.mirutime.translator.internal.boundedMap
 import dev.mirutime.translator.internal.chunkUnitGroups
 import dev.mirutime.translator.internal.jsonInput
 import dev.mirutime.translator.internal.llmMaxChars
-import dev.mirutime.translator.internal.parseTranslations
+import dev.mirutime.translator.internal.parseResponse
 import dev.mirutime.translator.internal.renderPrompt
 import dev.mirutime.translator.internal.splitToBudget
 import dev.mirutime.translator.internal.withProviderTimeout
@@ -62,39 +64,45 @@ internal class GeminiProvider(
         )
         val plan = splitToBudget(request.units, maxChars, id)
         val groups = chunkUnitGroups(plan.units, maxChars, overheadPerUnit = LLM_UNIT_OVERHEAD)
+        val extractTerms = request.prompt?.extractTerms == true
         val results = if (concurrency == 1) {
-            groups.map { group -> translateGroup(group, prompt) }
+            groups.map { group -> translateGroup(group, prompt, extractTerms) }
         } else {
-            boundedMap(groups, concurrency) { group -> translateGroup(group, prompt) }
+            boundedMap(groups, concurrency) { group -> translateGroup(group, prompt, extractTerms) }
         }
         val translations = linkedMapOf<String, String>()
         for (parsed in results) {
-            translations.putAll(parsed)
+            translations.putAll(parsed.translations)
         }
 
-        return ProviderResult(plan.restore(translations), model)
+        return ProviderResult(
+            translations = plan.restore(translations),
+            model = model,
+            termsJson = aggregateTerms(results.map { it.termsJson }),
+        )
     }
 
     private suspend fun translateGroup(
         group: List<TranslationUnit>,
         prompt: String,
-    ): Map<String, String> = executor.execute(
+        extractTerms: Boolean,
+    ): ParsedResponse = executor.execute(
         request = { key ->
             withProviderTimeout(id, timeout) {
                 http.post(
                     url = endpoint,
-                    body = body(prompt, jsonInput(group)),
+                    body = body(prompt, jsonInput(group), extractTerms),
                     contentType = ContentType.Application.Json.toString(),
                     headers = mapOf("x-goog-api-key" to key.orEmpty()),
                 )
             }
         },
         parse = { response ->
-            parseTranslations(parseGemini(response.bodyAsText(), group.size), group, id)
+            parseResponse(parseGemini(response.bodyAsText(), group.size), group, id)
         },
     )
 
-    private fun body(prompt: String, input: String): String = buildJsonObject {
+    private fun body(prompt: String, input: String, extractTerms: Boolean): String = buildJsonObject {
         putJsonObject("systemInstruction") {
             putJsonArray("parts") {
                 add(buildJsonObject { put("text", prompt) })
@@ -126,7 +134,7 @@ internal class GeminiProvider(
             put("temperature", 0.15)
             put("topP", 0.9)
             put("responseMimeType", "application/json")
-            put("responseSchema", responseSchema)
+            put("responseSchema", responseSchema(extractTerms))
             put("maxOutputTokens", maxOutputTokens)
         }
     }.toString()
@@ -183,7 +191,8 @@ internal class GeminiProvider(
             "HARM_CATEGORY_CIVIC_INTEGRITY",
         )
 
-        val responseSchema: JsonObject = buildJsonObject {
+        private fun responseSchema(extractTerms: Boolean): JsonObject {
+        val full = buildJsonObject {
             put("type", "OBJECT")
             putJsonObject("properties") {
                 putJsonObject("translations") {
@@ -191,12 +200,83 @@ internal class GeminiProvider(
                     putJsonObject("items") {
                         put("type", "OBJECT")
                         putJsonObject("properties") {
-                            putJsonObject("id") { put("type", "STRING") }
-                            putJsonObject("text") { put("type", "STRING") }
+                            putJsonObject("id") {
+                                put("type", "STRING")
+                                put("description", "Block id copied verbatim from the input.")
+                            }
+                            putJsonObject("text") {
+                                put("type", "STRING")
+                                put(
+                                    "description",
+                                    "Translation of the block in the target language.",
+                                )
+                            }
                         }
                         putJsonArray("required") {
                             add(JsonPrimitive("id"))
                             add(JsonPrimitive("text"))
+                        }
+                    }
+                }
+                // Optional: translations must survive a response without terms.
+                putJsonObject("terms") {
+                    put("type", "ARRAY")
+                    putJsonObject("items") {
+                        put("type", "OBJECT")
+                        putJsonObject("properties") {
+                            putJsonObject("s") {
+                                put("type", "STRING")
+                                put(
+                                    "description",
+                                    "Term exactly as written in the source text, without " +
+                                        "brackets or anchor markers.",
+                                )
+                            }
+                            putJsonObject("t") {
+                                put("type", "STRING")
+                                put(
+                                    "description",
+                                    "Dictionary form of the term in the target language: " +
+                                        "nominative singular, never a plural or case form.",
+                                )
+                            }
+                            putJsonObject("c") {
+                                put("type", "STRING")
+                                put(
+                                    "description",
+                                    "One of char, place, org, rank, item, skill, concept, other.",
+                                )
+                            }
+                            putJsonObject("g") {
+                                put("type", "STRING")
+                                put(
+                                    "description",
+                                    "Optional gender of a character term: m, f or n. " +
+                                        "Omit when unclear.",
+                                )
+                            }
+                            // Optional here: Gemini tolerates a missing field, and the
+                            // few-shot examples in the prompt carry the shape.
+                            putJsonObject("v") {
+                                put("type", "ARRAY")
+                                putJsonObject("items") { put("type", "STRING") }
+                                put(
+                                    "description",
+                                    "1-2 target-language surfaces exactly as written in this " +
+                                        "batch: the case, plural or article form the sentence " +
+                                        "needed. Empty when only the dictionary form was used.",
+                                )
+                            }
+                        }
+                        // `c` and `v` are required here too: when they are
+                        // optional Gemini drops them, and the terms arrive without
+                        // a category or an observed surface. An empty `v` is still
+                        // a valid answer.
+                        putJsonArray("required") {
+                            add(JsonPrimitive("s"))
+                            add(JsonPrimitive("t"))
+                            add(JsonPrimitive("c"))
+                            add(JsonPrimitive("v"))
                         }
                     }
                 }
@@ -205,5 +285,13 @@ internal class GeminiProvider(
                 add(JsonPrimitive("translations"))
             }
         }
+        if (extractTerms) return full
+        // The terms schema is large; only offer it when a caller extracts.
+        val properties = full["properties"]?.jsonObject ?: return full
+        return JsonObject(full.toMutableMap().apply {
+            put("properties", JsonObject(properties.filterKeys { it != "terms" }))
+        })
+    }
+
     }
 }

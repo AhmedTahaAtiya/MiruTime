@@ -230,6 +230,8 @@ interface LibraryDao {
 
     @Transaction
     suspend fun deleteBooksWithFiles(bookIds: List<Long>): List<BookFileRow> {
+        // Extraction stamps have no FK; remove them while the chapters exist.
+        deleteGlossaryExtractionsForBooks(bookIds)
         val files = bookFileRows(bookIds)
         deleteBookSearchRows(bookIds)
         deleteBooks(bookIds)
@@ -341,7 +343,9 @@ interface LibraryDao {
             EXISTS(SELECT 1 FROM book_covers WHERE bookId = :bookId) OR
             EXISTS(SELECT 1 FROM local_book_files WHERE bookId = :bookId) OR
             EXISTS(SELECT 1 FROM book_tags WHERE bookId = :bookId) OR
-            EXISTS(SELECT 1 FROM book_translations WHERE bookId = :bookId)
+            EXISTS(SELECT 1 FROM book_translations WHERE bookId = :bookId) OR
+            EXISTS(SELECT 1 FROM glossaries WHERE bookId = :bookId) OR
+            EXISTS(SELECT 1 FROM glossary_book_settings WHERE bookId = :bookId)
         THEN 1 ELSE 0 END
         """,
     )
@@ -360,7 +364,9 @@ interface LibraryDao {
             EXISTS(SELECT 1 FROM book_covers WHERE bookId = :bookId) OR
             EXISTS(SELECT 1 FROM local_book_files WHERE bookId = :bookId) OR
             EXISTS(SELECT 1 FROM book_tags WHERE bookId = :bookId) OR
-            EXISTS(SELECT 1 FROM book_translations WHERE bookId = :bookId)
+            EXISTS(SELECT 1 FROM book_translations WHERE bookId = :bookId) OR
+            EXISTS(SELECT 1 FROM glossaries WHERE bookId = :bookId) OR
+            EXISTS(SELECT 1 FROM glossary_book_settings WHERE bookId = :bookId)
         THEN 1 ELSE 0 END
         """,
     )
@@ -472,6 +478,8 @@ interface LibraryDao {
     // transaction as the book (cascades handle the other child tables).
     @Transaction
     suspend fun deleteBookWithSearch(bookId: Long) {
+        // Extraction stamps have no FK; remove them while the chapters exist.
+        deleteGlossaryExtractionsForBook(bookId)
         deleteBookSearch(bookId)
         deleteBook(bookId)
     }
@@ -697,6 +705,25 @@ interface LibraryDao {
 
     @Query("SELECT * FROM chapters WHERE chapterId = :chapterId")
     suspend fun chapter(chapterId: Long): ChapterEntity?
+
+    /**
+     * Extraction stamps have no foreign key (the glossary side writes them), so
+     * they must be removed while the chapters they name still exist.
+     */
+    @Query(
+        "DELETE FROM glossary_extractions WHERE chapterId IN " +
+            "(SELECT chapterId FROM chapters WHERE bookId = :bookId)",
+    )
+    suspend fun deleteGlossaryExtractionsForBook(bookId: Long)
+
+    @Query(
+        "DELETE FROM glossary_extractions WHERE chapterId IN " +
+            "(SELECT chapterId FROM chapters WHERE bookId IN (:bookIds))",
+    )
+    suspend fun deleteGlossaryExtractionsForBooks(bookIds: List<Long>)
+
+    @Query("DELETE FROM glossary_extractions WHERE chapterId IN (:chapterIds)")
+    suspend fun deleteGlossaryExtractionsForChapters(chapterIds: List<Long>)
 
     // One row per chapter; body/pages existence is folded in so the status
     // batch needs no per-chapter follow-up.
@@ -943,6 +970,7 @@ interface LibraryDao {
     suspend fun deleteChapterChunk(bookId: Long, chapterIds: List<Long>) {
         deleteProgressForChapters(bookId, chapterIds)
         clearLastChapterForChapters(bookId, chapterIds)
+        deleteGlossaryExtractionsForChapters(chapterIds)
         deleteChapterRows(chapterIds)
     }
 
@@ -1618,6 +1646,9 @@ interface LibraryDao {
 
     @Upsert
     suspend fun upsertTranslationBlock(block: TranslationBlockEntity)
+
+    @Query("SELECT * FROM translation_blocks WHERE translationId = :translationId AND blockIndex = :blockIndex LIMIT 1")
+    suspend fun translationBlock(translationId: Long, blockIndex: Int): TranslationBlockEntity?
 
     @Query("SELECT * FROM translation_blocks WHERE translationId = :translationId ORDER BY blockIndex")
     suspend fun translationBlocks(translationId: Long): List<TranslationBlockEntity>

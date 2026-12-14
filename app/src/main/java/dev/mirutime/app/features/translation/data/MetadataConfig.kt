@@ -48,8 +48,7 @@ fun metadataConfigFor(bookUrl: String): MetadataConfig? {
     val sourceId = bookKeyInstallId(bookUrl) ?: translationSourceId(actualUrl)
     val plugin = AppSettings.pluginTranslation[sourceId]
     val mode = translationMode(
-        novel = AppSettings.novelTranslation[bookUrl]
-        ?: AppSettings.novelTranslation[actualUrl],
+        novel = AppSettings.novelTranslationFor(bookUrl),
         plugin = plugin,
         globalEnabled = AppSettings.translationGlobalMode,
         globalSource = AppSettings.globalSource,

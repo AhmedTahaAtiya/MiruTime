@@ -22,11 +22,15 @@ object SettingsRoutes {
     const val Downloads = "settings/downloads"
     const val Reader = "settings/section/reader"
     const val Translation = "settings/section/translation"
+    const val TranslationProvider = "settings/section/translation/provider"
     const val NovelPrompts = "settings/translation/novels"
     const val NovelTranslation = "settings/translation/books"
     const val PluginTranslation = "settings/translation/plugins"
     const val Regex = "settings/regex"
     const val RegexPattern = "settings/regex?novel={novel}&find={find}"
+    const val Glossary = "settings/section/glossary"
+    // Same hub, opened on its shared list: the book glossary's jump target.
+    const val GlossaryGlobal = "settings/section/glossary/global"
     const val Network = "settings/section/network"
     const val Data = "settings/section/data"
     const val Backup = "settings/section/backup"
@@ -40,10 +44,13 @@ object SettingsRoutes {
         Downloads -> "downloads"
         Reader -> "reader"
         Translation -> "translation"
+        TranslationProvider -> "translation_provider"
         NovelPrompts -> "novel_prompts"
         NovelTranslation -> "novel_translation"
         PluginTranslation -> "plugin_translation"
         RegexPattern -> "regex"
+        Glossary -> "glossary"
+        GlossaryGlobal -> "glossary"
         Network -> "network"
         Data -> "data"
         Backup -> "backup"
@@ -167,7 +174,9 @@ fun settingsHeaderRes(route: String?): Pair<Int, Int>? = when (SettingsRoutes.ti
     "novel_prompts" -> R.string.st_tr_novel_prompts to R.string.st_np_header_desc
     "novel_translation" -> R.string.st_tr_novels to R.string.st_tr_novels_header_desc
     "plugin_translation" -> R.string.st_tr_plugins to R.string.st_pt_header_desc
+    "translation_provider" -> R.string.st_tr_provider to R.string.st_tr_service_header_desc
     "regex" -> R.string.st_regex to R.string.st_regex_header_desc
+    "glossary" -> R.string.st_glossary to R.string.st_glossary_desc2
     "network" -> R.string.st_network to R.string.st_network_header_desc
     "data" -> R.string.st_data to R.string.st_data_header_desc
     "backup" -> R.string.st_backup to R.string.st_backup_header_desc

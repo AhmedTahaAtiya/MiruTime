@@ -91,9 +91,9 @@ class AppSettingsMigrationSettings(
 ) : BookMigrationSettingsStore {
     override suspend fun copyNovelSettings(oldBookUrl: String, newBookUrl: String) {
         var changed = false
-        AppSettings.novelTranslation[oldBookUrl]?.let { config ->
-            if (newBookUrl !in AppSettings.novelTranslation) {
-                AppSettings.novelTranslation[newBookUrl] = config
+        AppSettings.novelTranslationFor(oldBookUrl)?.let { config ->
+            if (AppSettings.novelTranslationFor(newBookUrl) == null) {
+                AppSettings.setNovelTranslation(newBookUrl, config)
                 changed = true
             }
         }
