@@ -1040,6 +1040,9 @@
     <string name="st_tr_local_network_denied">Quyền truy cập bị từ chối. Việc dịch tới địa chỉ này sẽ thất bại cho đến khi bạn cho phép.</string>
     <string name="st_tr_local_network_grant">Cho phép</string>
     <string name="st_tr_openai_compatible_model_tip">Bắt buộc. Ví dụ: deepseek-chat.</string>
+    <string name="st_tr_reasoning_effort">Mức suy luận</string>
+    <string name="st_tr_reasoning_default">Mặc định</string>
+    <string name="st_tr_reasoning_effort_tip">Gửi dưới dạng reasoning_effort. "Mặc định" bỏ qua trường này cho máy chủ từ chối nó.</string>
     <string name="st_tr_anthropic_keys">Khóa API Anthropic</string>
     <string name="st_tr_anthropic_keys_tip">Mỗi dòng một khóa. Lấy khóa tại console.anthropic.com. Nhiều khóa được xoay vòng.</string>
     <string name="st_tr_anthropic_model_tip">Mặc định: claude-sonnet-5-5</string>
@@ -1118,6 +1121,7 @@
     <string name="st_pt_desc">Mỗi nguồn có thể có cặp, nhà cung cấp và phạm vi riêng</string>
     <string name="st_pt_off">Dịch đang tắt</string>
     <string name="st_pt_summary_fmt">%1$s → %2$s · %3$s</string>
+    <string name="st_pt_summary_target_fmt">%1$s · %2$s</string>
     <string name="st_pt_sheet_desc">Cài đặt dịch của nguồn này.</string>
     <string name="st_pt_enable">Dịch nguồn này</string>
     <string name="st_tr_novel_enable">Dịch sách này</string>
@@ -1830,7 +1834,7 @@
     <string name="st_manga_models_failed">Download failed. Check your connection and try again.</string>
     <string name="st_manga_models_confirm">The on-device engine needs about 70 MB of models (text erasing). They are downloaded once and stay in the app storage. Download now?</string>
     <string name="st_manga_clear_confirm">Every lettered manga page is deleted. Pages are translated again on the next reading.</string>
-    <string name="st_tr_pair_missing_toast">Translation is on for this book, but the language pair is not set. Choose both languages in the book translator.</string>
+    <string name="st_tr_pair_missing_toast">Tính năng dịch đang bật cho sách này nhưng chưa đặt ngôn ngữ đích. Hãy chọn ngôn ngữ đích trong trình dịch của sách.</string>
     <string name="st_manga_engine_stopped">Manga translation engine stopped: %1$s</string>
     <string name="st_manga_engine_stage_unknown">no stage recorded</string>
 </resources>

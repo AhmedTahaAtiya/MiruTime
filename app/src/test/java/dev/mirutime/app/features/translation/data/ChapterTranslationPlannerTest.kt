@@ -45,7 +45,7 @@ class ChapterTranslationPlannerTest {
         assertNull(
             ChapterTranslationPlanner.config(
                 bookUrl,
-                mode(source = "ru", target = "ru"),
+                mode(target = ""),
             ),
         )
         assertNull(

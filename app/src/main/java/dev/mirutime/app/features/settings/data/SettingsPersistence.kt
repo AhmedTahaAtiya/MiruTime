@@ -73,6 +73,7 @@ data class PersistedSettings(
     val openAiCompatibleKeys: String = "",
     val openAiCompatibleModel: String = "",
     val openAiCompatibleBaseUrl: String = "",
+    val openAiCompatibleReasoningEffort: String = "",
     val anthropicKeys: String = "",
     val anthropicModel: String = "claude-sonnet-5-5",
     val deeplKeys: String = "",
@@ -307,6 +308,9 @@ class SettingsStore(private val values: KeyValueStore) {
                 ?: defaults.openAiCompatibleModel,
             openAiCompatibleBaseUrl = values.getString(KEY_OPENAI_COMPATIBLE_BASE_URL)
                 ?: defaults.openAiCompatibleBaseUrl,
+            openAiCompatibleReasoningEffort =
+                values.getString(KEY_OPENAI_COMPATIBLE_REASONING_EFFORT)
+                    ?: defaults.openAiCompatibleReasoningEffort,
             anthropicKeys = values.getString(KEY_ANTHROPIC_KEYS) ?: defaults.anthropicKeys,
             anthropicModel = values.getString(KEY_ANTHROPIC_MODEL) ?: defaults.anthropicModel,
             deeplKeys = values.getString(KEY_DEEPL_KEYS) ?: defaults.deeplKeys,
@@ -442,6 +446,7 @@ class SettingsStore(private val values: KeyValueStore) {
                 KEY_OPENAI_COMPATIBLE_KEYS to settings.openAiCompatibleKeys,
                 KEY_OPENAI_COMPATIBLE_MODEL to settings.openAiCompatibleModel,
                 KEY_OPENAI_COMPATIBLE_BASE_URL to settings.openAiCompatibleBaseUrl,
+                KEY_OPENAI_COMPATIBLE_REASONING_EFFORT to settings.openAiCompatibleReasoningEffort,
                 KEY_ANTHROPIC_KEYS to settings.anthropicKeys,
                 KEY_ANTHROPIC_MODEL to settings.anthropicModel,
                 KEY_DEEPL_KEYS to settings.deeplKeys,
@@ -539,6 +544,8 @@ class SettingsStore(private val values: KeyValueStore) {
         private const val KEY_OPENAI_COMPATIBLE_KEYS = "TRANSLATION_OPENAI_COMPATIBLE_KEYS"
         private const val KEY_OPENAI_COMPATIBLE_MODEL = "TRANSLATION_OPENAI_COMPATIBLE_MODEL"
         private const val KEY_OPENAI_COMPATIBLE_BASE_URL = "TRANSLATION_OPENAI_COMPATIBLE_BASE_URL"
+        private const val KEY_OPENAI_COMPATIBLE_REASONING_EFFORT =
+            "TRANSLATION_OPENAI_COMPATIBLE_REASONING_EFFORT"
         private const val KEY_ANTHROPIC_KEYS = "TRANSLATION_ANTHROPIC_KEYS"
         private const val KEY_ANTHROPIC_MODEL = "TRANSLATION_ANTHROPIC_MODEL"
         private const val KEY_DEEPL_KEYS = "TRANSLATION_DEEPL_KEYS"

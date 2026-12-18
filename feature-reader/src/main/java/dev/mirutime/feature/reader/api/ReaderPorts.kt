@@ -100,7 +100,7 @@ data class ReaderTranslationMode(
     val full: Boolean = false,
     val chapterTitles: Boolean = true,
 ) {
-    val hasPair: Boolean get() = source.isNotBlank() && target.isNotBlank() && source != target
+    val hasPair: Boolean get() = target.isNotBlank()
 }
 
 /** Metadata translation entry already keyed by its active config. */

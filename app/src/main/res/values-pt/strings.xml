@@ -1062,6 +1062,9 @@
     <string name="st_tr_local_network_denied">O acesso está negado. A tradução para este endereço falha até você permitir.</string>
     <string name="st_tr_local_network_grant">Permitir</string>
     <string name="st_tr_openai_compatible_model_tip">Obrigatório. Por exemplo: deepseek-chat.</string>
+    <string name="st_tr_reasoning_effort">Esforço de raciocínio</string>
+    <string name="st_tr_reasoning_default">Padrão</string>
+    <string name="st_tr_reasoning_effort_tip">Enviado como reasoning_effort. "Padrão" omite o campo para servidores que o rejeitam.</string>
     <string name="st_tr_anthropic_keys">Chaves de API da Anthropic</string>
     <string name="st_tr_anthropic_keys_tip">Uma chave por linha. Obtenha uma chave em console.anthropic.com. Várias chaves são alternadas.</string>
     <string name="st_tr_anthropic_model_tip">Padrão: claude-sonnet-5-5</string>
@@ -1140,6 +1143,7 @@
     <string name="st_pt_desc">Cada fonte pode ter seu próprio par, provedor e escopo</string>
     <string name="st_pt_off">A tradução está desligada</string>
     <string name="st_pt_summary_fmt">%1$s → %2$s · %3$s</string>
+    <string name="st_pt_summary_target_fmt">%1$s · %2$s</string>
     <string name="st_pt_sheet_desc">Configurações de tradução desta fonte.</string>
     <string name="st_pt_enable">Traduzir esta fonte</string>
     <string name="st_tr_novel_enable">Traduzir este livro</string>
@@ -1857,7 +1861,7 @@
     <string name="st_manga_models_failed">Download failed. Check your connection and try again.</string>
     <string name="st_manga_models_confirm">The on-device engine needs about 70 MB of models (text erasing). They are downloaded once and stay in the app storage. Download now?</string>
     <string name="st_manga_clear_confirm">Every lettered manga page is deleted. Pages are translated again on the next reading.</string>
-    <string name="st_tr_pair_missing_toast">Translation is on for this book, but the language pair is not set. Choose both languages in the book translator.</string>
+    <string name="st_tr_pair_missing_toast">A tradução está ativada para este livro, mas nenhum idioma de destino foi definido. Escolha um idioma de destino no tradutor do livro.</string>
     <string name="st_manga_engine_stopped">Manga translation engine stopped: %1$s</string>
     <string name="st_manga_engine_stage_unknown">no stage recorded</string>
 </resources>

@@ -448,7 +448,7 @@ class BookEpubExporterTest {
         assertEquals(bookUrl.hashCode().toLong(), request.bookId)
         assertEquals(bookUrl, request.bookUrl)
         assertEquals(chapterUrl, request.chapterUrl)
-        assertEquals("en", request.source?.value)
+        assertNull(request.source)
         assertEquals("ru", request.target.value)
         assertEquals(ProviderId.GOOGLE_PA, request.provider)
         assertEquals("Prompt", request.prompt?.text)
@@ -460,7 +460,7 @@ class BookEpubExporterTest {
         // Text blocks only: h2 and p are units, the image block is not.
         assertEquals(listOf("0", "1"), request.units.map { it.id })
 
-        assertNull(
+        assertNotNull(
             cachedTranslationRequest(
                 bookUrl = bookUrl,
                 chapterUrl = chapterUrl,

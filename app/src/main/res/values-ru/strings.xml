@@ -1075,6 +1075,9 @@
     <string name="st_tr_local_network_denied">Доступ запрещён. Перевод по этому адресу не работает, пока вы его не разрешите.</string>
     <string name="st_tr_local_network_grant">Разрешить</string>
     <string name="st_tr_openai_compatible_model_tip">Обязательно. Например: deepseek-chat.</string>
+    <string name="st_tr_reasoning_effort">Уровень рассуждений</string>
+    <string name="st_tr_reasoning_default">По умолчанию</string>
+    <string name="st_tr_reasoning_effort_tip">Передаётся как reasoning_effort. «По умолчанию» не отправляет поле для серверов, которые его не принимают.</string>
     <string name="st_tr_anthropic_keys">Ключи API Anthropic</string>
     <string name="st_tr_anthropic_keys_tip">Один ключ на строку. Ключ можно получить на console.anthropic.com. Несколько ключей чередуются.</string>
     <string name="st_tr_anthropic_model_tip">По умолчанию: claude-sonnet-5-5</string>
@@ -1153,6 +1156,7 @@
     <string name="st_pt_desc">У каждого источника может быть своя пара, сервис и охват</string>
     <string name="st_pt_off">Перевод выключен</string>
     <string name="st_pt_summary_fmt">%1$s → %2$s · %3$s</string>
+    <string name="st_pt_summary_target_fmt">%1$s · %2$s</string>
     <string name="st_pt_sheet_desc">Настройки перевода этого источника.</string>
     <string name="st_pt_enable">Переводить этот источник</string>
     <string name="st_tr_novel_enable">Переводить эту книгу</string>
@@ -1869,7 +1873,7 @@
     <string name="st_manga_models_failed">Не удалось скачать. Проверьте соединение и повторите.</string>
     <string name="st_manga_models_confirm">Движку на устройстве нужно около 70 МБ моделей (затирание текста). Они скачиваются один раз и остаются в памяти приложения. Скачать сейчас?</string>
     <string name="st_manga_clear_confirm">Все переведённые страницы манги будут удалены. При следующем чтении они переведутся заново.</string>
-    <string name="st_tr_pair_missing_toast">Перевод для этой книги включён, но пара языков не задана. Выберите оба языка в переводчике книги.</string>
+    <string name="st_tr_pair_missing_toast">Перевод для этой книги включён, но язык перевода не задан. Выберите язык перевода в переводчике книги.</string>
     <string name="st_manga_engine_stopped">Движок перевода манги остановлен: %1$s</string>
     <string name="st_manga_engine_stage_unknown">стадия не записана</string>
 </resources>

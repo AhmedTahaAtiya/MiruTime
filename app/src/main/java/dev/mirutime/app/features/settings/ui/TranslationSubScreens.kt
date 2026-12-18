@@ -264,9 +264,8 @@ fun PluginTranslationScreen(
                             title = source.name,
                             subtitle = if (config.enabled) {
                                 stringResource(
-                                    R.string.st_pt_summary_fmt,
-                                    config.source.ifBlank { "·" },
-                                    config.target.ifBlank { "·" },
+                                    R.string.st_pt_summary_target_fmt,
+                                    config.target.ifBlank { s.globalTarget.ifBlank { "·" } },
                                     stringResource(if (config.full) R.string.st_pt_scope_full else R.string.st_pt_scope_standard),
                                 )
                             } else {
@@ -322,14 +321,10 @@ fun NovelTranslationScreen(
                         val config = s.novelTranslation[book.bookKey] ?: NovelTranslation()
                         SettingsValueRow(
                             title = book.title,
-                            // Enabled rows preview the effective pair: an
-                            // empty side shows the global value it inherits.
+                            // Enabled rows preview the effective target: an
+                            // empty value shows the global one it inherits.
                             subtitle = if (config.enabled) {
-                                stringResource(
-                                    R.string.st_pt_pair_fmt,
-                                    config.source.ifBlank { s.globalSource.ifBlank { "·" } },
-                                    config.target.ifBlank { s.globalTarget.ifBlank { "·" } },
-                                )
+                                config.target.ifBlank { s.globalTarget }.ifBlank { "·" }
                             } else {
                                 stringResource(R.string.st_pt_off)
                             },
@@ -409,34 +404,33 @@ private fun NovelTranslationSheet(bookUrl: String, name: String, onClose: () -> 
     }
 }
 
-// Source → target pair controls shared by the per-plugin and per-novel
-// editors: the two buttons, the same-pair error, the "not resolved yet"
-// helper and the swap. Everything works on the effective pair - an inherited
-// side resolves to the global value and names it in the button ("Global —
-// English") - so the labels, the guard and the swap always describe the pair
-// that would actually be used. Picking stacks the language picker on top of
-// the current sheet.
+// Target picker shared by the global, per-plugin and per-novel editors; the
+// manga translator additionally keeps its OCR source/script picker because the
+// on-device OCR model depends on it. Text/AI translation auto-detects source.
 @Composable
 internal fun TranslationPairControls(
     source: String,
     target: String,
     onPairChange: (source: String, target: String) -> Unit,
-    // Global level: there is nothing to inherit, so a blank side reads "Not
+    // Global level: there is nothing to inherit, so a blank target reads "Not
     // set" instead of naming the effective global value.
     isGlobal: Boolean = false,
     // Section header override; the per-novel / per-plugin editors keep the
-    // shared "Language pair" wording.
+    // shared wording.
     sectionTitle: String? = null,
-    // Manga can only read scripts it has an OCR model for; the source picker honours that.
+    // Manga can only read scripts it has an OCR model for; non-null shows the
+    // OCR source picker filtered to those scripts.
     sourceFilter: Set<String>? = null,
 ) {
     val s = AppSettings
     val extra = LocalMiruExtraColors.current
     var pick by remember { mutableStateOf<PluginPick?>(null) }
+    val showSource = sourceFilter != null
     val effectiveSource = if (isGlobal) source else source.ifBlank { s.globalSource }
     val effectiveTarget = if (isGlobal) target else target.ifBlank { s.globalTarget }
-    val pairResolved = effectiveSource.isNotBlank() && effectiveTarget.isNotBlank()
-    val samePair = pairResolved && effectiveSource == effectiveTarget
+    val pairResolved = (!showSource || effectiveSource.isNotBlank()) && effectiveTarget.isNotBlank()
+    val samePair = showSource && effectiveSource.isNotBlank() &&
+        effectiveTarget.isNotBlank() && effectiveSource == effectiveTarget
     val effectiveSourceLabel = if (effectiveSource.isBlank()) {
         stringResource(R.string.st_tr_not_set)
     } else {
@@ -448,33 +442,52 @@ internal fun TranslationPairControls(
         uiLanguageName(effectiveTarget)
     }
 
-    SheetSection(title = sectionTitle ?: stringResource(R.string.st_pt_pair)) {
-        // One card with two equal halves: the caption lives inside its own
-        // half, so the two language windows always line up.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(MiruSpace.S),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            PairButton(
-                caption = stringResource(R.string.st_tr_source),
-                // An inherited side names the effective global value
-                // outright instead of an abstract "from global"; the
-                // global level itself just says "Not set".
-                label = when {
-                    source.isNotBlank() -> uiLanguageName(source)
-                    isGlobal -> stringResource(R.string.st_tr_not_set)
-                    else -> stringResource(R.string.st_pt_inherit_fmt, effectiveSourceLabel)
-                },
-                onClick = { pick = PluginPick.Source },
-                modifier = Modifier.weight(1f),
-            )
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowRightAlt,
-                contentDescription = null,
-                tint = extra.muted,
-                modifier = Modifier.size(MiruSize.Indicator),
-            )
+    SheetSection(
+        title = sectionTitle ?: if (showSource) {
+            stringResource(R.string.st_pt_pair)
+        } else {
+            stringResource(R.string.st_tr_target)
+        },
+    ) {
+        if (showSource) {
+            // One card with two equal halves: the caption lives inside its own
+            // half, so the two language windows always line up.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(MiruSpace.S),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                PairButton(
+                    caption = stringResource(R.string.st_tr_source),
+                    // An inherited side names the effective global value
+                    // outright instead of an abstract "from global"; the
+                    // global level itself just says "Not set".
+                    label = when {
+                        source.isNotBlank() -> uiLanguageName(source)
+                        isGlobal -> stringResource(R.string.st_tr_not_set)
+                        else -> stringResource(R.string.st_pt_inherit_fmt, effectiveSourceLabel)
+                    },
+                    onClick = { pick = PluginPick.Source },
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowRightAlt,
+                    contentDescription = null,
+                    tint = extra.muted,
+                    modifier = Modifier.size(MiruSize.Indicator),
+                )
+                PairButton(
+                    caption = stringResource(R.string.st_tr_target),
+                    label = when {
+                        target.isNotBlank() -> uiLanguageName(target)
+                        isGlobal -> stringResource(R.string.st_tr_not_set)
+                        else -> stringResource(R.string.st_pt_inherit_fmt, effectiveTargetLabel)
+                    },
+                    onClick = { pick = PluginPick.Target },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else {
             PairButton(
                 caption = stringResource(R.string.st_tr_target),
                 label = when {
@@ -483,7 +496,7 @@ internal fun TranslationPairControls(
                     else -> stringResource(R.string.st_pt_inherit_fmt, effectiveTargetLabel)
                 },
                 onClick = { pick = PluginPick.Target },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         if (samePair) {
@@ -492,7 +505,7 @@ internal fun TranslationPairControls(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
-        } else if (!pairResolved && !isGlobal) {
+        } else if (showSource && !pairResolved && !isGlobal) {
             // Effective pair, recomputed on every pick: once both sides
             // resolve the helper disappears instead of showing stale globals.
             Text(
@@ -525,17 +538,25 @@ internal fun TranslationPairControls(
                 val nextSource = if (pickingTarget) source else next
                 val nextTarget = if (pickingTarget) next else target
                 onPairChange(nextSource, nextTarget)
-                // A completed pair joins the recents (newest first).
-                s.recordTranslationPair(nextSource, nextTarget)
+                if (showSource) {
+                    // A completed manga source/target pair joins the recents.
+                    s.recordTranslationPair(nextSource, nextTarget)
+                }
                 pick = null
             },
             // A recent pair applies both languages at once and joins the
-            // recents again, so the newest pair stays first.
-            onApplyPair = { pair ->
-                onPairChange(pair.source, pair.target)
-                s.recordTranslationPair(pair.source, pair.target)
-                pick = null
+            // recents again, so the newest pair stays first. Text translation
+            // has no source side, so it hides recents and applies only target.
+            onApplyPair = if (showSource) {
+                { pair ->
+                    onPairChange(pair.source, pair.target)
+                    s.recordTranslationPair(pair.source, pair.target)
+                    pick = null
+                }
+            } else {
+                null
             },
+            showRecents = showSource,
             onClose = { pick = null },
         )
     }
@@ -573,7 +594,8 @@ private fun LanguagePickerSheet(
     // Null = every language the translator offers; a set narrows the list (manga sources).
     allowed: Set<String>? = null,
     onPick: (String) -> Unit,
-    onApplyPair: (TranslationPair) -> Unit,
+    onApplyPair: ((TranslationPair) -> Unit)? = null,
+    showRecents: Boolean = true,
     onClose: () -> Unit,
 ) {
     val s = AppSettings
@@ -590,8 +612,12 @@ private fun LanguagePickerSheet(
     val favorites = s.translationFavorites.toList()
     val favoriteLanguages = languages.filter { it in favorites }
     // Recents are global; a filtered picker (manga) keeps only pairs whose source it can read.
-    val recentPairs = s.translationRecentPairs.toList()
-        .filter { allowed == null || it.source in allowed }
+    val recentPairs = if (showRecents && onApplyPair != null) {
+        s.translationRecentPairs.toList()
+            .filter { allowed == null || it.source in allowed }
+    } else {
+        emptyList()
+    }
 
     AppBottomSheet(
         title = title,
@@ -606,28 +632,30 @@ private fun LanguagePickerSheet(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(MiruSpace.S))
-        MiruPickerHeader(
-            stringResource(R.string.st_pt_recents),
-            modifier = Modifier.padding(top = MiruSpace.S, bottom = MiruSpace.Xxs),
-        )
-        if (recentPairs.isEmpty()) {
-            Text(
-                text = stringResource(R.string.st_pt_recents_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = extra.muted,
-                modifier = Modifier.padding(vertical = MiruSpace.Xs),
+        if (showRecents && onApplyPair != null) {
+            MiruPickerHeader(
+                stringResource(R.string.st_pt_recents),
+                modifier = Modifier.padding(top = MiruSpace.S, bottom = MiruSpace.Xxs),
             )
+            if (recentPairs.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.st_pt_recents_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = extra.muted,
+                    modifier = Modifier.padding(vertical = MiruSpace.Xs),
+                )
+            }
+            recentPairs.forEach { pair ->
+                RecentPairRow(
+                    from = uiLanguageName(pair.source),
+                    to = uiLanguageName(pair.target),
+                    onApply = { onApplyPair(pair) },
+                    onRemove = { s.removeTranslationPair(pair) },
+                )
+                Spacer(Modifier.height(MiruSpace.Xs))
+            }
+            HorizontalDivider(Modifier.padding(vertical = MiruSpace.S))
         }
-        recentPairs.forEach { pair ->
-            RecentPairRow(
-                from = uiLanguageName(pair.source),
-                to = uiLanguageName(pair.target),
-                onApply = { onApplyPair(pair) },
-                onRemove = { s.removeTranslationPair(pair) },
-            )
-            Spacer(Modifier.height(MiruSpace.Xs))
-        }
-        HorizontalDivider(Modifier.padding(vertical = MiruSpace.S))
         if (favoriteLanguages.isNotEmpty()) {
             MiruPickerHeader(
                 stringResource(R.string.st_pt_favorites),

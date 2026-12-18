@@ -132,7 +132,7 @@ fun TranslationSettingsScreen(
                             if (s.globalTarget.isBlank()) s.translationGlobalMode = false
                         },
                         isGlobal = true,
-                        sectionTitle = stringResource(R.string.st_tr_pair),
+                        sectionTitle = stringResource(R.string.st_tr_target),
                     )
                 }
             }
@@ -306,6 +306,11 @@ fun TranslationSettingsScreen(
                         value = s.openAiCompatibleModel,
                         onChange = { s.openAiCompatibleModel = it },
                         tip = stringResource(R.string.st_tr_openai_compatible_model_tip),
+                    )
+                    MiruRowDivider()
+                    ReasoningEffortChips(
+                        selected = s.openAiCompatibleReasoningEffort,
+                        onPick = { s.openAiCompatibleReasoningEffort = it },
                     )
                 }
             }
@@ -575,6 +580,47 @@ fun TranslationSettingsScreen(
             onSaveText = { s.mangaPrompt = it },
         )
         null -> Unit
+    }
+}
+
+@Composable
+private fun ReasoningEffortChips(selected: String, onPick: (String) -> Unit) {
+    val extra = LocalMiruExtraColors.current
+    val options = listOf(
+        "" to stringResource(R.string.st_tr_reasoning_default),
+        "none" to "none",
+        "minimal" to "minimal",
+        "low" to "low",
+        "medium" to "medium",
+        "high" to "high",
+        "xhigh" to "xhigh",
+        "max" to "max",
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = MiruSpace.L)
+            .padding(vertical = MiruSpace.M),
+    ) {
+        Text(
+            text = stringResource(R.string.st_tr_reasoning_effort),
+            style = MaterialTheme.typography.labelLarge,
+        )
+        Text(
+            text = stringResource(R.string.st_tr_reasoning_effort_tip),
+            style = MaterialTheme.typography.bodySmall,
+            color = extra.muted,
+            modifier = Modifier.padding(top = MiruSpace.Xxs, bottom = MiruSpace.S),
+        )
+        MiruChipFlow {
+            options.forEach { (value, label) ->
+                MiruFilterChip(
+                    selected = selected == value,
+                    onClick = { onPick(value) },
+                    label = label,
+                )
+            }
+        }
     }
 }
 

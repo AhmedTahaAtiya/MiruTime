@@ -32,10 +32,7 @@ internal fun renderPrompt(
     source: LanguageCode?,
     target: LanguageCode,
 ): String {
-    val resolvedSource = source?.value
-        ?: throw TranslationFailure(
-            TranslationError.InvalidRequest(null, "source language is required for a prompt"),
-        )
+    val resolvedSource = source?.value ?: "the original language"
     val template = prompt?.text?.takeIf { it.isNotBlank() } ?: DEFAULT_PROMPT
     return template
         .replace("{source_language}", resolvedSource)

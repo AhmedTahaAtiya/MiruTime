@@ -17,8 +17,8 @@ data class TranslationMode(
     // FULL also translates the title, description and chapter titles.
     val full: Boolean = false,
 ) {
-    /** Both languages are known and differ, so the badge can show a pair. */
-    val hasPair: Boolean get() = source.isNotBlank() && target.isNotBlank() && source != target
+    /** A target language is all that is required: the source is auto-detected. */
+    val hasPair: Boolean get() = target.isNotBlank()
 }
 
 fun translationMode(

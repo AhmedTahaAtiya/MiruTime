@@ -128,6 +128,7 @@ class SettingsStoreTest {
             openAiCompatibleKeys = "compatible-key",
             openAiCompatibleModel = "local-model",
             openAiCompatibleBaseUrl = "http://localhost:8080/v1",
+            openAiCompatibleReasoningEffort = "high",
             anthropicKeys = "anthropic-key",
             anthropicModel = "claude-test",
             deeplKeys = "deepl-key",

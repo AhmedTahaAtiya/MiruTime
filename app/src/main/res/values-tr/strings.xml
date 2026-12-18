@@ -1051,6 +1051,9 @@
     <string name="st_tr_local_network_denied">Erişim reddedildi. İzin verene kadar bu adrese çeviri başarısız olur.</string>
     <string name="st_tr_local_network_grant">İzin ver</string>
     <string name="st_tr_openai_compatible_model_tip">Gerekli. Örneğin: deepseek-chat.</string>
+    <string name="st_tr_reasoning_effort">Akıl yürütme çabası</string>
+    <string name="st_tr_reasoning_default">Varsayılan</string>
+    <string name="st_tr_reasoning_effort_tip">reasoning_effort olarak gönderilir. "Varsayılan" alanı reddeden sunucular için bu alanı atlar.</string>
     <string name="st_tr_anthropic_keys">Anthropic API anahtarları</string>
     <string name="st_tr_anthropic_keys_tip">Satır başına bir anahtar. console.anthropic.com adresinden anahtar alın. Birkaç anahtar sırayla döndürülür.</string>
     <string name="st_tr_anthropic_model_tip">Varsayılan: claude-sonnet-5-5</string>
@@ -1129,6 +1132,7 @@
     <string name="st_pt_desc">Her kaynağın kendi çifti, sağlayıcısı ve kapsamı olabilir</string>
     <string name="st_pt_off">Çeviri kapalı</string>
     <string name="st_pt_summary_fmt">%1$s → %2$s · %3$s</string>
+    <string name="st_pt_summary_target_fmt">%1$s · %2$s</string>
     <string name="st_pt_sheet_desc">Bu kaynağın çeviri ayarları.</string>
     <string name="st_pt_enable">Bu kaynağı çevir</string>
     <string name="st_tr_novel_enable">Bu kitabı çevir</string>
@@ -1844,7 +1848,7 @@
     <string name="st_manga_models_failed">Download failed. Check your connection and try again.</string>
     <string name="st_manga_models_confirm">The on-device engine needs about 70 MB of models (text erasing). They are downloaded once and stay in the app storage. Download now?</string>
     <string name="st_manga_clear_confirm">Every lettered manga page is deleted. Pages are translated again on the next reading.</string>
-    <string name="st_tr_pair_missing_toast">Translation is on for this book, but the language pair is not set. Choose both languages in the book translator.</string>
+    <string name="st_tr_pair_missing_toast">Bu kitap için çeviri açık, ancak hedef dil seçilmemiş. Kitap çevirmeninden bir hedef dil seçin.</string>
     <string name="st_manga_engine_stopped">Manga translation engine stopped: %1$s</string>
     <string name="st_manga_engine_stage_unknown">no stage recorded</string>
 </resources>

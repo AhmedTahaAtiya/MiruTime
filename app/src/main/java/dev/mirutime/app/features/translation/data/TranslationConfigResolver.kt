@@ -22,6 +22,7 @@ data class TranslationSettingsSnapshot(
     val openAiCompatibleKeys: String = "",
     val openAiCompatibleModel: String = "",
     val openAiCompatibleBaseUrl: String = "",
+    val openAiCompatibleReasoningEffort: String = "",
     val anthropicKeys: String = "",
     val anthropicModel: String = "",
     val deeplKeys: String = "",
@@ -56,6 +57,7 @@ fun resolveProviderConfigs(
         model: String? = null,
         baseUrl: String? = null,
         folderId: String? = null,
+        reasoningEffort: String? = null,
     ): TranslationProviderConfig {
         val cap = if (provider == ProviderId.YANDEX_PA) 16 else 32
         return TranslationProviderConfig(
@@ -69,6 +71,7 @@ fun resolveProviderConfigs(
             maxCharsPerRequest = maxCharsPerRequest,
             folderId = folderId?.trimmedOrNull(),
             useJsonSchema = false,
+            reasoningEffort = reasoningEffort?.trimmedOrNull(),
             chunkConcurrency = settings.chunkConcurrency.coerceIn(1, cap),
         )
     }
@@ -88,6 +91,7 @@ fun resolveProviderConfigs(
             apiKeys = settings.openAiCompatibleKeys,
             model = settings.openAiCompatibleModel,
             baseUrl = settings.openAiCompatibleBaseUrl,
+            reasoningEffort = settings.openAiCompatibleReasoningEffort,
         ),
         config(ProviderId.ANTHROPIC, apiKeys = settings.anthropicKeys, model = settings.anthropicModel),
         config(ProviderId.DEEPL, apiKeys = settings.deeplKeys),

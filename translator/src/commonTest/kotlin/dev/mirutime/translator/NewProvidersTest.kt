@@ -41,6 +41,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -165,6 +166,7 @@ class NewProvidersTest {
         val body = captured ?: fail("no request body")
         assertEquals("local-model", body.getValue("model").jsonPrimitive.content)
         assertEquals("256", body.getValue("max_tokens").jsonPrimitive.content)
+        assertFalse(body.containsKey("reasoning_effort"))
         assertEquals(
             "json_object",
             body.getValue("response_format").jsonObject.getValue("type").jsonPrimitive.content,
@@ -173,6 +175,65 @@ class NewProvidersTest {
         assertEquals("T:Hello", result.translations["a"])
         assertEquals("T:World", result.translations["b"])
         assertTrue(result.promptHash.isNotEmpty())
+    }
+
+    @Test
+    fun openAiCompatibleSendsReasoningEffortWhenConfigured() = networkTest {
+        var captured: JsonObject? = null
+        val engine = MockEngine { request ->
+            val root = jsonBody(request)
+            captured = root
+            respond(
+                content = chatResponse("""{"translations":[{"id":"1","text":"Hola"}]}"""),
+                status = HttpStatusCode.OK,
+                headers = jsonHeaders,
+            )
+        }
+        val manager = manager(
+            engine,
+            config(
+                ProviderId.OPENAI_COMPATIBLE,
+                baseUrl = "https://llm.test",
+                model = "local-model",
+                reasoningEffort = " max ",
+            ),
+        )
+
+        manager.translateBatch(request(ProviderId.OPENAI_COMPATIBLE, "Hello")).requireOk()
+
+        val body = captured ?: fail("no request body")
+        assertEquals("max", body.getValue("reasoning_effort").jsonPrimitive.content)
+    }
+
+    @Test
+    fun openAiCompatibleAutoDetectsSourceWhenMissing() = networkTest {
+        var captured: JsonObject? = null
+        val engine = MockEngine { request ->
+            val root = jsonBody(request)
+            captured = root
+            respond(
+                content = chatResponse("""{"translations":[{"id":"1","text":"Hola"}]}"""),
+                status = HttpStatusCode.OK,
+                headers = jsonHeaders,
+            )
+        }
+        val manager = manager(
+            engine,
+            config(
+                ProviderId.OPENAI_COMPATIBLE,
+                baseUrl = "https://llm.test",
+                model = "local-model",
+            ),
+        )
+
+        manager.translateBatch(
+            request(ProviderId.OPENAI_COMPATIBLE, "Hello", source = null),
+        ).requireOk()
+
+        val body = captured ?: fail("no request body")
+        val systemPrompt = body.getValue("messages").jsonArray[0]
+            .jsonObject.getValue("content").jsonPrimitive.content
+        assertTrue(systemPrompt.contains("the original language"))
     }
 
     @Test
@@ -1484,6 +1545,7 @@ class NewProvidersTest {
         maxCharsPerRequest: Int? = null,
         folderId: String? = null,
         useJsonSchema: Boolean = false,
+        reasoningEffort: String? = null,
         chunkConcurrency: Int = 1,
         keys: List<String> = listOf("test-key"),
     ): TranslationProviderConfig = TranslationProviderConfig(
@@ -1496,6 +1558,7 @@ class NewProvidersTest {
         maxCharsPerRequest = maxCharsPerRequest,
         folderId = folderId,
         useJsonSchema = useJsonSchema,
+        reasoningEffort = reasoningEffort,
         chunkConcurrency = chunkConcurrency,
     )
 

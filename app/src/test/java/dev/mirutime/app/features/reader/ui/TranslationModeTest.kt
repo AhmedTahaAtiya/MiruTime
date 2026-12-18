@@ -85,7 +85,7 @@ class TranslationModeTest {
     }
 
     @Test
-    fun `same source and target is not a pair`() {
+    fun `target language alone is enough because source is auto-detected`() {
         AppSettings.translationGlobalMode = true
         val mode = translationMode(
             novel = null,
@@ -96,7 +96,7 @@ class TranslationModeTest {
             globalProvider = "GOOGLE_PA",
         )
 
-        assertTrue(mode?.hasPair == false)
+        assertTrue(mode?.hasPair == true)
     }
 
     @Test

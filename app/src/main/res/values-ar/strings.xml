@@ -1094,6 +1094,9 @@
     <string name="st_tr_local_network_denied">الوصول مرفوض. تفشل الترجمة إلى هذا العنوان حتى تسمح به.</string>
     <string name="st_tr_local_network_grant">سماح</string>
     <string name="st_tr_openai_compatible_model_tip">مطلوب. مثال: deepseek-chat.</string>
+    <string name="st_tr_reasoning_effort">جهد الاستدلال</string>
+    <string name="st_tr_reasoning_default">افتراضي</string>
+    <string name="st_tr_reasoning_effort_tip">يُرسل باسم reasoning_effort. الخيار "افتراضي" يحذف الحقل للخوادم التي ترفضه.</string>
     <string name="st_tr_anthropic_keys">مفاتيح Anthropic API</string>
     <string name="st_tr_anthropic_keys_tip">مفتاح واحد في كل سطر. احصل على مفتاح من console.anthropic.com. تُبدَّل عدة مفاتيح.</string>
     <string name="st_tr_anthropic_model_tip">الافتراضي: claude-sonnet-5-5</string>
@@ -1172,6 +1175,7 @@
     <string name="st_pt_desc">يمكن أن يكون لكل مصدر زوجه ومزوّده ونطاقه الخاص</string>
     <string name="st_pt_off">الترجمة معطّلة</string>
     <string name="st_pt_summary_fmt">%1$s → %2$s · %3$s</string>
+    <string name="st_pt_summary_target_fmt">%1$s · %2$s</string>
     <string name="st_pt_sheet_desc">إعدادات ترجمة هذا المصدر.</string>
     <string name="st_pt_enable">ترجمة هذا المصدر</string>
     <string name="st_tr_novel_enable">ترجمة هذا الكتاب</string>
@@ -1899,7 +1903,7 @@
     <string name="st_manga_models_failed">Download failed. Check your connection and try again.</string>
     <string name="st_manga_models_confirm">The on-device engine needs about 70 MB of models (text erasing). They are downloaded once and stay in the app storage. Download now?</string>
     <string name="st_manga_clear_confirm">Every lettered manga page is deleted. Pages are translated again on the next reading.</string>
-    <string name="st_tr_pair_missing_toast">Translation is on for this book, but the language pair is not set. Choose both languages in the book translator.</string>
+    <string name="st_tr_pair_missing_toast">الترجمة مفعّلة لهذا الكتاب، ولكن لم يتم تحديد لغة هدف. اختر لغة هدف في مترجم الكتاب.</string>
     <string name="st_manga_engine_stopped">Manga translation engine stopped: %1$s</string>
     <string name="st_manga_engine_stage_unknown">no stage recorded</string>
 </resources>

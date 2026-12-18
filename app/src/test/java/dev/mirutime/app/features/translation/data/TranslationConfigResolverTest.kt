@@ -47,6 +47,7 @@ class TranslationConfigResolverTest {
             openAiCompatibleKeys = "sk-compat",
             openAiCompatibleModel = " ",
             openAiCompatibleBaseUrl = " https://llm.example/v1 ",
+            openAiCompatibleReasoningEffort = " high ",
             anthropicModel = "claude-test",
             yandexCloudFolderId = " folder-1 ",
         )
@@ -56,6 +57,10 @@ class TranslationConfigResolverTest {
         assertEquals("https://api.openai.com", config(ProviderId.OPENAI, snapshot).baseUrl)
         assertNull(config(ProviderId.OPENAI_COMPATIBLE, snapshot).model)
         assertEquals("https://llm.example/v1", config(ProviderId.OPENAI_COMPATIBLE, snapshot).baseUrl)
+        assertEquals("high", config(ProviderId.OPENAI_COMPATIBLE, snapshot).reasoningEffort)
+        assertNull(config(ProviderId.OPENAI_COMPATIBLE).reasoningEffort)
+        assertNull(config(ProviderId.OPENAI_COMPATIBLE, TranslationSettingsSnapshot(openAiCompatibleReasoningEffort = "  ")).reasoningEffort)
+        assertNull(config(ProviderId.OPENAI, snapshot).reasoningEffort)
         assertEquals("claude-test", config(ProviderId.ANTHROPIC, snapshot).model)
         assertEquals("folder-1", config(ProviderId.YANDEX_CLOUD, snapshot).folderId)
     }

@@ -134,7 +134,8 @@ object ChapterTranslationPlanner {
         if (!mode.hasPair) return null
         val provider = ProviderId.from(mode.provider) ?: return null
         val target = runCatching { LanguageCode.parse(mode.target) }.getOrNull() ?: return null
-        val source = runCatching { LanguageCode.parse(mode.source) }.getOrNull()
+        // Source is auto-detected; the stored source remains only for manga OCR.
+        val source: LanguageCode? = null
         val units = blocks
             .filter { it.kind == BlockKind.Heading || it.kind == BlockKind.Paragraph }
             .mapNotNull { block ->

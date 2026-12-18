@@ -37,12 +37,8 @@ private val English = LanguageCode.parse("en")
  * with the novel prompt either replacing or appending to it; free providers
  * ignore it, LLM providers never sit on the page path.
  *
- * A blank or "auto" source means auto-detect. A blank target follows the device
- * language when the translator offers it, otherwise English. Target must never
- * equal the source: a same-language pair falls back to English, and when the
- * source is already English the device language is the only other choice. Null
- * means nothing sensible is left to translate into and the caller has to say so
- * instead of pretending to work.
+ * A blank target follows the device language when the translator offers it,
+ * otherwise English. The source is always auto-detected by the provider.
  */
 fun resolvePageTranslation(
     novel: TranslationConfig?,
@@ -64,7 +60,6 @@ fun resolvePageTranslation(
         globalSource = globalSource,
         globalTarget = globalTarget,
     )
-    val source = pair.source.parseLanguage()
     val explicitTarget = pair.target.parseLanguage()
     val device = deviceLanguage
         .trim()
@@ -74,18 +69,12 @@ fun resolvePageTranslation(
         .takeIf { it.isNotEmpty() && it in supported }
         ?.parseLanguage()
 
-    var target = explicitTarget ?: device ?: English
-    if (target.sameLanguage(source)) {
-        target = when {
-            source == null || !source.sameLanguage(English) -> English
-            device != null && !device.sameLanguage(source) -> device
-            else -> return null
-        }
-    }
+    val target = explicitTarget ?: device ?: English
 
     val providerRaw = resolveTranslationProvider(novel, plugin, globalProvider)
     return PageTranslationConfig(
-        source = source,
+        // The page translator auto-detects the source language.
+        source = null,
         target = target,
         provider = ProviderId.from(providerRaw) ?: ProviderId.GOOGLE_FREE,
         prompt = composePrompt(
@@ -126,6 +115,3 @@ fun resolvePageTranslationFor(
 
 private fun String.parseLanguage(): LanguageCode? =
     runCatching { LanguageCode.parse(this) }.getOrNull()
-
-private fun LanguageCode.sameLanguage(other: LanguageCode?): Boolean =
-    other != null && value.substringBefore('-') == other.value.substringBefore('-')

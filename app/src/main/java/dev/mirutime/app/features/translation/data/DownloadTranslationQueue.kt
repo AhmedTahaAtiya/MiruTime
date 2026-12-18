@@ -29,7 +29,7 @@ class DownloadTranslationQueue(
     ): TranslationEnqueueResult {
         val config = configFor(bookUrl)
             ?: return TranslationEnqueueResult(configured = false)
-        val source = config.mode.source
+        val source = ""
         val target = config.mode.target
         val providerName = config.mode.provider
         val promptHash = ChapterTranslationPlanner.promptHash(config.prompt)

@@ -73,7 +73,7 @@ internal class FakeTranslationQueueStore(
     fun addRow(
         chapterId: Long,
         status: String,
-        source: String = "en",
+        source: String = "",
         target: String = "ru",
         provider: String = "GOOGLE_FREE",
         promptHash: String = ChapterTranslationPlanner.promptHash(prompt()),

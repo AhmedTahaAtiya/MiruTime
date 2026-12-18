@@ -99,7 +99,7 @@ class ReaderGraph(
             val mode = activeTranslationMode(bookUrl)?.takeIf { it.hasPair }
             val fallback = translationOnlyDocuments
             if (mode != null && fallback != null) {
-                fallback.load(bookUrl, chapterIndex, mode.source, mode.target, mode.provider)
+                fallback.load(bookUrl, chapterIndex, "", mode.target, mode.provider)
             } else {
                 null
             }

@@ -894,12 +894,8 @@ fun ReaderScreen(
         if (!activeMode.hasPair) {
             stringResource(R.string.rd_translation_on)
         } else {
-            val pair = stringResource(
-                R.string.st_pt_pair_fmt,
-                activeMode.source.uppercase(Locale.ROOT),
-                activeMode.target.uppercase(Locale.ROOT),
-            )
-            pair + " · " + graph.translation.providerLabel(activeMode.provider)
+            activeMode.target.uppercase(Locale.ROOT) + " · " +
+                graph.translation.providerLabel(activeMode.provider)
         }
     }
     val loadingSuffix = stringResource(R.string.rd_translation_loading)

@@ -34,16 +34,17 @@ class PageTranslationConfigTest {
     fun explicitTargetWins() {
         val config = resolve(target = "ja")
 
-        assertEquals("en", config?.source?.value)
+        assertNull(config?.source)
         assertEquals("ja", config?.target?.value)
         assertEquals(ProviderId.GOOGLE_PA, config?.provider)
         assertNull(config?.prompt)
     }
 
     @Test
-    fun blankOrAutoSourceDetectsLanguage() {
-        assertNull(resolve(source = "").let { it?.source })
-        assertNull(resolve(source = "auto").let { it?.source })
+    fun sourceIsAlwaysAutoDetected() {
+        assertNull(resolve(source = "en", target = "ru")?.source)
+        assertNull(resolve(source = "", target = "ru")?.source)
+        assertNull(resolve(source = "auto", target = "ru")?.source)
         assertEquals("ru", resolve(source = "auto", target = "ru")?.target?.value)
     }
 
@@ -56,26 +57,13 @@ class PageTranslationConfigTest {
 
     @Test
     fun unsupportedDeviceFallsBackToEnglish() {
-        assertEquals("en", resolve(source = "zh", target = "", device = "nb").let { it?.target?.value })
-        // English page + unsupported device language leaves no useful target.
-        assertNull(resolve(source = "en", target = "", device = "nb"))
+        assertEquals("en", resolve(target = "", device = "nb").let { it?.target?.value })
     }
 
     @Test
-    fun sameTargetFallsBackToEnglish() {
-        assertEquals("en", resolve(source = "ru", target = "ru").let { it?.target?.value })
-    }
-
-    @Test
-    fun englishSourceAndTargetAskForAnotherLanguage() {
-        assertEquals("ru", resolve(source = "en", target = "", device = "ru").let { it?.target?.value })
-        // Same base tag counts as the same language.
-        assertEquals("ru", resolve(source = "en", target = "en-US", device = "ru").let { it?.target?.value })
-    }
-
-    @Test
-    fun noUsableTargetWhenEverythingIsEnglish() {
-        assertNull(resolve(source = "en", target = "en", device = "en"))
+    fun explicitTargetIsNotChangedByAnOldSource() {
+        assertEquals("ru", resolve(source = "ru", target = "ru").let { it?.target?.value })
+        assertEquals("en-US", resolve(source = "en", target = "en-US", device = "ru").let { it?.target?.value })
     }
 
     @Test
@@ -107,7 +95,7 @@ class PageTranslationConfigTest {
             ),
         )
 
-        assertEquals("en", config?.source?.value)
+        assertNull(config?.source)
         assertEquals("ja", config?.target?.value)
         assertEquals(ProviderId.GEMINI, config?.provider)
     }
@@ -129,7 +117,7 @@ class PageTranslationConfigTest {
             ),
         )
 
-        assertEquals("zh", config?.source?.value)
+        assertNull(config?.source)
         assertEquals("ru", config?.target?.value)
         assertEquals(ProviderId.DEEPL, config?.provider)
     }
@@ -146,7 +134,7 @@ class PageTranslationConfigTest {
             target = "ru",
         )
 
-        assertEquals("en", config?.source?.value)
+        assertNull(config?.source)
         assertEquals("ru", config?.target?.value)
         assertEquals(ProviderId.GOOGLE_PA, config?.provider)
     }
@@ -163,7 +151,7 @@ class PageTranslationConfigTest {
             ),
         )
 
-        assertEquals("ja", config?.source?.value)
+        assertNull(config?.source)
         assertEquals("ko", config?.target?.value)
         assertEquals(ProviderId.DEEPL, config?.provider)
     }
@@ -174,7 +162,7 @@ class PageTranslationConfigTest {
             novel = TranslationConfig(enabled = true, target = "ru"),
         )
 
-        assertEquals("en", config?.source?.value)
+        assertNull(config?.source)
         assertEquals("ru", config?.target?.value)
     }
 
@@ -267,7 +255,7 @@ class PageTranslationConfigTest {
                 deviceLanguage = "ru",
             )
 
-            assertEquals("ja", config?.source?.value)
+            assertNull(config?.source)
             assertEquals("ru", config?.target?.value)
             assertEquals(ProviderId.DEEPL, config?.provider)
         } finally {

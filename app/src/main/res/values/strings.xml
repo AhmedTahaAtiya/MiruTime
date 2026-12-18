@@ -1062,6 +1062,9 @@
     <string name="st_tr_local_network_denied">Access is denied. Translation to this address fails until you allow it.</string>
     <string name="st_tr_local_network_grant">Allow</string>
     <string name="st_tr_openai_compatible_model_tip">Required. For example: deepseek-chat.</string>
+    <string name="st_tr_reasoning_effort">Reasoning effort</string>
+    <string name="st_tr_reasoning_default">Default</string>
+    <string name="st_tr_reasoning_effort_tip">Sent as reasoning_effort. Default leaves the field out for servers that reject it.</string>
     <string name="st_tr_anthropic_keys">Anthropic API keys</string>
     <string name="st_tr_anthropic_keys_tip">One key per line. Get a key at console.anthropic.com. Several keys are rotated.</string>
     <string name="st_tr_anthropic_model_tip">Default: claude-sonnet-5-5</string>
@@ -1140,6 +1143,7 @@
     <string name="st_pt_desc">Each source can have its own pair, provider and scope</string>
     <string name="st_pt_off">Translation is off</string>
     <string name="st_pt_summary_fmt">%1$s → %2$s · %3$s</string>
+    <string name="st_pt_summary_target_fmt">%1$s · %2$s</string>
     <string name="st_pt_sheet_desc">Translation settings of this source.</string>
     <string name="st_pt_enable">Translate this source</string>
     <string name="st_tr_novel_enable">Translate this book</string>
@@ -1850,7 +1854,7 @@
     <string name="st_manga_models_failed">Download failed. Check your connection and try again.</string>
     <string name="st_manga_models_confirm">The on-device engine needs about 70 MB of models (text erasing). They are downloaded once and stay in the app storage. Download now?</string>
     <string name="st_manga_clear_confirm">Every lettered manga page is deleted. Pages are translated again on the next reading.</string>
-    <string name="st_tr_pair_missing_toast">Translation is on for this book, but the language pair is not set. Choose both languages in the book translator.</string>
+    <string name="st_tr_pair_missing_toast">Translation is on for this book, but no target language is set. Choose a target language in the book translator.</string>
     <string name="st_manga_engine_stopped">Manga translation engine stopped: %1$s</string>
     <string name="st_manga_engine_stage_unknown">no stage recorded</string>
 </resources>

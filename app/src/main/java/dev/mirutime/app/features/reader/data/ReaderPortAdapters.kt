@@ -125,7 +125,7 @@ internal class AppReaderTranslationPort(
     override fun activeMode(bookUrl: String): ReaderTranslationMode? =
         activeTranslationMode(bookUrl)?.let {
             ReaderTranslationMode(
-                source = it.source,
+                source = "",
                 target = it.target,
                 provider = it.provider,
                 full = it.full,

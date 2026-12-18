@@ -139,13 +139,11 @@ internal fun TranslationConfigContent(
     }
 }
 
-// Pair gate: an inherited side resolves to the global value, and only a
-// resolved, non-identical pair can translate.
+// Target gate: an inherited target resolves to the global value; the source
+// language is detected automatically by the translator.
 internal fun isTranslationPairValid(config: TranslationConfig): Boolean {
-    val s = AppSettings
-    val source = config.source.ifBlank { s.globalSource }
-    val target = config.target.ifBlank { s.globalTarget }
-    return source.isNotBlank() && target.isNotBlank() && source != target
+    val target = config.target.ifBlank { AppSettings.globalTarget }
+    return target.isNotBlank()
 }
 
 // Save gate shared by all translation editors: "off" is always savable, so the

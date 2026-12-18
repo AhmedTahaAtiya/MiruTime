@@ -63,7 +63,7 @@ class DownloadTranslationRunner(
             "configured" to (config != null),
         )
         if (config == null) return TranslationRunOutcome()
-        val source = config.mode.source
+        val source = ""
         val target = config.mode.target
         val provider = config.mode.provider
         val promptHash = ChapterTranslationPlanner.promptHash(config.prompt)

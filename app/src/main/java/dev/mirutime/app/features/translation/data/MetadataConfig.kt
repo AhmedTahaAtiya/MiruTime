@@ -62,7 +62,7 @@ fun metadataConfigFor(bookUrl: String): MetadataConfig? {
     if (!mode.full || !mode.hasPair) return null
 
     val target = runCatching { LanguageCode.parse(mode.target) }.getOrNull() ?: return null
-    val source = runCatching { LanguageCode.parse(mode.source) }.getOrNull()
+    val source: LanguageCode? = null
     val provider = ProviderId.from(mode.provider) ?: return null
     val novelPrompt = AppSettings.novelPrompts.firstOrNull {
         it.bookUrl == bookUrl || it.bookUrl == actualUrl

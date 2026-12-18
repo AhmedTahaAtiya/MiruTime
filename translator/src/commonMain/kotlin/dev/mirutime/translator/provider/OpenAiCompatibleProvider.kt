@@ -55,6 +55,7 @@ internal class OpenAiCompatibleProvider(
     private val maxOutputTokens = config.maxOutputTokens?.takeIf { it > 0 } ?: DEFAULT_MAX_OUTPUT
     private val maxCharsPerRequest = config.maxCharsPerRequest
     private val useJsonSchema = config.useJsonSchema
+    private val reasoningEffort = config.reasoningEffort?.trim()?.takeIf { it.isNotEmpty() }
     private val concurrency = config.chunkConcurrency.coerceIn(1, 32)
     private val keys = KeyRotator(config.apiKeys, timeSource = timeSource)
     private val executor = KeyedHttpExecutor(keys, id, config.maxAttempts)
@@ -130,6 +131,7 @@ internal class OpenAiCompatibleProvider(
             )
         }
         put("max_tokens", maxOutputTokens)
+        reasoningEffort?.let { put("reasoning_effort", it) }
         putJsonObject("response_format") {
             if (useJsonSchema) {
                 put("type", "json_schema")

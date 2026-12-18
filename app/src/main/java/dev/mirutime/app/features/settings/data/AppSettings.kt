@@ -192,6 +192,7 @@ object AppSettings {
     var openAiCompatibleKeys by mutableStateOf("")
     var openAiCompatibleModel by mutableStateOf("")
     var openAiCompatibleBaseUrl by mutableStateOf("")
+    var openAiCompatibleReasoningEffort by mutableStateOf("")
     var anthropicKeys by mutableStateOf("")
     var anthropicModel by mutableStateOf("claude-sonnet-5-5")
     var deeplKeys by mutableStateOf("")
@@ -447,6 +448,7 @@ object AppSettings {
         openAiCompatibleKeys = openAiCompatibleKeys,
         openAiCompatibleModel = openAiCompatibleModel,
         openAiCompatibleBaseUrl = openAiCompatibleBaseUrl,
+        openAiCompatibleReasoningEffort = openAiCompatibleReasoningEffort,
         anthropicKeys = anthropicKeys,
         anthropicModel = anthropicModel,
         deeplKeys = deeplKeys,
@@ -543,6 +545,7 @@ object AppSettings {
         openAiCompatibleKeys = settings.openAiCompatibleKeys
         openAiCompatibleModel = settings.openAiCompatibleModel
         openAiCompatibleBaseUrl = settings.openAiCompatibleBaseUrl
+        openAiCompatibleReasoningEffort = settings.openAiCompatibleReasoningEffort
         anthropicKeys = settings.anthropicKeys
         anthropicModel = settings.anthropicModel
         deeplKeys = settings.deeplKeys
