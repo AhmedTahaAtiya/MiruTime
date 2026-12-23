@@ -16,8 +16,10 @@ import dev.mirutime.translator.internal.TranslationProvider
 import dev.mirutime.translator.internal.aggregateTerms
 import dev.mirutime.translator.internal.boundedMap
 import dev.mirutime.translator.internal.chunkUnitGroups
+import dev.mirutime.translator.internal.isActiveReasoning
 import dev.mirutime.translator.internal.jsonInput
 import dev.mirutime.translator.internal.llmMaxChars
+import dev.mirutime.translator.internal.normalizeReasoningEffort
 import dev.mirutime.translator.internal.parseResponse
 import dev.mirutime.translator.internal.renderPrompt
 import dev.mirutime.translator.internal.splitToBudget
@@ -54,7 +56,13 @@ internal class OpenAiCompatibleProvider(
         ?.takeIf { it.isNotEmpty() }
         ?.let(::openAiCompatibleChatEndpoint)
     private val timeout = config.timeout
-    private val maxOutputTokens = config.maxOutputTokens?.takeIf { it > 0 } ?: DEFAULT_MAX_OUTPUT
+    private val reasoningEffort = normalizeReasoningEffort(config.reasoningEffort)
+    private val defaultMaxOutput = if (isActiveReasoning(reasoningEffort)) {
+        REASONING_DEFAULT_MAX_OUTPUT
+    } else {
+        DEFAULT_MAX_OUTPUT
+    }
+    private val maxOutputTokens = config.maxOutputTokens?.takeIf { it > 0 } ?: defaultMaxOutput
     private val maxCharsPerRequest = config.maxCharsPerRequest
     private val useJsonSchema = config.useJsonSchema
     private val concurrency = config.chunkConcurrency.coerceIn(1, 32)
@@ -72,8 +80,9 @@ internal class OpenAiCompatibleProvider(
         val maxChars = llmMaxChars(
             configured = maxCharsPerRequest,
             maxOutputTokens = maxOutputTokens,
-            defaultMaxOutputTokens = DEFAULT_MAX_OUTPUT,
+            defaultMaxOutputTokens = defaultMaxOutput,
             target = request.target,
+            reasoningEffort = reasoningEffort,
         )
         val plan = splitToBudget(request.units, maxChars, id)
         val groups = chunkUnitGroups(plan.units, maxChars, overheadPerUnit = LLM_UNIT_OVERHEAD)
@@ -143,6 +152,9 @@ internal class OpenAiCompatibleProvider(
             )
         }
         put("max_tokens", maxOutputTokens)
+        if (reasoningEffort != null) {
+            put("reasoning_effort", reasoningEffort)
+        }
         putJsonObject("response_format") {
             if (useJsonSchema) {
                 put("type", "json_schema")
@@ -190,7 +202,8 @@ internal class OpenAiCompatibleProvider(
         }
         // Older/legacy-compatible servers answer with choices[0].text instead
         // of a message object; keep that as the fallback.
-        val text = (messageText ?: choice["text"]?.jsonPrimitive?.contentOrNull)?.trim()
+        val rawText = (messageText ?: choice["text"]?.jsonPrimitive?.contentOrNull)?.trim()
+        val text = rawText?.let(::stripLeadingThinkBlocks)?.trim()
 
         return text?.takeIf { it.isNotBlank() }
             ?: throw TranslationFailure(
@@ -198,7 +211,20 @@ internal class OpenAiCompatibleProvider(
             )
     }
 
+    private fun stripLeadingThinkBlocks(raw: String): String {
+        var current = raw
+        while (true) {
+            val match = LEADING_THINK_BLOCK.find(current) ?: return current
+            current = current.substring(match.range.last + 1)
+        }
+    }
+
     private companion object {
         const val DEFAULT_MAX_OUTPUT = 4_096
+        const val REASONING_DEFAULT_MAX_OUTPUT = 16_384
+        val LEADING_THINK_BLOCK = Regex(
+            "^\\s*<think\\b[^>]*>.*?</think>\\s*",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+        )
     }
 }

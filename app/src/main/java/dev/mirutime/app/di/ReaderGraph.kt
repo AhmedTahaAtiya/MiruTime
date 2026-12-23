@@ -45,7 +45,9 @@ import dev.mirutime.data.library.bookKeyUrl
 import dev.mirutime.app.features.translation.data.activeTranslationMode
 import dev.mirutime.app.features.translation.data.RoomMetadataTranslationStore
 import dev.mirutime.app.features.translation.data.RoomTranslationCache
+import dev.mirutime.app.features.translation.data.DefaultChapterTimeout
 import dev.mirutime.app.features.translation.data.TranslationController
+import kotlin.time.Duration.Companion.seconds
 import dev.mirutime.app.features.translation.domain.ManagerTranslationEngine
 import dev.mirutime.app.features.translation.domain.TranslationEngine
 import dev.mirutime.data.library.GlossaryRepository
@@ -171,7 +173,14 @@ class ReaderGraph(
     private val translationCache = libraryRepository?.let { repo ->
         RoomTranslationCache(repo)
     }
-    val translations = TranslationController(translationEngine, dataScope, translationCache)
+    val translations = TranslationController(
+        engine = translationEngine,
+        scope = dataScope,
+        cache = translationCache,
+        chapterTimeoutProvider = {
+            maxOf(DefaultChapterTimeout, AppSettings.timeoutSeconds.seconds)
+        },
+    )
     val metadataTranslations = MetadataTranslationController(
         engine = baseTranslationEngine,
         scope = dataScope,

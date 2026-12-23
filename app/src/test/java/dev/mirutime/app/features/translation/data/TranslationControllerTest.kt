@@ -169,6 +169,32 @@ class TranslationControllerTest {
     }
 
     @Test
+    fun `chapterTimeoutProvider is evaluated dynamically per request`() = runTest {
+        var currentTimeout = 50.milliseconds
+        val engine = FakeEngine { request ->
+            kotlinx.coroutines.delay(150.milliseconds)
+            ok(request, "late")
+        }
+        val cache = FakeCache(null)
+        val controller = TranslationController(
+            engine = engine,
+            scope = this,
+            cache = cache,
+            chapterTimeout = 50.milliseconds,
+            chapterTimeoutProvider = { currentTimeout },
+        )
+
+        controller.submit(request())
+        advanceUntilIdle()
+        assertEquals(ChapterTranslationStatus.Failed, controller.state.value[CHAPTER_URL]?.status)
+
+        currentTimeout = 500.milliseconds
+        controller.submit(request())
+        advanceUntilIdle()
+        assertEquals(ChapterTranslationStatus.Ready, controller.state.value[CHAPTER_URL]?.status)
+    }
+
+    @Test
     fun `outer cancellation is not converted into a timeout failure`() = runTest {
         val engine = FakeEngine { awaitCancellation() }
         val cache = FakeCache(null)

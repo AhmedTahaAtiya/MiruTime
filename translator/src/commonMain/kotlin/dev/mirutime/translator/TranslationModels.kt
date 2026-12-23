@@ -175,6 +175,7 @@ data class TranslationProviderConfig(
     val maxCharsPerRequest: Int? = null,
     val folderId: String? = null,
     val useJsonSchema: Boolean = false,
+    val reasoningEffort: String? = null,
     /**
      * Maximum number of chunks/batches translated concurrently. The app configures
      * this per provider because every operator has its own rate limits. Defaults:
@@ -191,5 +192,6 @@ data class TranslationProviderConfig(
             "apiKeys=${apiKeys.map { "***" }}, model=$model, baseUrl=$baseUrl, " +
             "maxOutputTokens=$maxOutputTokens, timeout=$timeout, maxAttempts=$maxAttempts, " +
             "maxCharsPerRequest=$maxCharsPerRequest, folderId=$folderId, " +
-            "useJsonSchema=$useJsonSchema, chunkConcurrency=$chunkConcurrency)"
+            "useJsonSchema=$useJsonSchema, reasoningEffort=$reasoningEffort, " +
+            "chunkConcurrency=$chunkConcurrency)"
 }

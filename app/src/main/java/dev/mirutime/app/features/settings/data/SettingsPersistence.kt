@@ -67,14 +67,18 @@ data class PersistedSettings(
     val googlePaKeys: String = "",
     val geminiKeys: String = "",
     val geminiModel: String = "gemini-3.5-flash-lite",
+    val geminiReasoningEffort: String = "",
     val openAiKeys: String = "",
     val openAiModel: String = "gpt-4o-mini",
     val openAiBaseUrl: String = "https://api.openai.com",
+    val openAiReasoningEffort: String = "",
     val openAiCompatibleKeys: String = "",
     val openAiCompatibleModel: String = "",
     val openAiCompatibleBaseUrl: String = "",
+    val openAiCompatibleReasoningEffort: String = "",
     val anthropicKeys: String = "",
     val anthropicModel: String = "claude-sonnet-5-5",
+    val anthropicReasoningEffort: String = "",
     val deeplKeys: String = "",
     val yandexCloudKeys: String = "",
     val yandexCloudFolderId: String = "",
@@ -130,6 +134,10 @@ data class PersistedSettings(
             "globalSource=$globalSource, globalTarget=$globalTarget, " +
             "presets=${promptPresets.size}, maxOutputTokens=$maxOutputTokens, " +
             "timeoutSeconds=$timeoutSeconds, maxAttempts=$maxAttempts, " +
+            "geminiEffort=${sanitizeReasoningEffortForLog(geminiReasoningEffort)}, " +
+            "openAiEffort=${sanitizeReasoningEffortForLog(openAiReasoningEffort)}, " +
+            "compatibleEffort=${sanitizeReasoningEffortForLog(openAiCompatibleReasoningEffort)}, " +
+            "anthropicEffort=${sanitizeReasoningEffortForLog(anthropicReasoningEffort)}, " +
             "chunkConcurrency=$chunkConcurrency, appLanguage=$appLanguage, " +
             "gridColumns=$gridColumns, listLayout=$listLayout, cardStyle=$cardStyle, " +
             "pinnedSources=${pinnedSources.size}, filterPresets=${filterPresets.size}, " +
@@ -207,6 +215,27 @@ class SharedPreferencesKeyValueStore(
         // Callers run this on Dispatchers.IO; commit() keeps a process death
         // from dropping the last write (apply() is fire-and-forget).
         return editor.commit()
+    }
+}
+
+private val KNOWN_REASONING_EFFORTS = setOf(
+    "off",
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max",
+)
+
+internal fun sanitizeReasoningEffortForLog(raw: String): String {
+    val norm = raw.trim().lowercase()
+    return when {
+        norm.isEmpty() -> "default"
+        norm in KNOWN_REASONING_EFFORTS -> norm
+        norm.toIntOrNull() != null -> "numeric"
+        else -> "custom"
     }
 }
 
@@ -300,17 +329,25 @@ class SettingsStore(private val values: KeyValueStore) {
             geminiModel = migrateGeminiModel(
                 values.getString(KEY_GEMINI_MODEL) ?: defaults.geminiModel,
             ),
+            geminiReasoningEffort = values.getString(KEY_GEMINI_REASONING_EFFORT)
+                ?: defaults.geminiReasoningEffort,
             openAiKeys = values.getString(KEY_OPENAI_KEYS) ?: defaults.openAiKeys,
             openAiModel = values.getString(KEY_OPENAI_MODEL) ?: defaults.openAiModel,
             openAiBaseUrl = values.getString(KEY_OPENAI_BASE_URL) ?: defaults.openAiBaseUrl,
+            openAiReasoningEffort = values.getString(KEY_OPENAI_REASONING_EFFORT)
+                ?: defaults.openAiReasoningEffort,
             openAiCompatibleKeys = values.getString(KEY_OPENAI_COMPATIBLE_KEYS)
                 ?: defaults.openAiCompatibleKeys,
             openAiCompatibleModel = values.getString(KEY_OPENAI_COMPATIBLE_MODEL)
                 ?: defaults.openAiCompatibleModel,
             openAiCompatibleBaseUrl = values.getString(KEY_OPENAI_COMPATIBLE_BASE_URL)
                 ?: defaults.openAiCompatibleBaseUrl,
+            openAiCompatibleReasoningEffort = values.getString(KEY_OPENAI_COMPATIBLE_REASONING_EFFORT)
+                ?: defaults.openAiCompatibleReasoningEffort,
             anthropicKeys = values.getString(KEY_ANTHROPIC_KEYS) ?: defaults.anthropicKeys,
             anthropicModel = values.getString(KEY_ANTHROPIC_MODEL) ?: defaults.anthropicModel,
+            anthropicReasoningEffort = values.getString(KEY_ANTHROPIC_REASONING_EFFORT)
+                ?: defaults.anthropicReasoningEffort,
             deeplKeys = values.getString(KEY_DEEPL_KEYS) ?: defaults.deeplKeys,
             yandexCloudKeys = values.getString(KEY_YANDEX_CLOUD_KEYS)
                 ?: defaults.yandexCloudKeys,
@@ -442,14 +479,18 @@ class SettingsStore(private val values: KeyValueStore) {
                 KEY_GOOGLE_PA_KEYS to settings.googlePaKeys,
                 KEY_GEMINI_KEYS to settings.geminiKeys,
                 KEY_GEMINI_MODEL to settings.geminiModel,
+                KEY_GEMINI_REASONING_EFFORT to settings.geminiReasoningEffort,
                 KEY_OPENAI_KEYS to settings.openAiKeys,
                 KEY_OPENAI_MODEL to settings.openAiModel,
                 KEY_OPENAI_BASE_URL to settings.openAiBaseUrl,
+                KEY_OPENAI_REASONING_EFFORT to settings.openAiReasoningEffort,
                 KEY_OPENAI_COMPATIBLE_KEYS to settings.openAiCompatibleKeys,
                 KEY_OPENAI_COMPATIBLE_MODEL to settings.openAiCompatibleModel,
                 KEY_OPENAI_COMPATIBLE_BASE_URL to settings.openAiCompatibleBaseUrl,
+                KEY_OPENAI_COMPATIBLE_REASONING_EFFORT to settings.openAiCompatibleReasoningEffort,
                 KEY_ANTHROPIC_KEYS to settings.anthropicKeys,
                 KEY_ANTHROPIC_MODEL to settings.anthropicModel,
+                KEY_ANTHROPIC_REASONING_EFFORT to settings.anthropicReasoningEffort,
                 KEY_DEEPL_KEYS to settings.deeplKeys,
                 KEY_YANDEX_CLOUD_KEYS to settings.yandexCloudKeys,
                 KEY_YANDEX_CLOUD_FOLDER_ID to settings.yandexCloudFolderId,
@@ -541,14 +582,19 @@ class SettingsStore(private val values: KeyValueStore) {
         private const val KEY_GOOGLE_PA_KEYS = "TRANSLATION_GOOGLE_PA_KEYS"
         private const val KEY_GEMINI_KEYS = "TRANSLATION_GEMINI_KEYS"
         private const val KEY_GEMINI_MODEL = "TRANSLATION_GEMINI_MODEL"
+        private const val KEY_GEMINI_REASONING_EFFORT = "TRANSLATION_GEMINI_REASONING_EFFORT"
         private const val KEY_OPENAI_KEYS = "TRANSLATION_OPENAI_KEYS"
         private const val KEY_OPENAI_MODEL = "TRANSLATION_OPENAI_MODEL"
         private const val KEY_OPENAI_BASE_URL = "TRANSLATION_OPENAI_BASE_URL"
+        private const val KEY_OPENAI_REASONING_EFFORT = "TRANSLATION_OPENAI_REASONING_EFFORT"
         private const val KEY_OPENAI_COMPATIBLE_KEYS = "TRANSLATION_OPENAI_COMPATIBLE_KEYS"
         private const val KEY_OPENAI_COMPATIBLE_MODEL = "TRANSLATION_OPENAI_COMPATIBLE_MODEL"
         private const val KEY_OPENAI_COMPATIBLE_BASE_URL = "TRANSLATION_OPENAI_COMPATIBLE_BASE_URL"
+        private const val KEY_OPENAI_COMPATIBLE_REASONING_EFFORT =
+            "TRANSLATION_OPENAI_COMPATIBLE_REASONING_EFFORT"
         private const val KEY_ANTHROPIC_KEYS = "TRANSLATION_ANTHROPIC_KEYS"
         private const val KEY_ANTHROPIC_MODEL = "TRANSLATION_ANTHROPIC_MODEL"
+        private const val KEY_ANTHROPIC_REASONING_EFFORT = "TRANSLATION_ANTHROPIC_REASONING_EFFORT"
         private const val KEY_DEEPL_KEYS = "TRANSLATION_DEEPL_KEYS"
         private const val KEY_YANDEX_CLOUD_KEYS = "TRANSLATION_YANDEX_CLOUD_KEYS"
         private const val KEY_YANDEX_CLOUD_FOLDER_ID = "TRANSLATION_YANDEX_CLOUD_FOLDER_ID"

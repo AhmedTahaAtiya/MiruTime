@@ -18,6 +18,7 @@ import dev.mirutime.translator.internal.boundedMap
 import dev.mirutime.translator.internal.chunkUnitGroups
 import dev.mirutime.translator.internal.jsonInput
 import dev.mirutime.translator.internal.llmMaxChars
+import dev.mirutime.translator.internal.normalizeReasoningEffort
 import dev.mirutime.translator.internal.parseResponse
 import dev.mirutime.translator.internal.renderPrompt
 import dev.mirutime.translator.internal.splitToBudget
@@ -50,7 +51,13 @@ internal class OpenAiProvider(
     private val model = config.model?.takeIf { it.isNotBlank() } ?: DEFAULT_MODEL
     private val endpoint = (config.baseUrl?.trimEnd('/') ?: BASE_URL) + "/v1/responses"
     private val timeout = config.timeout
-    private val maxOutputTokens = config.maxOutputTokens?.takeIf { it > 0 } ?: DEFAULT_MAX_OUTPUT
+    private val reasoningEffort = normalizeReasoningEffort(config.reasoningEffort)
+    private val defaultMaxOutput = if (reasoningEffort in HIGH_EFFORT_LEVELS) {
+        REASONING_DEFAULT_MAX_OUTPUT
+    } else {
+        DEFAULT_MAX_OUTPUT
+    }
+    private val maxOutputTokens = config.maxOutputTokens?.takeIf { it > 0 } ?: defaultMaxOutput
     private val maxCharsPerRequest = config.maxCharsPerRequest
     private val concurrency = config.chunkConcurrency.coerceIn(1, 32)
     private val keys = KeyRotator(config.apiKeys, timeSource = timeSource)
@@ -61,8 +68,9 @@ internal class OpenAiProvider(
         val maxChars = llmMaxChars(
             configured = maxCharsPerRequest,
             maxOutputTokens = maxOutputTokens,
-            defaultMaxOutputTokens = DEFAULT_MAX_OUTPUT,
+            defaultMaxOutputTokens = defaultMaxOutput,
             target = request.target,
+            reasoningEffort = reasoningEffort,
         )
         val plan = splitToBudget(request.units, maxChars, id)
         val groups = chunkUnitGroups(plan.units, maxChars, overheadPerUnit = LLM_UNIT_OVERHEAD)
@@ -111,6 +119,11 @@ internal class OpenAiProvider(
         put("instructions", prompt)
         put("input", input)
         put("max_output_tokens", maxOutputTokens)
+        if (reasoningEffort != null) {
+            putJsonObject("reasoning") {
+                put("effort", reasoningEffort)
+            }
+        }
         putJsonObject("text") {
             putJsonObject("format") {
                 put("type", "json_schema")
@@ -135,8 +148,8 @@ internal class OpenAiProvider(
             throw TranslationFailure(TranslationError.InvalidResponse(id, message))
         }
 
-        val incompleteReason = root["incomplete_details"]
-            ?.jsonObject?.get("reason")
+        val incompleteReason = (root["incomplete_details"] as? JsonObject)
+            ?.get("reason")
             ?.jsonPrimitive?.contentOrNull
         when (incompleteReason) {
             "content_filter" -> throw TranslationFailure(
@@ -180,5 +193,7 @@ internal class OpenAiProvider(
         const val BASE_URL = "https://api.openai.com"
         const val DEFAULT_MODEL = "gpt-4o-mini"
         const val DEFAULT_MAX_OUTPUT = 16_384
+        const val REASONING_DEFAULT_MAX_OUTPUT = 32_768
+        val HIGH_EFFORT_LEVELS = setOf("high", "xhigh", "max")
     }
 }

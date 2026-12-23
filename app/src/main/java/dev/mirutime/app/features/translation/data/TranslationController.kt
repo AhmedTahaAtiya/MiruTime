@@ -55,6 +55,7 @@ class TranslationController(
     private val scope: CoroutineScope,
     private val cache: ChapterTranslationCache? = null,
     private val chapterTimeout: Duration = DefaultChapterTimeout,
+    private val chapterTimeoutProvider: () -> Duration = { chapterTimeout },
 ) {
     private val _state = MutableStateFlow<Map<String, ChapterTranslation>>(emptyMap())
     val state: StateFlow<Map<String, ChapterTranslation>> = _state.asStateFlow()
@@ -468,8 +469,9 @@ class TranslationController(
                     return
                 }
             }
+            val effectiveTimeout = chapterTimeoutProvider()
             val outcome = try {
-                withTimeout(chapterTimeout) {
+                withTimeout(effectiveTimeout) {
                     MiruLog.event(
                         "translation",
                         "chapter-cache",
@@ -487,7 +489,7 @@ class TranslationController(
                     "translation",
                     "chapter timeout chapterHash=${chapterHash(request.chapterUrl)} " +
                         "provider=${request.provider.name} " +
-                        "timeoutMs=${chapterTimeout.inWholeMilliseconds}",
+                        "timeoutMs=${effectiveTimeout.inWholeMilliseconds}",
                 )
                 handleFailure(entry, key, null)
                 return

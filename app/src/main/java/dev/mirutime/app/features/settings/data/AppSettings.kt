@@ -186,14 +186,18 @@ object AppSettings {
     var googlePaKeys by mutableStateOf("")
     var geminiKeys by mutableStateOf("")
     var geminiModel by mutableStateOf("gemini-3.5-flash-lite")
+    var geminiReasoningEffort by mutableStateOf("")
     var openAiKeys by mutableStateOf("")
     var openAiModel by mutableStateOf("gpt-4o-mini")
     var openAiBaseUrl by mutableStateOf("https://api.openai.com")
+    var openAiReasoningEffort by mutableStateOf("")
     var openAiCompatibleKeys by mutableStateOf("")
     var openAiCompatibleModel by mutableStateOf("")
     var openAiCompatibleBaseUrl by mutableStateOf("")
+    var openAiCompatibleReasoningEffort by mutableStateOf("")
     var anthropicKeys by mutableStateOf("")
     var anthropicModel by mutableStateOf("claude-sonnet-5-5")
+    var anthropicReasoningEffort by mutableStateOf("")
     var deeplKeys by mutableStateOf("")
     var yandexCloudKeys by mutableStateOf("")
     var yandexCloudFolderId by mutableStateOf("")
@@ -479,14 +483,18 @@ object AppSettings {
         googlePaKeys = googlePaKeys,
         geminiKeys = geminiKeys,
         geminiModel = geminiModel,
+        geminiReasoningEffort = geminiReasoningEffort,
         openAiKeys = openAiKeys,
         openAiModel = openAiModel,
         openAiBaseUrl = openAiBaseUrl,
+        openAiReasoningEffort = openAiReasoningEffort,
         openAiCompatibleKeys = openAiCompatibleKeys,
         openAiCompatibleModel = openAiCompatibleModel,
         openAiCompatibleBaseUrl = openAiCompatibleBaseUrl,
+        openAiCompatibleReasoningEffort = openAiCompatibleReasoningEffort,
         anthropicKeys = anthropicKeys,
         anthropicModel = anthropicModel,
+        anthropicReasoningEffort = anthropicReasoningEffort,
         deeplKeys = deeplKeys,
         yandexCloudKeys = yandexCloudKeys,
         yandexCloudFolderId = yandexCloudFolderId,
@@ -577,14 +585,18 @@ object AppSettings {
         googlePaKeys = settings.googlePaKeys
         geminiKeys = settings.geminiKeys
         geminiModel = settings.geminiModel
+        geminiReasoningEffort = settings.geminiReasoningEffort
         openAiKeys = settings.openAiKeys
         openAiModel = settings.openAiModel
         openAiBaseUrl = settings.openAiBaseUrl
+        openAiReasoningEffort = settings.openAiReasoningEffort
         openAiCompatibleKeys = settings.openAiCompatibleKeys
         openAiCompatibleModel = settings.openAiCompatibleModel
         openAiCompatibleBaseUrl = settings.openAiCompatibleBaseUrl
+        openAiCompatibleReasoningEffort = settings.openAiCompatibleReasoningEffort
         anthropicKeys = settings.anthropicKeys
         anthropicModel = settings.anthropicModel
+        anthropicReasoningEffort = settings.anthropicReasoningEffort
         deeplKeys = settings.deeplKeys
         yandexCloudKeys = settings.yandexCloudKeys
         yandexCloudFolderId = settings.yandexCloudFolderId

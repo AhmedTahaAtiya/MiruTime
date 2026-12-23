@@ -96,6 +96,33 @@ class TranslationConfigResolverTest {
     }
 
     @Test
+    fun `reasoning effort maps per llm provider and normalizes case`() {
+        val snapshot = TranslationSettingsSnapshot(
+            geminiReasoningEffort = " LOW ",
+            openAiReasoningEffort = "High",
+            openAiCompatibleReasoningEffort = "  Medium\n",
+            anthropicReasoningEffort = "Off",
+        )
+
+        assertEquals("low", config(ProviderId.GEMINI, snapshot).reasoningEffort)
+        assertEquals("high", config(ProviderId.OPENAI, snapshot).reasoningEffort)
+        assertEquals("medium", config(ProviderId.OPENAI_COMPATIBLE, snapshot).reasoningEffort)
+        assertEquals("off", config(ProviderId.ANTHROPIC, snapshot).reasoningEffort)
+        assertNull(
+            config(
+                ProviderId.OPENAI,
+                TranslationSettingsSnapshot(openAiReasoningEffort = "   "),
+            ).reasoningEffort,
+        )
+        assertNull(config(ProviderId.GOOGLE_PA, snapshot).reasoningEffort)
+        assertNull(config(ProviderId.GOOGLE_FREE, snapshot).reasoningEffort)
+        assertNull(config(ProviderId.DEEPL, snapshot).reasoningEffort)
+        assertNull(config(ProviderId.YANDEX_CLOUD, snapshot).reasoningEffort)
+        assertNull(config(ProviderId.YANDEX_FREE, snapshot).reasoningEffort)
+        assertNull(config(ProviderId.YANDEX_PA, snapshot).reasoningEffort)
+    }
+
+    @Test
     fun `enabled is an OR of novel plugin and global levels`() {
         assertFalse(resolveTranslationEnabled(null, null, globalEnabled = false))
         assertTrue(resolveTranslationEnabled(TranslationConfig(enabled = true), null, globalEnabled = false))

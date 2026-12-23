@@ -37,6 +37,40 @@ class ChunkingTest {
     }
 
     @Test
+    fun llmBudgetReservesHeadroomForReasoning() {
+        val en = LanguageCode.parse("en")
+        val baseline = llmMaxChars(null, 16_000, 16_000, en)
+        assertEquals(baseline, llmMaxChars(null, 16_000, 16_000, en, reasoningEffort = null))
+        assertEquals(baseline, llmMaxChars(null, 16_000, 16_000, en, reasoningEffort = ""))
+        assertEquals(baseline, llmMaxChars(null, 16_000, 16_000, en, reasoningEffort = "none"))
+        assertEquals(baseline, llmMaxChars(null, 16_000, 16_000, en, reasoningEffort = "off"))
+
+        val minimal = llmMaxChars(null, 16_000, 16_000, en, reasoningEffort = "minimal")
+        val low = llmMaxChars(null, 16_000, 16_000, en, reasoningEffort = "low")
+        val medium = llmMaxChars(null, 16_000, 16_000, en, reasoningEffort = "medium")
+        val high = llmMaxChars(null, 16_000, 16_000, en, reasoningEffort = "high")
+        assertTrue(baseline > minimal && minimal > low && low > medium && medium > high)
+
+        // Exact reserved token subtraction (Gemini 2.5 / legacy Claude budgets).
+        assertEquals(
+            llmMaxChars(null, 12_000, 12_000, en),
+            llmMaxChars(null, 16_000, 16_000, en, reservedReasoningTokens = 4_000),
+        )
+        // Explicit maxCharsPerRequest always wins.
+        assertEquals(
+            999,
+            llmMaxChars(999, 16_000, 16_000, en, reasoningEffort = "high", reservedReasoningTokens = 8_000),
+        )
+        // Small output caps must not inflate visible token count above effectiveMaxOutput.
+        assertEquals(256, llmMaxChars(null, 100, 100, en, reasoningEffort = "high"))
+        assertEquals(256, llmMaxChars(null, 1_025, 1_025, en, reservedReasoningTokens = 1_024))
+        // Non-positive reservedReasoningTokens and blank effort keep baseline untouched.
+        assertEquals(baseline, llmMaxChars(null, 16_000, 16_000, en, reservedReasoningTokens = 0))
+        assertEquals(baseline, llmMaxChars(null, 16_000, 16_000, en, reservedReasoningTokens = -1))
+        assertEquals(baseline, llmMaxChars(null, 16_000, 16_000, en, reasoningEffort = "   "))
+    }
+
+    @Test
     fun unitWithinBudgetIsNotSplit() {
         val unit = TranslationUnit("p", "Hello")
         val plan = splitToBudget(listOf(unit), 10, ProviderId.GOOGLE_PA)

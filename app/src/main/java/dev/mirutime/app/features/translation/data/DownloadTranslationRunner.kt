@@ -48,6 +48,7 @@ class DownloadTranslationRunner(
     private val chapterDelayMs: () -> Long = { DEFAULT_CHAPTER_DELAY_MS },
     private val sleep: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
     private val chapterTimeout: Duration = DefaultChapterTimeout,
+    private val chapterTimeoutProvider: () -> Duration = { chapterTimeout },
 ) {
     suspend fun run(
         bookId: Long,
@@ -200,13 +201,14 @@ class DownloadTranslationRunner(
                 mark(row, DownloadTranslationQueue.STATUS_RUNNING, sourceHash = actualHash)
             }
             onProgress?.invoke(translated + cached + failed, maxOf(totalTracked, translated + cached + failed + pending.size))
+            val effectiveTimeout = chapterTimeoutProvider()
             val outcome = try {
-                withTimeout(chapterTimeout) { engine.translateChapter(request) }
+                withTimeout(effectiveTimeout) { engine.translateChapter(request) }
             } catch (timeout: TimeoutCancellationException) {
                 MiruLog.w(
                     "translation",
                     "download-translation timeout chapterId=${row.chapterId} " +
-                        "timeoutMs=${chapterTimeout.inWholeMilliseconds}",
+                        "timeoutMs=${effectiveTimeout.inWholeMilliseconds}",
                 )
                 null
             } catch (cancellation: CancellationException) {

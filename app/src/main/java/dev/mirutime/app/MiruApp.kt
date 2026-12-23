@@ -77,7 +77,9 @@ import dev.mirutime.app.features.settings.data.SharedPreferencesKeyValueStore
 import dev.mirutime.app.features.settings.data.StorageUsageService
 import dev.mirutime.app.features.settings.backup.AutoBackupScheduler
 import dev.mirutime.app.features.translation.data.ChapterTranslationStatus
+import dev.mirutime.app.features.translation.data.DefaultChapterTimeout
 import dev.mirutime.app.features.translation.data.DownloadTranslationQueue
+import kotlin.time.Duration.Companion.seconds
 import dev.mirutime.app.features.translation.data.DownloadTranslationRunner
 import dev.mirutime.app.features.translation.data.GlossaryTranslationCoordinator
 import dev.mirutime.app.features.translation.data.RoomTranslationCache
@@ -190,6 +192,9 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             ),
             cache = translationCache,
             files = downloadFiles,
+            chapterTimeoutProvider = {
+                maxOf(DefaultChapterTimeout, AppSettings.timeoutSeconds.seconds)
+            },
         )
     }
     val pluginGraph: PluginGraph by lazy {

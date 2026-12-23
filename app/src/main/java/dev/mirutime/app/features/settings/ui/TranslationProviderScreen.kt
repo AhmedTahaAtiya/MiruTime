@@ -19,13 +19,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.mirutime.app.R
 import dev.mirutime.app.features.manga.MangaFeature
 import dev.mirutime.app.features.settings.data.AppSettings
+import dev.mirutime.app.features.settings.data.sanitizeReasoningEffortForLog
+import dev.mirutime.core.log.MiruLog
 import dev.mirutime.translator.ProviderId
 import dev.mirutime.uikit.AppBottomSheet
+import dev.mirutime.uikit.ChoiceOption
+import dev.mirutime.uikit.ChoiceSheet
 import dev.mirutime.uikit.LocalMiruExtraColors
 import dev.mirutime.uikit.MiruChipFlow
 import dev.mirutime.uikit.MiruFilterChip
@@ -41,6 +46,8 @@ import dev.mirutime.uikit.SettingsTextField
 import dev.mirutime.uikit.SettingsValueRow
 import dev.mirutime.uikit.SheetHeaderAction
 import dev.mirutime.uikit.SheetSection
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private val GeminiModels = listOf(
     "gemini-3.5-flash-lite",
@@ -51,7 +58,54 @@ private val GeminiModels = listOf(
 )
 private val OpenAiModels = listOf("gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "deepseek-chat", "mistral-small-latest")
 
-private enum class PromptSheetTarget { System, Manga }
+internal val MaxOutputTokenStops = listOf(0, 2_000, 4_000, 8_000, 12_000, 16_000, 24_000, 32_000, 48_000, 64_000)
+
+internal fun maxOutputTokensToStopIndex(tokens: Int): Int {
+    if (tokens <= 0) return 0
+    return MaxOutputTokenStops.indices.minBy { index -> abs(MaxOutputTokenStops[index] - tokens) }
+}
+
+internal fun stopIndexToMaxOutputTokens(raw: Float): Int =
+    MaxOutputTokenStops[raw.roundToInt().coerceIn(0, MaxOutputTokenStops.lastIndex)]
+
+internal enum class GeminiThinkingFamily { Budget25, Level3Plus, Unsupported }
+
+private val GEMINI_4_PLUS_UI_REGEX = Regex("^gemini-(?:[4-9]|\\d{2,})")
+
+internal fun geminiThinkingFamily(model: String): GeminiThinkingFamily {
+    val normalized = model.trim().lowercase().removePrefix("models/")
+    return when {
+        normalized.startsWith("gemini-2.5") -> GeminiThinkingFamily.Budget25
+        normalized.startsWith("gemini-3") || GEMINI_4_PLUS_UI_REGEX.containsMatchIn(normalized) ->
+            GeminiThinkingFamily.Level3Plus
+        else -> GeminiThinkingFamily.Unsupported
+    }
+}
+
+private fun normalizedEffort(raw: String): String = raw.trim().lowercase()
+
+internal fun effectiveGeminiEffortForUi(raw: String, family: GeminiThinkingFamily): String {
+    val norm = normalizedEffort(raw)
+    return when (family) {
+        GeminiThinkingFamily.Level3Plus -> if (norm == "off" || norm == "none") "minimal" else norm
+        GeminiThinkingFamily.Budget25 -> if (norm == "none") "off" else norm
+        GeminiThinkingFamily.Unsupported -> norm
+    }
+}
+
+internal fun effectiveAnthropicEffortForUi(raw: String): String {
+    val norm = normalizedEffort(raw)
+    return if (norm == "none") "off" else norm
+}
+
+private enum class ProviderSheet {
+    SystemPrompt,
+    MangaPrompt,
+    GeminiReasoning,
+    OpenAiReasoning,
+    OpenAiCompatibleReasoning,
+    AnthropicReasoning,
+}
 
 // Translation service: the provider choice, its keys/models, the request
 // limits, the LLM prompt and the per-novel prompt list. Split out of the
@@ -62,7 +116,7 @@ fun TranslationProviderScreen(
     onOpen: (String) -> Unit,
 ) {
     val s = AppSettings
-    var promptTarget by remember { mutableStateOf<PromptSheetTarget?>(null) }
+    var activeSheet by remember { mutableStateOf<ProviderSheet?>(null) }
     val providerOption = TranslationProviderOption.from(s.provider)
     val isLlm = providerOption.isLlm
     // Both editable OpenAI base URLs carry the key and chapter text, so the
@@ -150,6 +204,17 @@ fun TranslationProviderScreen(
                         tip = stringResource(R.string.st_tr_gemini_model_tip),
                     )
                     ModelChips(models = GeminiModels, selected = s.geminiModel, onPick = { s.geminiModel = it })
+                    val geminiFamily = geminiThinkingFamily(s.geminiModel)
+                    if (geminiFamily != GeminiThinkingFamily.Unsupported) {
+                        MiruRowDivider()
+                        SettingsValueRow(
+                            title = stringResource(R.string.st_tr_reasoning_effort),
+                            value = reasoningEffortLabel(
+                                effectiveGeminiEffortForUi(s.geminiReasoningEffort, geminiFamily),
+                            ),
+                            onClick = { activeSheet = ProviderSheet.GeminiReasoning },
+                        )
+                    }
                 }
             }
             TranslationProviderOption.OpenAi -> item(key = "openai") {
@@ -198,6 +263,12 @@ fun TranslationProviderScreen(
                         tip = stringResource(R.string.st_tr_openai_model_tip),
                     )
                     ModelChips(models = OpenAiModels, selected = s.openAiModel, onPick = { s.openAiModel = it })
+                    MiruRowDivider()
+                    SettingsValueRow(
+                        title = stringResource(R.string.st_tr_reasoning_effort),
+                        value = reasoningEffortLabel(normalizedEffort(s.openAiReasoningEffort)),
+                        onClick = { activeSheet = ProviderSheet.OpenAiReasoning },
+                    )
                 }
             }
             TranslationProviderOption.OpenAiCompatible -> item(key = "openai_compatible") {
@@ -245,6 +316,12 @@ fun TranslationProviderScreen(
                         onChange = { s.openAiCompatibleModel = it },
                         tip = stringResource(R.string.st_tr_openai_compatible_model_tip),
                     )
+                    MiruRowDivider()
+                    SettingsValueRow(
+                        title = stringResource(R.string.st_tr_reasoning_effort),
+                        value = reasoningEffortLabel(normalizedEffort(s.openAiCompatibleReasoningEffort)),
+                        onClick = { activeSheet = ProviderSheet.OpenAiCompatibleReasoning },
+                    )
                 }
             }
             TranslationProviderOption.Anthropic -> item(key = "anthropic") {
@@ -268,6 +345,12 @@ fun TranslationProviderScreen(
                         value = s.anthropicModel,
                         onChange = { s.anthropicModel = it },
                         tip = stringResource(R.string.st_tr_anthropic_model_tip),
+                    )
+                    MiruRowDivider()
+                    SettingsValueRow(
+                        title = stringResource(R.string.st_tr_reasoning_effort),
+                        value = reasoningEffortLabel(effectiveAnthropicEffortForUi(s.anthropicReasoningEffort)),
+                        onClick = { activeSheet = ProviderSheet.AnthropicReasoning },
                     )
                 }
             }
@@ -383,7 +466,7 @@ fun TranslationProviderScreen(
                         } else {
                             stringResource(R.string.st_tr_prompt_custom)
                         },
-                        onClick = { promptTarget = PromptSheetTarget.System },
+                        onClick = { activeSheet = ProviderSheet.SystemPrompt },
                     )
                     if (mangaAvailable) {
                         MiruRowDivider()
@@ -395,7 +478,7 @@ fun TranslationProviderScreen(
                             } else {
                                 stringResource(R.string.st_tr_prompt_custom)
                             },
-                            onClick = { promptTarget = PromptSheetTarget.Manga },
+                            onClick = { activeSheet = ProviderSheet.MangaPrompt },
                         )
                     }
                     MiruRowDivider()
@@ -421,27 +504,211 @@ fun TranslationProviderScreen(
                         } else {
                             s.maxOutputTokens.toString()
                         },
-                        value = s.maxOutputTokens.toFloat(),
-                        range = 0f..16_000f,
-                        steps = 15,
-                        onChange = { s.maxOutputTokens = it.toInt() / 1000 * 1000 },
+                        value = maxOutputTokensToStopIndex(s.maxOutputTokens).toFloat(),
+                        range = 0f..MaxOutputTokenStops.lastIndex.toFloat(),
+                        steps = MaxOutputTokenStops.size - 2,
+                        onChange = { s.maxOutputTokens = stopIndexToMaxOutputTokens(it) },
                     )
                 }
             }
         }
     }
 
-    when (promptTarget) {
-        PromptSheetTarget.System -> PromptManagerSheet(onClose = { promptTarget = null })
-        PromptSheetTarget.Manga -> PromptManagerSheet(
-            onClose = { promptTarget = null },
+    when (activeSheet) {
+        ProviderSheet.SystemPrompt -> PromptManagerSheet(onClose = { activeSheet = null })
+        ProviderSheet.MangaPrompt -> PromptManagerSheet(
+            onClose = { activeSheet = null },
             titleRes = R.string.st_tr_manga_prompt,
             descriptionRes = R.string.st_tr_manga_prompt_sheet_desc,
             initialText = s.mangaPrompt,
             onSaveText = { s.mangaPrompt = it },
         )
+        ProviderSheet.GeminiReasoning -> {
+            val geminiFamily = geminiThinkingFamily(s.geminiModel)
+            if (geminiFamily == GeminiThinkingFamily.Unsupported) {
+                activeSheet = null
+            } else {
+                val isGemini25 = geminiFamily == GeminiThinkingFamily.Budget25
+                val options = if (isGemini25) {
+                    listOf(
+                        defaultReasoningOption(),
+                        ChoiceOption(
+                            "off",
+                            stringResource(R.string.st_tr_reasoning_off),
+                            pluralStringResource(R.plurals.st_tr_reasoning_gemini_tokens, 0, 0),
+                        ),
+                        ChoiceOption(
+                            "minimal",
+                            stringResource(R.string.st_tr_reasoning_minimal),
+                            pluralStringResource(R.plurals.st_tr_reasoning_gemini_tokens, 512, 512),
+                        ),
+                        ChoiceOption(
+                            "low",
+                            stringResource(R.string.st_tr_reasoning_low),
+                            pluralStringResource(R.plurals.st_tr_reasoning_gemini_tokens, 1_024, 1_024),
+                        ),
+                        ChoiceOption(
+                            "medium",
+                            stringResource(R.string.st_tr_reasoning_medium),
+                            pluralStringResource(R.plurals.st_tr_reasoning_gemini_tokens, 4_096, 4_096),
+                        ),
+                        ChoiceOption(
+                            "high",
+                            stringResource(R.string.st_tr_reasoning_high),
+                            pluralStringResource(R.plurals.st_tr_reasoning_gemini_tokens, 16_384, 16_384),
+                        ),
+                    )
+                } else {
+                    listOf(
+                        defaultReasoningOption(),
+                        ChoiceOption(
+                            "minimal",
+                            stringResource(R.string.st_tr_reasoning_minimal),
+                            stringResource(R.string.st_tr_reasoning_novel_minimal_desc),
+                        ),
+                        ChoiceOption(
+                            "low",
+                            stringResource(R.string.st_tr_reasoning_low),
+                            stringResource(R.string.st_tr_reasoning_novel_low_desc),
+                        ),
+                        ChoiceOption("medium", stringResource(R.string.st_tr_reasoning_medium)),
+                        ChoiceOption("high", stringResource(R.string.st_tr_reasoning_high)),
+                    )
+                }
+                ReasoningEffortSheet(
+                    providerTag = "GEMINI",
+                    descriptionRes = if (isGemini25) {
+                        R.string.st_tr_reasoning_gemini_25_desc
+                    } else {
+                        R.string.st_tr_reasoning_gemini_3_desc
+                    },
+                    options = options,
+                    selected = effectiveGeminiEffortForUi(s.geminiReasoningEffort, geminiFamily),
+                    onSelect = { s.geminiReasoningEffort = it },
+                    onClose = { activeSheet = null },
+                )
+            }
+        }
+        ProviderSheet.OpenAiReasoning -> ReasoningEffortSheet(
+            providerTag = "OPENAI",
+            descriptionRes = R.string.st_tr_reasoning_openai_desc,
+            options = openAiReasoningOptions(includeMax = false),
+            selected = normalizedEffort(s.openAiReasoningEffort),
+            onSelect = { s.openAiReasoningEffort = it },
+            onClose = { activeSheet = null },
+        )
+        ProviderSheet.OpenAiCompatibleReasoning -> ReasoningEffortSheet(
+            providerTag = "OPENAI_COMPATIBLE",
+            descriptionRes = R.string.st_tr_reasoning_compatible_desc,
+            options = openAiReasoningOptions(includeMax = true),
+            selected = normalizedEffort(s.openAiCompatibleReasoningEffort),
+            onSelect = { s.openAiCompatibleReasoningEffort = it },
+            onClose = { activeSheet = null },
+        )
+        ProviderSheet.AnthropicReasoning -> ReasoningEffortSheet(
+            providerTag = "ANTHROPIC",
+            descriptionRes = R.string.st_tr_reasoning_anthropic_desc,
+            options = listOf(
+                ChoiceOption(
+                    "",
+                    stringResource(R.string.st_tr_reasoning_default),
+                    stringResource(R.string.st_tr_reasoning_anthropic_default_desc),
+                ),
+                ChoiceOption(
+                    "off",
+                    stringResource(R.string.st_tr_reasoning_off),
+                    stringResource(R.string.st_tr_reasoning_anthropic_off_desc),
+                ),
+                ChoiceOption(
+                    "low",
+                    stringResource(R.string.st_tr_reasoning_low),
+                    stringResource(R.string.st_tr_reasoning_novel_low_desc),
+                ),
+                ChoiceOption("medium", stringResource(R.string.st_tr_reasoning_medium)),
+                ChoiceOption("high", stringResource(R.string.st_tr_reasoning_high)),
+                ChoiceOption("xhigh", stringResource(R.string.st_tr_reasoning_xhigh)),
+                ChoiceOption("max", stringResource(R.string.st_tr_reasoning_max)),
+            ),
+            selected = effectiveAnthropicEffortForUi(s.anthropicReasoningEffort),
+            onSelect = { s.anthropicReasoningEffort = it },
+            onClose = { activeSheet = null },
+        )
         null -> Unit
     }
+}
+
+@Composable
+private fun defaultReasoningOption(): ChoiceOption<String> = ChoiceOption(
+    "",
+    stringResource(R.string.st_tr_reasoning_default),
+    stringResource(R.string.st_tr_reasoning_default_desc),
+)
+
+@Composable
+private fun openAiReasoningOptions(includeMax: Boolean): List<ChoiceOption<String>> = buildList {
+    add(defaultReasoningOption())
+    add(ChoiceOption("none", stringResource(R.string.st_tr_reasoning_none)))
+    add(
+        ChoiceOption(
+            "minimal",
+            stringResource(R.string.st_tr_reasoning_minimal),
+            stringResource(R.string.st_tr_reasoning_novel_minimal_desc),
+        ),
+    )
+    add(
+        ChoiceOption(
+            "low",
+            stringResource(R.string.st_tr_reasoning_low),
+            stringResource(R.string.st_tr_reasoning_novel_low_desc),
+        ),
+    )
+    add(ChoiceOption("medium", stringResource(R.string.st_tr_reasoning_medium)))
+    add(ChoiceOption("high", stringResource(R.string.st_tr_reasoning_high)))
+    add(ChoiceOption("xhigh", stringResource(R.string.st_tr_reasoning_xhigh)))
+    if (includeMax) {
+        add(ChoiceOption("max", stringResource(R.string.st_tr_reasoning_max)))
+    }
+}
+
+@Composable
+private fun ReasoningEffortSheet(
+    providerTag: String,
+    descriptionRes: Int,
+    options: List<ChoiceOption<String>>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    ChoiceSheet(
+        title = stringResource(R.string.st_tr_reasoning_effort),
+        description = stringResource(descriptionRes),
+        options = options,
+        selected = selected,
+        onSelect = { picked ->
+            onSelect(picked)
+            MiruLog.event(
+                "translation",
+                "reasoning-effort-change",
+                "provider" to providerTag,
+                "effort" to sanitizeReasoningEffortForLog(picked),
+            )
+        },
+        onClose = onClose,
+    )
+}
+
+@Composable
+private fun reasoningEffortLabel(effort: String): String = when (effort) {
+    "" -> stringResource(R.string.st_tr_reasoning_default)
+    "off" -> stringResource(R.string.st_tr_reasoning_off)
+    "none" -> stringResource(R.string.st_tr_reasoning_none)
+    "minimal" -> stringResource(R.string.st_tr_reasoning_minimal)
+    "low" -> stringResource(R.string.st_tr_reasoning_low)
+    "medium" -> stringResource(R.string.st_tr_reasoning_medium)
+    "high" -> stringResource(R.string.st_tr_reasoning_high)
+    "xhigh" -> stringResource(R.string.st_tr_reasoning_xhigh)
+    "max" -> stringResource(R.string.st_tr_reasoning_max)
+    else -> effort
 }
 
 @Composable

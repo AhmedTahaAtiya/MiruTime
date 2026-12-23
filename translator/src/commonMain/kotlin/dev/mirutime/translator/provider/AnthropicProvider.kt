@@ -18,6 +18,7 @@ import dev.mirutime.translator.internal.boundedMap
 import dev.mirutime.translator.internal.chunkUnitGroups
 import dev.mirutime.translator.internal.jsonInput
 import dev.mirutime.translator.internal.llmMaxChars
+import dev.mirutime.translator.internal.normalizeReasoningEffort
 import dev.mirutime.translator.internal.parseResponse
 import dev.mirutime.translator.internal.renderPrompt
 import dev.mirutime.translator.internal.splitToBudget
@@ -49,6 +50,8 @@ internal class AnthropicProvider(
     private val timeout = config.timeout
     private val maxOutputTokens = config.maxOutputTokens
     private val maxTokens = maxOutputTokens?.takeIf { it > 0 } ?: DEFAULT_MAX_TOKENS
+    private val reasoningEffort = normalizeReasoningEffort(config.reasoningEffort)
+    private val thinkingMode = resolveAnthropicThinking(model, reasoningEffort, maxTokens)
     private val maxCharsPerRequest = config.maxCharsPerRequest
     private val concurrency = config.chunkConcurrency.coerceIn(1, 32)
     private val keys = KeyRotator(config.apiKeys, timeSource = timeSource)
@@ -61,6 +64,8 @@ internal class AnthropicProvider(
             maxOutputTokens = maxTokens,
             defaultMaxOutputTokens = DEFAULT_MAX_TOKENS,
             target = request.target,
+            reasoningEffort = (thinkingMode as? AnthropicThinking.Adaptive)?.effort,
+            reservedReasoningTokens = (thinkingMode as? AnthropicThinking.LegacyBudget)?.tokens,
         )
         val plan = splitToBudget(request.units, maxChars, id)
         val groups = chunkUnitGroups(plan.units, maxChars, overheadPerUnit = LLM_UNIT_OVERHEAD)
@@ -109,6 +114,19 @@ internal class AnthropicProvider(
         put("model", model)
         put("max_tokens", maxTokens)
         put("system", prompt)
+        when (thinkingMode) {
+            AnthropicThinking.Default -> Unit
+            AnthropicThinking.Disabled -> putJsonObject("thinking") {
+                put("type", "disabled")
+            }
+            is AnthropicThinking.LegacyBudget -> putJsonObject("thinking") {
+                put("type", "enabled")
+                put("budget_tokens", thinkingMode.tokens)
+            }
+            is AnthropicThinking.Adaptive -> putJsonObject("thinking") {
+                put("type", "adaptive")
+            }
+        }
         putJsonArray("messages") {
             add(
                 buildJsonObject {
@@ -118,6 +136,9 @@ internal class AnthropicProvider(
             )
         }
         putJsonObject("output_config") {
+            if (thinkingMode is AnthropicThinking.Adaptive) {
+                put("effort", thinkingMode.effort)
+            }
             putJsonObject("format") {
                 put("type", "json_schema")
                 put("schema", translationsJsonSchema(extractTerms))
@@ -137,6 +158,9 @@ internal class AnthropicProvider(
             )
             "refusal" -> throw TranslationFailure(
                 TranslationError.ContentBlocked(id, "refusal"),
+            )
+            "schema_enforcement_failed" -> throw TranslationFailure(
+                TranslationError.InvalidResponse(id, "Anthropic schema enforcement failed"),
             )
         }
 
@@ -162,10 +186,50 @@ internal class AnthropicProvider(
             )
     }
 
+    private sealed interface AnthropicThinking {
+        data object Default : AnthropicThinking
+        data object Disabled : AnthropicThinking
+        data class LegacyBudget(val tokens: Int) : AnthropicThinking
+        data class Adaptive(val effort: String) : AnthropicThinking
+    }
+
     private companion object {
         const val BASE_URL = "https://api.anthropic.com"
         const val DEFAULT_MODEL = "claude-sonnet-5-5"
         const val DEFAULT_MAX_TOKENS = 65_536
         const val ANTHROPIC_VERSION = "2023-06-01"
+        const val MIN_LEGACY_BUDGET_TOKENS = 1_024
+        val LEGACY_EFFORT_BUDGETS = mapOf(
+            "low" to 1_024,
+            "medium" to 4_096,
+            "high" to 16_384,
+            "xhigh" to 32_768,
+            "max" to 32_768,
+        )
+        val ADAPTIVE_EFFORT_LEVELS = setOf("low", "medium", "high", "xhigh", "max")
+        val LEGACY_CLAUDE_REGEX = Regex("claude-(?:3-7|(?:sonnet|opus|haiku)-4-(?:[015](?!\\d)|2025))")
+
+        private fun isLegacyBudgetClaude(model: String): Boolean =
+            LEGACY_CLAUDE_REGEX.containsMatchIn(model.trim().lowercase())
+
+        private fun resolveAnthropicThinking(
+            model: String,
+            effort: String?,
+            maxTokens: Int,
+        ): AnthropicThinking {
+            if (effort == null) return AnthropicThinking.Default
+            if (effort == "off" || effort == "none") return AnthropicThinking.Disabled
+            if (isLegacyBudgetClaude(model)) {
+                val raw = LEGACY_EFFORT_BUDGETS[effort] ?: return AnthropicThinking.Default
+                // Anthropic requires 1024 <= budget_tokens < max_tokens.
+                if (maxTokens <= MIN_LEGACY_BUDGET_TOKENS) return AnthropicThinking.Default
+                val clamped = raw
+                    .coerceAtMost(maxTokens - MIN_LEGACY_BUDGET_TOKENS)
+                    .coerceAtLeast(MIN_LEGACY_BUDGET_TOKENS)
+                return AnthropicThinking.LegacyBudget(clamped)
+            }
+            if (effort !in ADAPTIVE_EFFORT_LEVELS) return AnthropicThinking.Default
+            return AnthropicThinking.Adaptive(effort)
+        }
     }
 }

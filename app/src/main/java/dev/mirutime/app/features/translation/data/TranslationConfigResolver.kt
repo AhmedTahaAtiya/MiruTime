@@ -16,14 +16,18 @@ data class TranslationSettingsSnapshot(
     val googlePaKeys: String = "",
     val geminiKeys: String = "",
     val geminiModel: String = "",
+    val geminiReasoningEffort: String = "",
     val openAiKeys: String = "",
     val openAiModel: String = "",
     val openAiBaseUrl: String = "",
+    val openAiReasoningEffort: String = "",
     val openAiCompatibleKeys: String = "",
     val openAiCompatibleModel: String = "",
     val openAiCompatibleBaseUrl: String = "",
+    val openAiCompatibleReasoningEffort: String = "",
     val anthropicKeys: String = "",
     val anthropicModel: String = "",
+    val anthropicReasoningEffort: String = "",
     val deeplKeys: String = "",
     val yandexCloudKeys: String = "",
     val yandexCloudFolderId: String = "",
@@ -56,6 +60,7 @@ fun resolveProviderConfigs(
         model: String? = null,
         baseUrl: String? = null,
         folderId: String? = null,
+        reasoningEffort: String? = null,
     ): TranslationProviderConfig {
         val cap = if (provider == ProviderId.YANDEX_PA) 16 else 32
         return TranslationProviderConfig(
@@ -69,6 +74,7 @@ fun resolveProviderConfigs(
             maxCharsPerRequest = maxCharsPerRequest,
             folderId = folderId?.trimmedOrNull(),
             useJsonSchema = false,
+            reasoningEffort = reasoningEffort?.trim()?.lowercase()?.takeIf { it.isNotEmpty() },
             chunkConcurrency = settings.chunkConcurrency.coerceIn(1, cap),
         )
     }
@@ -76,20 +82,32 @@ fun resolveProviderConfigs(
     return listOf(
         config(ProviderId.GOOGLE_PA, apiKeys = settings.googlePaKeys),
         config(ProviderId.GOOGLE_FREE),
-        config(ProviderId.GEMINI, apiKeys = settings.geminiKeys, model = settings.geminiModel),
+        config(
+            ProviderId.GEMINI,
+            apiKeys = settings.geminiKeys,
+            model = settings.geminiModel,
+            reasoningEffort = settings.geminiReasoningEffort,
+        ),
         config(
             ProviderId.OPENAI,
             apiKeys = settings.openAiKeys,
             model = settings.openAiModel,
             baseUrl = settings.openAiBaseUrl.trim().ifBlank { OPENAI_DEFAULT_BASE_URL },
+            reasoningEffort = settings.openAiReasoningEffort,
         ),
         config(
             ProviderId.OPENAI_COMPATIBLE,
             apiKeys = settings.openAiCompatibleKeys,
             model = settings.openAiCompatibleModel,
             baseUrl = settings.openAiCompatibleBaseUrl,
+            reasoningEffort = settings.openAiCompatibleReasoningEffort,
         ),
-        config(ProviderId.ANTHROPIC, apiKeys = settings.anthropicKeys, model = settings.anthropicModel),
+        config(
+            ProviderId.ANTHROPIC,
+            apiKeys = settings.anthropicKeys,
+            model = settings.anthropicModel,
+            reasoningEffort = settings.anthropicReasoningEffort,
+        ),
         config(ProviderId.DEEPL, apiKeys = settings.deeplKeys),
         config(
             ProviderId.YANDEX_CLOUD,

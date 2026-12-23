@@ -6,6 +6,7 @@ import dev.mirutime.app.di.host.AndroidSystemInfo
 import dev.mirutime.app.di.host.AppCookieStore
 import dev.mirutime.app.di.host.MiruCoreLogger
 import dev.mirutime.app.features.settings.data.AppSettings
+import dev.mirutime.app.features.settings.data.sanitizeReasoningEffortForLog
 import dev.mirutime.app.features.translation.data.LocalNetworkAccess
 import dev.mirutime.app.features.translation.data.TranslationSettingsSnapshot
 import dev.mirutime.app.features.translation.data.resolveProviderConfigs
@@ -15,6 +16,7 @@ import dev.mirutime.core.api.PluginMetadata
 import dev.mirutime.core.api.SUPPORTED_PLUGIN_API
 import dev.mirutime.core.network.PluginHttpClient
 import dev.mirutime.core.network.cf.CfGate
+import dev.mirutime.core.log.MiruLog
 import dev.mirutime.translator.CoreTranslationHttpClient
 import dev.mirutime.translator.ProviderId
 import dev.mirutime.translator.TranslationManager
@@ -46,11 +48,10 @@ class TranslationGraph(context: Context, gate: CfGate, engine: HttpClientEngine)
                 logger = MiruCoreLogger,
                 engine = engine,
                 gate = gate,
-                // A non-streaming LLM answer arrives in one silent read: the
-                // plugin default of 10s cut every chapter that took longer,
-                // leaving only "Network" failures. withProviderTimeout still
-                // bounds the whole call.
-                socketTimeoutMillis = 180_000,
+                // A non-streaming LLM answer arrives in one silent read: match
+                // the user timeout slider ceiling (600s) so high-reasoning runs
+                // are not cut short before withProviderTimeout fires.
+                socketTimeoutMillis = 600_000,
             ),
             sourceId = SOURCE_ID,
             // One transport guard covers batch, metadata, title and detection:
@@ -96,7 +97,17 @@ class TranslationGraph(context: Context, gate: CfGate, engine: HttpClientEngine)
                     TranslationManagerImpl(
                         http = http,
                         configs = resolveProviderConfigs(snapshot),
-                    ).also { cached = Cached(snapshot, it) }
+                    ).also {
+                        cached = Cached(snapshot, it)
+                        MiruLog.event(
+                            "translation",
+                            "manager-rebuild",
+                            "geminiEffort" to sanitizeReasoningEffortForLog(snapshot.geminiReasoningEffort),
+                            "openAiEffort" to sanitizeReasoningEffortForLog(snapshot.openAiReasoningEffort),
+                            "compatibleEffort" to sanitizeReasoningEffortForLog(snapshot.openAiCompatibleReasoningEffort),
+                            "anthropicEffort" to sanitizeReasoningEffortForLog(snapshot.anthropicReasoningEffort),
+                        )
+                    }
                 }
             }
         }
@@ -116,14 +127,18 @@ private fun settingsSnapshot() = TranslationSettingsSnapshot(
     googlePaKeys = AppSettings.googlePaKeys,
     geminiKeys = AppSettings.geminiKeys,
     geminiModel = AppSettings.geminiModel,
+    geminiReasoningEffort = AppSettings.geminiReasoningEffort,
     openAiKeys = AppSettings.openAiKeys,
     openAiModel = AppSettings.openAiModel,
     openAiBaseUrl = AppSettings.openAiBaseUrl,
+    openAiReasoningEffort = AppSettings.openAiReasoningEffort,
     openAiCompatibleKeys = AppSettings.openAiCompatibleKeys,
     openAiCompatibleModel = AppSettings.openAiCompatibleModel,
     openAiCompatibleBaseUrl = AppSettings.openAiCompatibleBaseUrl,
+    openAiCompatibleReasoningEffort = AppSettings.openAiCompatibleReasoningEffort,
     anthropicKeys = AppSettings.anthropicKeys,
     anthropicModel = AppSettings.anthropicModel,
+    anthropicReasoningEffort = AppSettings.anthropicReasoningEffort,
     deeplKeys = AppSettings.deeplKeys,
     yandexCloudKeys = AppSettings.yandexCloudKeys,
     yandexCloudFolderId = AppSettings.yandexCloudFolderId,

@@ -446,6 +446,55 @@ class DownloadTranslationRunnerTest {
     }
 
     @Test
+    fun `chapterTimeoutProvider is evaluated dynamically in download runner`() = runTest {
+        var currentTimeout = kotlin.time.Duration.parse("50ms")
+        val (store, files, _) = setup()
+        store.addRow(1L, DownloadTranslationQueue.STATUS_PENDING)
+        addDownloadedBody(store, files, 1L)
+        val slowEngine = object : dev.mirutime.app.features.translation.domain.TranslationEngine {
+            override suspend fun translateChapter(
+                request: dev.mirutime.app.features.translation.domain.TranslationRequest,
+            ): dev.mirutime.core.api.Outcome<dev.mirutime.app.features.translation.domain.ChapterTranslationResult> {
+                kotlinx.coroutines.delay(150L)
+                return dev.mirutime.core.api.Outcome.Ok(
+                    dev.mirutime.app.features.translation.domain.ChapterTranslationResult(
+                        translations = request.units.associate { it.id.toInt() to "ok:${it.text}" },
+                        provider = request.provider,
+                        model = "fake",
+                    ),
+                )
+            }
+
+            override suspend fun translateMetadata(
+                request: dev.mirutime.app.features.translation.domain.MetadataRequest,
+            ) = error("unused")
+        }
+        val dynamicRunner = DownloadTranslationRunner(
+            store = store,
+            engine = slowEngine,
+            cache = FakeTranslationCache(store),
+            files = files,
+            configFor = { config },
+            now = { 20L },
+            chapterDelayMs = { 0L },
+            sleep = { },
+            chapterTimeout = kotlin.time.Duration.parse("50ms"),
+            chapterTimeoutProvider = { currentTimeout },
+        )
+
+        val timedOut = dynamicRunner.run(1, 1)
+        assertEquals(0, timedOut.translated)
+
+        // Reset the row to PENDING and raise the dynamic timeout; the runner must honor it.
+        val row = store.rows.single()
+        store.rows[0] = row.copy(status = DownloadTranslationQueue.STATUS_PENDING)
+        currentTimeout = kotlin.time.Duration.parse("500ms")
+
+        val succeeded = dynamicRunner.run(1, 2)
+        assertEquals(1, succeeded.translated)
+    }
+
+    @Test
     fun `cancellation after row deletion does not resurrect row`() = runTest {
         val (store, files, engine) = setup()
         store.addRow(1L, DownloadTranslationQueue.STATUS_PENDING)

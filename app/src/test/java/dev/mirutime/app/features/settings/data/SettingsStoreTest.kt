@@ -8,6 +8,7 @@ import dev.mirutime.core.text.RegexRule
 import dev.mirutime.core.text.RegexRuleScope
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -122,14 +123,18 @@ class SettingsStoreTest {
             googlePaKeys = "google-key",
             geminiKeys = "gemini-key",
             geminiModel = "gemma-4-31b-it",
+            geminiReasoningEffort = "low",
             openAiKeys = "openai-key",
             openAiModel = "gpt-4o",
             openAiBaseUrl = "https://proxy.example",
+            openAiReasoningEffort = "high",
             openAiCompatibleKeys = "compatible-key",
             openAiCompatibleModel = "local-model",
             openAiCompatibleBaseUrl = "http://localhost:8080/v1",
+            openAiCompatibleReasoningEffort = "medium",
             anthropicKeys = "anthropic-key",
             anthropicModel = "claude-test",
+            anthropicReasoningEffort = "off",
             deeplKeys = "deepl-key",
             yandexCloudKeys = "yandex-key",
             yandexCloudFolderId = "folder-42",
@@ -243,7 +248,45 @@ class SettingsStoreTest {
             loaded.novelRegexApplyTo.getValue("https://example.com/novel"),
         )
         assertEquals(200L, loaded.nextRuleId)
+        assertEquals("low", loaded.geminiReasoningEffort)
+        assertEquals("high", loaded.openAiReasoningEffort)
+        assertEquals("medium", loaded.openAiCompatibleReasoningEffort)
+        assertEquals("off", loaded.anthropicReasoningEffort)
         assertFalse(loaded.toString().contains("fake://"))
+    }
+
+    @Test
+    fun legacyBackupJsonWithoutReasoningEffortDefaultsToEmpty() {
+        val json = Json { ignoreUnknownKeys = true }
+        val decoded = json.decodeFromString(
+            PersistedSettings.serializer(),
+            """{"provider":"GEMINI","geminiModel":"gemini-3.5-flash-lite"}""",
+        )
+        assertEquals("", decoded.geminiReasoningEffort)
+        assertEquals("", decoded.openAiReasoningEffort)
+        assertEquals("", decoded.openAiCompatibleReasoningEffort)
+        assertEquals("", decoded.anthropicReasoningEffort)
+    }
+
+    @Test
+    fun reasoningEffortLogSanitizerAndToStringRedactArbitraryValues() {
+        assertEquals("default", sanitizeReasoningEffortForLog("   "))
+        assertEquals("low", sanitizeReasoningEffortForLog(" LOW "))
+        assertEquals("numeric", sanitizeReasoningEffortForLog("1024"))
+        assertEquals("custom", sanitizeReasoningEffortForLog("sk-secret-123"))
+
+        val crafted = PersistedSettings(
+            geminiReasoningEffort = "sk-secret-gemini",
+            openAiReasoningEffort = "AIzaSecretOpenAi",
+            openAiCompatibleReasoningEffort = "2048",
+            anthropicReasoningEffort = "off",
+        ).toString()
+        assertFalse(crafted.contains("sk-secret-gemini"))
+        assertFalse(crafted.contains("AIzaSecretOpenAi"))
+        assertTrue(crafted.contains("geminiEffort=custom"))
+        assertTrue(crafted.contains("openAiEffort=custom"))
+        assertTrue(crafted.contains("compatibleEffort=numeric"))
+        assertTrue(crafted.contains("anthropicEffort=off"))
     }
 
     @Test

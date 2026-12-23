@@ -23,25 +23,46 @@ internal fun cappedMaxChars(configured: Int?, hardLimit: Int): Int {
     return configured?.takeIf { it > 0 }?.coerceAtMost(hardLimit) ?: hardLimit
 }
 
+internal fun normalizeReasoningEffort(raw: String?): String? =
+    raw?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+
+internal fun isActiveReasoning(effort: String?): Boolean =
+    effort != null && effort != "none" && effort != "off"
+
 /**
  * Character budget for an LLM request. An explicit positive [configured] value wins;
  * otherwise the provider output limit is converted to target-language characters.
  * CJK output is denser per token, so it gets a smaller budget than Latin output.
+ * When reasoning/thinking is active, headroom is reserved out of the output budget.
  */
 internal fun llmMaxChars(
     configured: Int?,
     maxOutputTokens: Int?,
     defaultMaxOutputTokens: Int,
     target: LanguageCode?,
+    reasoningEffort: String? = null,
+    reservedReasoningTokens: Int? = null,
 ): Int {
     configured?.takeIf { it > 0 }?.let { return it }
     val effectiveMaxOutput = maxOutputTokens?.takeIf { it > 0 } ?: defaultMaxOutputTokens
+    val visibleMaxOutput = if (reservedReasoningTokens != null && reservedReasoningTokens > 0) {
+        (effectiveMaxOutput - reservedReasoningTokens).coerceAtLeast(1)
+    } else {
+        when (normalizeReasoningEffort(reasoningEffort)) {
+            null, "none", "off" -> effectiveMaxOutput
+            "minimal" -> floor(effectiveMaxOutput * 0.85).toInt().coerceAtLeast(1)
+            "low" -> floor(effectiveMaxOutput * 0.75).toInt().coerceAtLeast(1)
+            "medium" -> floor(effectiveMaxOutput * 0.55).toInt().coerceAtLeast(1)
+            "high", "xhigh", "max" -> floor(effectiveMaxOutput * 0.35).toInt().coerceAtLeast(1)
+            else -> floor(effectiveMaxOutput * 0.65).toInt().coerceAtLeast(1)
+        }
+    }
     val charsPerToken = when (target?.value?.substringBefore('-')?.lowercase()) {
         null -> 2.0
         "zh", "ja", "ko" -> 0.5
         else -> 3.5
     }
-    return floor(effectiveMaxOutput * charsPerToken / 1.3 * 0.8)
+    return floor(visibleMaxOutput * charsPerToken / 1.3 * 0.8)
         .toInt()
         .coerceAtLeast(256)
 }
