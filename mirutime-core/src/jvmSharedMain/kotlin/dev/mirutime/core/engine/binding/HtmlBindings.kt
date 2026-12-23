@@ -199,26 +199,22 @@ object HtmlBindings {
 
     // ── html_text: NoveLA TextExtractor parity ───────────────────────────────
     // NoveLA's html_text (LuaSourceLoader.HtmlTextFunction -> TextExtractor)
-    // separates paragraphs with "\n\n" and <br> with a single "\n"; Ksoup's own
-    // text() joins every node with a space, which collapses a chapter into ONE
-    // line. Corpus cleanup regexes are line-oriented (content.standardTransforms
-    // strips watermark lines with ".*?\n" and credit lines with "^...$" under
-    // (?m)); without separators they never match — or worse, the heading regex
-    // "А[^\n\r]*" swallows the whole chapter and the text comes back empty.
-    // ceiling: NoveLA also rewrites <img> to a BookTextMapper XML placeholder;
-    // that reader-side path is not ported yet (see LocalBook.kt), so images
-    // contribute no text here.
+    // separates paragraphs with "\n\n", <br> with a single "\n", and preserves
+    // <img> tags as inline XML placeholders so novel illustrations and
+    // image-only chapters survive extraction.
     private fun extractText(node: Node?): String {
         val children = node?.childNodes() ?: return ""
         if (children.isEmpty()) return ""
         return children.joinToString("") { child ->
-            when (child.nodeName()) {
-                "p" -> paragraphText(child)
-                "br" -> "\n"
-                "hr" -> "\n\n"
+            when {
+                child.nodeName().equals("p", ignoreCase = true) -> paragraphText(child)
+                child.nodeName().equals("br", ignoreCase = true) -> "\n"
+                child.nodeName().equals("hr", ignoreCase = true) -> "\n\n"
+                child.nodeName().equals("img", ignoreCase = true) -> imagePlaceholder(child)
                 // Top level: a bare text node carries no trailing separator
                 // (NoveLA TextExtractor.get).
-                else -> if (child is TextNode) child.text().trim() else nestedText(child)
+                child is TextNode -> child.text().trim()
+                else -> nestedText(child)
             }
         }
     }
@@ -229,16 +225,16 @@ object HtmlBindings {
         val children = node.childNodes()
         if (children.isEmpty()) return ""
         return children.joinToString("") { child ->
-            when (child.nodeName()) {
-                "p" -> paragraphText(child)
-                "br" -> "\n"
-                "hr" -> "\n\n"
-                else -> if (child is TextNode) {
+            when {
+                child.nodeName().equals("p", ignoreCase = true) -> paragraphText(child)
+                child.nodeName().equals("br", ignoreCase = true) -> "\n"
+                child.nodeName().equals("hr", ignoreCase = true) -> "\n\n"
+                child.nodeName().equals("img", ignoreCase = true) -> imagePlaceholder(child)
+                child is TextNode -> {
                     val text = child.text().trim()
                     if (text.isEmpty()) "" else text + "\n\n"
-                } else {
-                    nestedText(child)
                 }
+                else -> nestedText(child)
             }
         }
     }
@@ -246,9 +242,11 @@ object HtmlBindings {
     // NoveLA getPTraverse: <p> content, trimmed, then a paragraph break.
     private fun paragraphText(node: Node): String {
         val inner = node.childNodes().joinToString("") { child ->
-            when (child.nodeName()) {
-                "br" -> "\n"
-                else -> if (child is TextNode) child.text() else innerTraverse(child)
+            when {
+                child.nodeName().equals("br", ignoreCase = true) -> "\n"
+                child.nodeName().equals("img", ignoreCase = true) -> imagePlaceholder(child)
+                child is TextNode -> child.text()
+                else -> innerTraverse(child)
             }
         }.trim()
         return if (inner.isEmpty()) "" else inner + "\n\n"
@@ -256,11 +254,54 @@ object HtmlBindings {
 
     private fun innerTraverse(node: Node): String =
         node.childNodes().joinToString("") { child ->
-            when (child.nodeName()) {
-                "br" -> "\n"
-                else -> if (child is TextNode) child.text() else innerTraverse(child)
+            when {
+                child.nodeName().equals("br", ignoreCase = true) -> "\n"
+                child.nodeName().equals("img", ignoreCase = true) -> imagePlaceholder(child)
+                child is TextNode -> child.text()
+                else -> innerTraverse(child)
             }
         }
+
+    // Preserve <img> nodes (including lazy-loading attributes when src is
+    // empty or an inline SVG placeholder) so mixed chapters keep their
+    // illustrations and image-only chapters never collapse to "".
+    private fun imagePlaceholder(node: Node): String {
+        val element = node as? com.fleeksoft.ksoup.nodes.Element ?: return ""
+        val src = imageSrcOf(element) ?: return ""
+        val safeSrc = src
+            .replace("&", "&amp;")
+            .replace("\"", "%22")
+            .replace("<", "%3C")
+            .replace(">", "%3E")
+        val alt = element.attr("alt").trim()
+        val tag = if (alt.isNotEmpty()) {
+            val safeAlt = alt
+                .replace("&", "&amp;")
+                .replace("\"", "&quot;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+            """<img src="$safeSrc" alt="$safeAlt"/>"""
+        } else {
+            """<img src="$safeSrc"/>"""
+        }
+        return "\n\n$tag\n\n"
+    }
+
+    private fun imageSrcOf(element: com.fleeksoft.ksoup.nodes.Element): String? {
+        val primary = element.attr("src").trim()
+        if (primary.isNotEmpty() && !primary.startsWith("data:image/svg", ignoreCase = true)) {
+            return primary
+        }
+        for (attr in LAZY_IMAGE_ATTRS) {
+            val candidate = element.attr(attr).trim()
+            if (candidate.isNotEmpty() && !candidate.startsWith("data:image/svg", ignoreCase = true)) {
+                return candidate
+            }
+        }
+        return null
+    }
+
+    private val LAZY_IMAGE_ATTRS = listOf("data-src", "data-original", "data-lazy-src", "data-actualsrc")
 }
 
 // One element-table factory per Lua session: every element table shares a

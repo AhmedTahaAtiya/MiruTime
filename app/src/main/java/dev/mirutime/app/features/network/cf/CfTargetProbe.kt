@@ -1,5 +1,6 @@
 package dev.mirutime.app.features.network.cf
 
+import dev.mirutime.core.network.cf.CfOptions
 import dev.mirutime.core.network.cf.CloudflareDetector
 import dev.mirutime.core.network.security.isTransportAllowed
 import java.io.ByteArrayOutputStream
@@ -29,6 +30,7 @@ fun interface ProbeHttp {
 class HttpCfProbe(
     private val http: ProbeHttp,
     private val detector: CloudflareDetector = CloudflareDetector(),
+    private val cfOptionsForHost: (String) -> CfOptions? = { null },
 ) : CfTargetProbe {
 
     override suspend fun isClear(
@@ -68,7 +70,7 @@ class HttpCfProbe(
             return !detector.isChallenge(
                 status = response.status,
                 body = response.body,
-                cfOptions = null,
+                cfOptions = hostOf(current)?.let(cfOptionsForHost),
                 serverHeader = response.serverHeader,
                 cfMitigatedHeader = response.cfMitigatedHeader,
                 requestUrl = current,

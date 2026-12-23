@@ -27,11 +27,14 @@ object ImageCacheConfig {
     // would otherwise outlive every retry.
     fun isCacheableStatus(code: Int): Boolean = code in 200..299
 
-    // text/* is usually a CDN block/error page; AVIF may be undecodable on the
-    // device. Neither is a usable cover, so neither belongs in the image cache.
+    // Only real image bodies (or unknown Content-Type) belong in the cache;
+    // HTML/text/JSON/XML error pages and AVIF (may be undecodable) must never
+    // poison the image cache across retries.
     fun isCacheableContentType(contentType: String?): Boolean {
-        val type = contentType?.substringBefore(';')?.trim() ?: return true
-        return !type.startsWith("text/", ignoreCase = true) &&
-            !type.equals("image/avif", ignoreCase = true)
+        val type = contentType?.substringBefore(';')?.trim()?.lowercase() ?: return true
+        if (type.isEmpty()) return true
+        if (type == "image/avif") return false
+        if (type.startsWith("image/")) return true
+        return type == "application/octet-stream"
     }
 }

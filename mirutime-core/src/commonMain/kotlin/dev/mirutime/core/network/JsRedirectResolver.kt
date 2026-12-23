@@ -65,11 +65,14 @@ object JsRedirectResolver {
     }
 
     // A JS redirect wrapper is a small page with almost no visible text (the
-    // rest is the script itself). A real content page is both larger and has
-    // real text, so an inline `location =` there is not a navigation.
-    // ceiling: size/text thresholds — a huge "loading" page would be missed.
+    // rest is the script itself). Image-only chapters also have almost no
+    // visible text after tag stripping, so never treat a page carrying content
+    // images or <article>/<main> markers as a redirect wrapper.
     private fun looksLikeNavigationWrapper(html: String): Boolean {
         if (html.length > MAX_WRAPPER_CHARS) return false
+        if (CONTENT_IMG_TAG.containsMatchIn(html) || CONTENT_CONTAINER_TAG.containsMatchIn(html)) {
+            return false
+        }
         val visible = html
             .replace(TAG, " ")
             .replace(WHITESPACE, " ")
@@ -145,6 +148,14 @@ object JsRedirectResolver {
 
     private val TAG = Regex("<[^>]+>")
     private val WHITESPACE = Regex("""\s+""")
+    private val CONTENT_IMG_TAG = Regex(
+        """<img\b[^>]*\b(?:src|data-src|data-original|data-lazy-src|data-actualsrc)\s*=""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val CONTENT_CONTAINER_TAG = Regex(
+        """<(?:article|main)\b""",
+        RegexOption.IGNORE_CASE,
+    )
     private const val MAX_WRAPPER_CHARS = 24_000
     private const val MAX_WRAPPER_TEXT_CHARS = 2_000
 }

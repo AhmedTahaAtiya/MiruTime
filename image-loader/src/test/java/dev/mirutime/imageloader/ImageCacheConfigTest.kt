@@ -38,9 +38,12 @@ class ImageCacheConfigTest {
     }
 
     @Test
-    fun `text and avif bodies are not cacheable`() {
+    fun `text json xml and avif bodies are not cacheable`() {
         assertFalse(ImageCacheConfig.isCacheableContentType("text/html; charset=utf-8"))
         assertFalse(ImageCacheConfig.isCacheableContentType("TEXT/PLAIN"))
+        assertFalse(ImageCacheConfig.isCacheableContentType("application/json"))
+        assertFalse(ImageCacheConfig.isCacheableContentType("application/xhtml+xml"))
+        assertFalse(ImageCacheConfig.isCacheableContentType("application/xml"))
         assertFalse(ImageCacheConfig.isCacheableContentType("image/avif"))
     }
 
@@ -48,6 +51,7 @@ class ImageCacheConfigTest {
     fun `real image content types are cacheable`() {
         assertTrue(ImageCacheConfig.isCacheableContentType("image/webp"))
         assertTrue(ImageCacheConfig.isCacheableContentType("image/jpeg; q=1"))
+        assertTrue(ImageCacheConfig.isCacheableContentType("application/octet-stream"))
         assertTrue(ImageCacheConfig.isCacheableContentType(null))
     }
 }

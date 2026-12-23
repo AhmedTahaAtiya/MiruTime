@@ -195,6 +195,22 @@ class EpubExporterTest {
     }
 
     @Test
+    fun `image-only novel chapter embeds image bytes into epub`() {
+        val entries = unzipRaw(
+            exportStreamingToBytes(
+                totalChapters = 1,
+                chapterLoader = { _, _ ->
+                    listOf("Illustration" to """<p><img src="https://cdn.site/only.jpg"/></p>""")
+                },
+                imageByteLoader = { if (it == "https://cdn.site/only.jpg") jpeg else null },
+            ),
+        )
+        assertTrue(entries.containsKey("OEBPS/images/chapter-001-img-0.jpg"))
+        val chapter = entries.getValue("OEBPS/chapter-001.xhtml").toString(Charsets.UTF_8)
+        assertTrue(chapter.contains("""<img src="images/chapter-001-img-0.jpg" alt=""/>"""))
+    }
+
+    @Test
     fun `image bytes are embedded and manifest updated`() {
         val entries = unzipRaw(
             exportStreamingToBytes(

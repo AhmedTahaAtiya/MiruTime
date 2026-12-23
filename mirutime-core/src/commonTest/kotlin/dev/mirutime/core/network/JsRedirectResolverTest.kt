@@ -127,6 +127,17 @@ class JsRedirectResolverTest {
     }
 
     @Test
+    fun `image-only chapter page with inline location is not a redirect`() {
+        val html = """
+            <html><body>
+              <div id="reader"><img src="https://cdn.site/page-1.jpg"/><img src="https://cdn.site/page-2.jpg"/></div>
+              <script>function next(){ window.location.href = "https://example.com/login"; }</script>
+            </body></html>
+        """.trimIndent()
+        assertNull(JsRedirectResolver.resolveRedirectUrl(html, "https://example.com/chapter/1"))
+    }
+
+    @Test
     fun `unicode escaped query separator is decoded on wrapper redirect`() {
         val html = """<html><body><script>window.location.href = "https://other.com/x?a=1\u0026b=2";</script></body></html>"""
         assertEquals(

@@ -234,7 +234,10 @@ class PluginGraph(
     // Exposed inside the app module for the notification "Open source" bridge.
     internal val cfSolver: AndroidCfChallengeSolver = AndroidCfChallengeSolver(
         context = context.applicationContext,
-        probe = HttpCfProbe(UrlConnectionProbeHttp()),
+        probe = HttpCfProbe(
+            http = UrlConnectionProbeHttp(),
+            cfOptionsForHost = { host -> hostOptions.cfOptions(normalizeImageHost(host)) },
+        ),
         enabled = { AppSettings.cloudflareBypass },
         gate = cfGate,
     )
@@ -1069,10 +1072,18 @@ class PluginGraph(
         timeoutMs: Long = COVER_FETCH_TIMEOUT_MS,
     ): FetchedImage = withContext(Dispatchers.IO) {
         try {
+            val requestHeaders = if (headers.keys.any { it.equals("Accept", ignoreCase = true) }) {
+                headers
+            } else {
+                LinkedHashMap<String, String>(headers.size + 1).apply {
+                    putAll(headers)
+                    put("Accept", DEFAULT_IMAGE_ACCEPT)
+                }
+            }
             val response = imageClient.get(
                 sourceId,
                 url,
-                headers,
+                requestHeaders,
                 // One attempt inside ten seconds: a cover is not worth the
                 // status ladder, and a dead CDN must not hold the grid.
                 timeoutMs = timeoutMs,
@@ -1351,6 +1362,7 @@ internal const val REPO_FAILURE_KEY = "<repo>"
 private const val TIMEOUT_MS = 30_000L
 // Covers/pages: short budget, one attempt (see fetchImage).
 private const val COVER_FETCH_TIMEOUT_MS = 10_000L
+private const val DEFAULT_IMAGE_ACCEPT = "image/webp,image/apng,image/jpeg,image/png,image/*,*/*;q=0.8"
 private const val MAX_BYTES = 5L * 1024 * 1024
 // Image bodies only: a cover at this size is far past any real page asset.
 private const val MAX_IMAGE_BYTES = 16L * 1024 * 1024

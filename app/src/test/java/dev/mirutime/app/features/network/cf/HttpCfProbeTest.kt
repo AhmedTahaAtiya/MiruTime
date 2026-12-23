@@ -94,6 +94,23 @@ class HttpCfProbeTest {
     }
 
     @Test
+    fun `probe respects per-host cfOptions whitelist and ignoreMarkers`() = runTestProbe {
+        val body = "<html><body>cf-wrapper benign content</body></html>"
+        val http = FakeHttp(target to ProbeResponse(200, body))
+        val customProbe = HttpCfProbe(
+            http = http,
+            cfOptionsForHost = { host ->
+                if (host == "example.com") {
+                    dev.mirutime.core.network.cf.CfOptions(ignoreMarkers = listOf("cf-wrapper"))
+                } else {
+                    null
+                }
+            },
+        )
+        assertTrue(customProbe.isClear(target, mapOf("cf_clearance" to "abc"), "UA"))
+    }
+
+    @Test
     fun `transport failure is not a clearance`() = runTestProbe {
         val http = FakeHttp()
         assertFalse(probe(http).isClear(target, mapOf("cf_clearance" to "abc"), "UA"))

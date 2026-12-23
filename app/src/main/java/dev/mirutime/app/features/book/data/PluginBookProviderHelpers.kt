@@ -212,6 +212,38 @@ internal fun mangaPagesHtml(pageUrls: List<String>): String? {
     }
 }
 
+private val HTML_IMG_TAG_REGEX = Regex("(?is)<img\\b[^>]*>")
+private val HTML_SRC_ATTR_REGEX = Regex("(?is)\\bsrc\\s*=\\s*(?:[\"']([^\"']*)[\"']|([^\\s>]+))")
+private val HTML_LAZY_SRC_ATTR_REGEX = Regex(
+    "(?is)\\b(?:data-src|data-original|data-lazy-src|data-actualsrc)\\s*=\\s*(?:[\"']([^\"']*)[\"']|([^\\s>]+))",
+)
+
+internal fun extractHtmlImageUrls(html: String, chapterUrl: String): List<String> =
+    HTML_IMG_TAG_REGEX.findAll(html)
+        .mapNotNull { tagMatch ->
+            val tag = tagMatch.value
+            val primary = HTML_SRC_ATTR_REGEX.find(tag)?.let {
+                (it.groupValues[1].ifEmpty { it.groupValues[2] }).replace("&amp;", "&").trim()
+            }.orEmpty()
+            val candidate = if (primary.isNotEmpty() && !primary.startsWith("data:image/svg", ignoreCase = true)) {
+                primary
+            } else {
+                HTML_LAZY_SRC_ATTR_REGEX.findAll(tag)
+                    .map { (it.groupValues[1].ifEmpty { it.groupValues[2] }).replace("&amp;", "&").trim() }
+                    .firstOrNull { it.isNotEmpty() && !it.startsWith("data:image/svg", ignoreCase = true) }
+                    .orEmpty()
+            }
+            candidate.takeIf {
+                it.startsWith("http://", ignoreCase = true) ||
+                    it.startsWith("https://", ignoreCase = true) ||
+                    it.startsWith("//") ||
+                    (it.isNotEmpty() && !it.contains(':'))
+            }
+        }
+        .mapNotNull { raw -> resolveCoverUrl(raw, chapterUrl) }
+        .distinct()
+        .toList()
+
 internal fun metadataHash(meta: BookMeta): String {
     val payload = listOf(
         meta.title,

@@ -385,4 +385,25 @@ class HtmlBindingsTest {
         check(r.error == null) { r.error!! }
         check(r.data == dev.mirutime.core.engine.LuaData.LuaNum(1.0)) { r.data.toString() }
     }
+
+    @Test
+    fun `html_text preserves img tags across mixed image-only and lazy-loading chapters`() {
+        val r = eval(
+            """
+            function main()
+              local mixed = html_parse('<div><p>Intro</p><p><img src="https://cdn.site/1.jpg?a=1&amp;b=2" alt="Art"/></p><p>Outro</p></div>')
+              local lazy = html_parse('<div><img src="data:image/svg+xml;base64,abc" data-src="https://cdn.site/2.webp"/></div>')
+              return html_text(mixed.body) .. "|||" .. html_text(lazy.body)
+            end
+            """.trimIndent()
+        )
+        check(r.error == null) { r.error!! }
+        val text = (r.data as dev.mirutime.core.engine.LuaData.LuaStr).value
+        val parts = text.split("|||")
+        check(parts[0].contains("Intro")) { parts[0] }
+        check(parts[0].contains("""<img src="https://cdn.site/1.jpg?a=1&amp;b=2" alt="Art"/>""")) { parts[0] }
+        check(parts[0].contains("Outro")) { parts[0] }
+        check(parts[1].contains("""<img src="https://cdn.site/2.webp"/>""")) { parts[1] }
+        check(!parts[1].contains("data:image/svg")) { parts[1] }
+    }
 }
