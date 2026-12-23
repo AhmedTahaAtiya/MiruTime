@@ -215,9 +215,10 @@ internal class CatalogSession(
 }
 
 /**
- * Process-wide session cache, one per source+filters. Only the visible session
- * survives a membership change; hidden ones are closed so the next visit
- * re-reads badges instead of replaying a stale snapshot.
+ * Process-wide session cache, one per source+filters. On a library membership
+ * change, inactive OPDS and local sessions are closed so deleted/imported
+ * identities reload cleanly; inactive plugin sessions survive with their
+ * loaded pages and saved scroll position.
  */
 internal class CatalogSessionRegistry(
     private val page: suspend (sourceId: String, filters: CatalogFilters, page: Int) -> CatalogPage,
@@ -268,11 +269,21 @@ internal class CatalogSessionRegistry(
         return session
     }
 
-    fun invalidateAll() {
+    /**
+     * Drops inactive OPDS and local catalogue sessions on a library membership
+     * change (local entries change identity between `local://` and
+     * `local-file://` on import/delete). Plugin sessions keep their loaded pages
+     * and saved scroll position; SourceCatalogScreen refreshes their DB badges
+     * in place via `provider.withMembership(loaded)` on return.
+     */
+    fun invalidateNonPluginSessions() {
         val iterator = sessions.entries.iterator()
         while (iterator.hasNext()) {
             val entry = iterator.next()
-            if (!entry.value.state.value.active) {
+            val id = entry.key.sourceId
+            if (!entry.value.state.value.active &&
+                (OpdsSources.catalogIdOf(id) != null || LocalSources.isLocal(id))
+            ) {
                 entry.value.close()
                 iterator.remove()
             }

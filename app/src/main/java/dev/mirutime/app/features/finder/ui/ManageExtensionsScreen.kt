@@ -866,6 +866,7 @@ fun ManageExtensionsScreen(
         PluginTranslationSheet(
             pluginId = plugin.id,
             name = plugin.name,
+            manga = plugin.type == ContentType.Manga,
             onClose = { translationFor = null },
         )
     }

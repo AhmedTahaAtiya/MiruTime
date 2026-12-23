@@ -379,18 +379,21 @@ fun GlobalSearchScreen(
         }
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(MiruSize.Gap),
-        contentPadding = PaddingValues(
-            start = MiruSize.ScreenPad,
-            end = MiruSize.ScreenPad,
-            top = contentPadding.calculateTopPadding() + MiruSpace.Xs,
-            bottom = contentPadding.calculateBottomPadding() + MiruSpace.L,
-        ),
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = contentPadding.calculateTopPadding()),
     ) {
-        item(key = "search-scope") {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = MiruSize.ScreenPad,
+                    end = MiruSize.ScreenPad,
+                    top = MiruSpace.Xs,
+                    bottom = MiruSpace.Xxs,
+                ),
+        ) {
             MiruCard(contentPadding = PaddingValues(0.dp)) {
                 Box(modifier = Modifier.padding(MiruSpace.S)) {
                     MiruSearchBar(
@@ -432,6 +435,19 @@ fun GlobalSearchScreen(
                 }
             }
         }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(MiruSize.Gap),
+            contentPadding = PaddingValues(
+                start = MiruSize.ScreenPad,
+                end = MiruSize.ScreenPad,
+                top = MiruSpace.Xs,
+                bottom = contentPadding.calculateBottomPadding() + MiruSpace.L,
+            ),
+        ) {
 
         val query = submitted
         if (query == null) {
@@ -574,6 +590,7 @@ fun GlobalSearchScreen(
                 }
             }
         }
+    }
     }
 }
 

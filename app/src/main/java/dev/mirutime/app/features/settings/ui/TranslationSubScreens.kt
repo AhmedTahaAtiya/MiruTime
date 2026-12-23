@@ -2,6 +2,8 @@
 
 package dev.mirutime.app.features.settings.ui
 
+import dev.mirutime.app.features.library.domain.ContentType
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -289,6 +291,7 @@ fun PluginTranslationScreen(
         PluginTranslationSheet(
             pluginId = source.id,
             name = source.name,
+            manga = source.type == ContentType.Manga,
             onClose = { editing = null },
         )
     }
@@ -370,9 +373,15 @@ private enum class PluginPick { Source, Target }
 // Full per-plugin translation editor. The editor
 // itself is shared with the per-novel sheet and the book page.
 @Composable
-fun PluginTranslationSheet(pluginId: String, name: String, onClose: () -> Unit) {
+fun PluginTranslationSheet(
+    pluginId: String,
+    name: String,
+    onClose: () -> Unit,
+    manga: Boolean = false,
+) {
     val s = AppSettings
     var config by remember { mutableStateOf(s.pluginTranslation[pluginId] ?: TranslationConfig()) }
+    val showManga = manga && dev.mirutime.app.features.manga.MangaFeature.compiledIn()
 
     AppBottomSheet(
         title = name,
@@ -389,13 +398,24 @@ fun PluginTranslationSheet(pluginId: String, name: String, onClose: () -> Unit) 
     ) {
         TranslationConfigContent(
             config = config,
-            afterPair = {
-                SheetSection(
-                    title = stringResource(R.string.st_manga_title),
-                    initiallyExpanded = false,
-                ) {
-                    MangaTranslationSection(showPerformance = true)
+            afterPair = if (showManga) {
+                {
+                    SheetSection(
+                        title = stringResource(R.string.st_manga_title),
+                        initiallyExpanded = false,
+                    ) {
+                        MangaTranslationSection(showPerformance = true)
+                    }
                 }
+            } else {
+                null
+            },
+            sourceFilter = if (showManga) {
+                dev.mirutime.app.features.manga.MangaFeature
+                    .supportedSources(androidx.compose.ui.platform.LocalContext.current)
+                    .toSet()
+            } else {
+                null
             },
         ) { config = it }
     }

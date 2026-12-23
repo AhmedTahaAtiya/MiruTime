@@ -90,6 +90,8 @@ class MiruControlsContractTest {
         assertTrue(roundButton.contains("enabled = enabled"))
         assertTrue(roundButton.contains("busy = busy"))
         assertTrue(roundButton.contains("busyDescription = busyDescription"))
+        assertTrue(roundButton.contains("selected: Boolean? = null"))
+        assertTrue(roundButton.contains("selected = selected"))
     }
 
     @Test

@@ -31,6 +31,7 @@ fun LibraryCard(
     selected: Boolean = false,
     selectionMode: Boolean = false,
     onRetry: (suspend () -> String?)? = null,
+    onForceRetry: (suspend () -> String?)? = null,
     reloadKey: Any? = null,
     onLongPress: () -> Unit = {},
     badge: String? = null,
@@ -95,6 +96,7 @@ fun LibraryCard(
                 // only for a genuinely empty cover, never over loaded art.
                 showInitial = book.coverUrl.isNullOrBlank(),
                 onRetry = onRetry,
+                onForceRetry = onForceRetry,
                 reloadKey = reloadKey,
             )
         },

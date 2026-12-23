@@ -26,6 +26,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.UploadFile
@@ -112,6 +114,7 @@ import dev.mirutime.app.features.library.data.LibraryShelfSummary
 import dev.mirutime.app.features.library.data.expandGenreKeys
 import dev.mirutime.app.features.library.data.pruneMissing
 import dev.mirutime.app.features.library.data.sortAppliesToQuery
+import dev.mirutime.app.design.rememberPersistedBoolean
 import dev.mirutime.app.design.rememberPersistedEnum
 import dev.mirutime.app.design.rememberPersistedOptionalEnum
 import dev.mirutime.app.design.rememberPersistedStringSet
@@ -140,7 +143,7 @@ private enum class BulkAction { Delete, Move, Read, Unread }
 
 // Returning from a book/bulk action refreshes only the pages the user had
 // actually scrolled through, capped so a deep list never refetches all rows.
-private const val MaxReloadPages = 5
+private const val MaxReloadPages = 15
 
 // Library order: search first, shelf chips, mini-filters, last-read block, then
 // the grid. Full filter state lives here so the big sheet and the mini-filters
@@ -194,6 +197,8 @@ fun LibraryScreen(
     var genres by rememberPersistedStringSet("library.genres")
     var sort by rememberPersistedEnum("library.sort", LibrarySort.LastRead)
     var sortDir by rememberPersistedEnum("library.sortDir", SortDirection.Desc)
+    var showQuickFilters by rememberPersistedBoolean("library.showQuickFilters", false)
+    var showShelves by rememberPersistedBoolean("library.showShelves", false)
     // Layout and columns are shared with the catalogue grid and Settings ->
     // Library (BOOKS_LIST_LAYOUT_MODE / BOOKS_GRID_COLUMNS in AppSettings).
     val layout = if (AppSettings.listLayout == "list") LayoutMode.List else LayoutMode.Grid
@@ -205,6 +210,36 @@ fun LibraryScreen(
     // drives the dashboard rails and the catalog grid. List layout always
     // renders C (the file's horizontal variant).
     val cardStyle = AppSettings.cardStyle
+    val effectiveColumns = if (layout == LayoutMode.Grid && cardStyle != CardStyle.Horizontal) {
+        columns
+    } else {
+        1
+    }
+    val scrollSignature = remember(
+        layout,
+        effectiveColumns,
+        cardStyle,
+        selShelves,
+        selSources,
+        type,
+        genres,
+        sort,
+        sortDir,
+        appliedQuery,
+    ) {
+        LibraryScrollSignature(
+            listShape = "${layout.name}:$effectiveColumns:${cardStyle.name}",
+            filterKey = listOf(
+                selShelves.sorted().joinToString(","),
+                selSources.sorted().joinToString(","),
+                type?.name.orEmpty(),
+                genres.sorted().joinToString(","),
+                sort.name,
+                sortDir.name,
+                appliedQuery,
+            ).joinToString("|"),
+        )
+    }
 
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     var sourceSheetOpen by rememberSaveable { mutableStateOf(false) }
@@ -227,17 +262,45 @@ fun LibraryScreen(
 
     val listState = rememberLazyListState()
     var scrollRestoreDone by remember { mutableStateOf(false) }
-    // The list is rebuilt from keyset pages on every visit, so its own saved
-    // index is clamped to the skeleton slots before the rows come back. The
-    // position therefore lives outside the composition.
+    var leaving by remember { mutableStateOf(false) }
+    fun captureScroll(reason: String) {
+        if (!scrollRestoreDone && LibraryScrollMemory.index != null) return
+        if (pager.books.isEmpty() || pager.loadingFirst) return
+        LibraryScrollMemory.save(
+            index = listState.firstVisibleItemIndex,
+            offset = listState.firstVisibleItemScrollOffset,
+            signature = scrollSignature,
+        )
+        MiruLog.d(
+            "library",
+            "event=scroll-capture reason=$reason index=${LibraryScrollMemory.index} " +
+                "offset=${LibraryScrollMemory.offset} pages=${pager.pagesLoaded}",
+        )
+    }
+    // Keep the scroll position fresh while the list is stable so a reload
+    // during an exit transition can never overwrite it with a clamped index.
+    LaunchedEffect(listState, scrollSignature, pager.books.isNotEmpty(), pager.loadingFirst, scrollRestoreDone, leaving) {
+        if (leaving || !scrollRestoreDone || pager.loadingFirst || pager.books.isEmpty()) return@LaunchedEffect
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .distinctUntilChanged()
+            .collect { (index, offset) ->
+                if (!leaving && !pager.loadingFirst) {
+                    LibraryScrollMemory.save(index = index, offset = offset, signature = scrollSignature)
+                }
+            }
+    }
+    val currentScrollSignature by androidx.compose.runtime.rememberUpdatedState(scrollSignature)
     DisposableEffect(listState) {
         onDispose {
-            // A pending restore keeps its row: the top the user sees meanwhile
-            // is not where they left, and saving it would lose the position.
-            if (!scrollRestoreDone && LibraryScrollMemory.index != null) return@onDispose
-            if (pager.books.isNotEmpty()) {
-                LibraryScrollMemory.index = listState.firstVisibleItemIndex
-                LibraryScrollMemory.offset = listState.firstVisibleItemScrollOffset
+            if (!leaving) {
+                if (!scrollRestoreDone && LibraryScrollMemory.index != null) return@onDispose
+                if (pager.books.isNotEmpty() && !pager.loadingFirst) {
+                    LibraryScrollMemory.save(
+                        index = listState.firstVisibleItemIndex,
+                        offset = listState.firstVisibleItemScrollOffset,
+                        signature = currentScrollSignature,
+                    )
+                }
             }
         }
     }
@@ -276,16 +339,22 @@ fun LibraryScreen(
     }
 
     // One page-fetch loop for first load, retry and the post-mutation refresh;
-    // [generation] makes a stale response a no-op.
+    // [generation] makes a stale response a no-op. Pages are accumulated into a
+    // single batch and committed once so the list never shrinks down to page 1
+    // (which clamped LazyListState during exit transitions and refreshes).
     suspend fun loadPages(
         generation: Int,
         targetPages: Int,
         pageFilters: LibraryPageFilters,
     ) {
+        val requestedPages = targetPages.coerceIn(1, MaxReloadPages)
         var cursor: LibraryPageCursor? = null
         var loaded = 0
-        var first = true
-        while (loaded < targetPages) {
+        var lastSlice: dev.mirutime.app.features.library.data.LibraryPageSlice? = null
+        val accumulated = ArrayList<LibraryBook>(requestedPages * LibraryPageSize)
+        val seenKeys = HashSet<String>(requestedPages * LibraryPageSize)
+        var firstTotal: Int? = null
+        while (loaded < requestedPages) {
             val slice = try {
                 provider.libraryPage(
                     query = appliedQuery,
@@ -298,32 +367,52 @@ fun LibraryScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                MiruLog.w("library", "Library page failed", e)
+                MiruLog.w("library", "event=page-partial-error loaded=$loaded requested=$requestedPages", e)
                 if (generation == pager.generation) {
-                    pager = if (first) pager.failFirst(generation) else pager.failMore(generation)
+                    if (lastSlice == null) {
+                        pager = pager.failFirst(generation)
+                    } else {
+                        pager = pager.applyBatch(
+                            generation = generation,
+                            books = accumulated,
+                            cursor = lastSlice.nextCursor,
+                            hasMore = lastSlice.hasMore,
+                            total = lastSlice.total ?: firstTotal,
+                            pagesLoaded = loaded,
+                            moreError = true,
+                        )
+                    }
                 }
                 return
             }
             if (generation != pager.generation) return
-            if (first) {
-                pager = pager.applyFirst(generation, slice)
-                first = false
-                MiruLog.event(
-                    "library",
-                    "page",
-                    "queryLen" to appliedQuery.length,
-                    "loaded" to pager.books.size,
-                    "hasMore" to pager.hasMore,
-                    "total" to (pager.total ?: -1),
-                )
-            } else {
-                pager = pager.beginMore()
-                pager = pager.applyMore(generation, slice)
+            if (firstTotal == null) firstTotal = slice.total
+            slice.books.forEach { book ->
+                if (seenKeys.add(book.bookKey)) accumulated.add(book)
             }
+            lastSlice = slice
             loaded++
             cursor = slice.nextCursor ?: break
             if (!slice.hasMore) break
         }
+        val finalSlice = lastSlice ?: return
+        pager = pager.applyBatch(
+            generation = generation,
+            books = accumulated,
+            cursor = finalSlice.nextCursor,
+            hasMore = finalSlice.hasMore,
+            total = finalSlice.total ?: firstTotal,
+            pagesLoaded = loaded,
+        )
+        MiruLog.event(
+            "library",
+            "page",
+            "queryLen" to appliedQuery.length,
+            "loaded" to pager.books.size,
+            "pages" to pager.pagesLoaded,
+            "hasMore" to pager.hasMore,
+            "total" to (pager.total ?: -1),
+        )
     }
 
     fun requestFirstPage() {
@@ -420,7 +509,7 @@ fun LibraryScreen(
         // A retry after a failed first load must also cover a pending restore.
         val target = maxOf(
             pager.pagesLoaded,
-            restorePageCount(LibraryScrollMemory.index, columns),
+            restorePageCount(LibraryScrollMemory.indexIfMatches(scrollSignature), effectiveColumns),
         ).coerceIn(1, MaxReloadPages)
         pager = pager.beginFirst()
         val generation = pager.generation
@@ -431,6 +520,7 @@ fun LibraryScreen(
     // refreshes the pages already on screen instead of only page one.
     var revisionHandled by remember { mutableStateOf(false) }
     LaunchedEffect(provider, refreshKey) {
+        if (leaving) return@LaunchedEffect
         val refresh = revisionHandled
         val targetPages = if (refresh) pager.pagesLoaded.coerceIn(1, MaxReloadPages) else 0
         if (!refresh) metaLoaded = false
@@ -449,7 +539,7 @@ fun LibraryScreen(
             .getOrDefault(emptyList())
         metaLoaded = true
         revisionHandled = true
-        if (targetPages > 0) {
+        if (targetPages > 0 && !leaving) {
             pager = pager.beginFirst()
             val generation = pager.generation
             loadPages(generation, targetPages, filters)
@@ -576,7 +666,7 @@ fun LibraryScreen(
         // A restored row needs the pages under it back: the pager is keyset, so
         // the same page count is re-read, capped like a post-mutation refresh.
         val targetPages = if (firstPass) {
-            restorePageCount(LibraryScrollMemory.index, columns)
+            restorePageCount(LibraryScrollMemory.indexIfMatches(scrollSignature), effectiveColumns)
         } else {
             1
         }
@@ -607,34 +697,54 @@ fun LibraryScreen(
     // One shot per visit: scroll back to the row the user left. Keyed on the
     // pager so a deep index waits for the pages re-read above instead of
     // clamping to the bottom of the first page.
-    LaunchedEffect(pager.pagesLoaded, pager.hasMore, shown.size) {
+    LaunchedEffect(pager.pagesLoaded, pager.hasMore, pager.moreError, shown.size, pager.loadingFirst) {
         if (scrollRestoreDone) return@LaunchedEffect
-        val savedIndex = LibraryScrollMemory.index
+        val savedIndex = LibraryScrollMemory.indexIfMatches(scrollSignature)
         if (savedIndex == null) {
+            if (LibraryScrollMemory.index != null) {
+                MiruLog.d("library", "event=scroll-restore skip=signature-mismatch")
+                LibraryScrollMemory.clear()
+            }
             scrollRestoreDone = true
             return@LaunchedEffect
         }
-        if (!scrollRestoreReady(savedIndex, shown.size, pager.pagesLoaded, pager.hasMore, columns)) {
+        if (listState.isScrollInProgress) {
+            MiruLog.d("library", "event=scroll-restore skip=user-scroll")
+            scrollRestoreDone = true
+            LibraryScrollMemory.clear()
             return@LaunchedEffect
         }
-        // Claim the attempt before suspending: a key change must not queue a
-        // second scroll, while a cancelled wait keeps the saved row for the
-        // next visit.
-        scrollRestoreDone = true
+        if (pager.loadingFirst) return@LaunchedEffect
+        if (!scrollRestoreReady(savedIndex, shown.size, pager.pagesLoaded, pager.hasMore, effectiveColumns, pager.moreError)) {
+            return@LaunchedEffect
+        }
         val savedOffset = LibraryScrollMemory.offset
-        // Scrolling by index needs that many items laid out: the skeleton and
-        // the previous page both report items, but neither is where we go. A
-        // library that shrank with nothing more to load scrolls to its end.
+        // Wait for the restored rows to be laid out (never match the single-item
+        // skeleton frame, and never hang past MaxReloadPages).
+        val continueSlot = if (lastRead != null &&
+            AppSettings.libraryShowContinue &&
+            (selShelves.isEmpty() || "reading" in selShelves)
+        ) 1 else 0
+        val expectedRows = ((shown.size + effectiveColumns - 1) / effectiveColumns).coerceAtLeast(1) + continueSlot
         val total = snapshotFlow { listState.layoutInfo.totalItemsCount }
-            .first { it > savedIndex || (it > 0 && !pager.hasMore) }
+            .first { it >= expectedRows && it > 0 }
+        if (listState.isScrollInProgress) {
+            MiruLog.d("library", "event=scroll-restore skip=user-scroll-after-layout")
+            scrollRestoreDone = true
+            LibraryScrollMemory.clear()
+            return@LaunchedEffect
+        }
+        val clamped = clampRestoreIndex(savedIndex, total)
         MiruLog.event(
             "library",
             "scroll-restore",
             "index" to savedIndex,
+            "clamped" to clamped,
             "pages" to pager.pagesLoaded,
             "items" to total,
         )
-        listState.scrollToItem(savedIndex.coerceIn(0, total - 1), savedOffset)
+        listState.scrollToItem(clamped, savedOffset)
+        scrollRestoreDone = true
         LibraryScrollMemory.clear()
     }
     // Near-end prefetch: one page ahead of the last visible row.
@@ -668,11 +778,17 @@ fun LibraryScreen(
         )
     }
 
+    fun openBook(bookKey: String) {
+        captureScroll("open-book")
+        leaving = true
+        onBookOpen(bookKey)
+    }
+
     fun openOrToggle(bookKey: String) {
         if (selection.active) {
             toggleSelection(bookKey)
         } else {
-            onBookOpen(bookKey)
+            openBook(bookKey)
         }
     }
 
@@ -773,25 +889,37 @@ fun LibraryScreen(
         contentPadding.calculateBottomPadding() + MiruSpace.Xl
     }
 
+    val activeFilterCount = libraryActiveFilterCount(
+        sources = selSources,
+        genres = genres,
+        type = type,
+        sort = sort,
+        sortDir = sortDir,
+        sortEnabled = sortEnabled,
+    )
+
     Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = MiruSize.ScreenPad,
-                end = MiruSize.ScreenPad,
-                top = contentPadding.calculateTopPadding() + MiruSpace.Xs,
-                bottom = selectionBarInset,
-            ),
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = contentPadding.calculateTopPadding()),
         ) {
-            item {
-                // The exact Finder / Global Search field (one shared component):
-                // 40dp, filled, clear button. The filter button stays its own
-                // sibling control.
+            // Pinned header (mirrors ManageExtensionsScreen): search + 3 icons,
+            // plus optional shelves and quick-filters rows when toggled on.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = MiruSize.ScreenPad,
+                        end = MiruSize.ScreenPad,
+                        top = MiruSpace.Xs,
+                        bottom = MiruSpace.Xxs,
+                    ),
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MiruSpace.S),
+                    horizontalArrangement = Arrangement.spacedBy(MiruSpace.Xs),
                 ) {
                     val focusManager = LocalFocusManager.current
                     MiruSearchBar(
@@ -805,69 +933,94 @@ fun LibraryScreen(
                     MiruRoundIconButton(
                         icon = Icons.Filled.Tune,
                         contentDescription = stringResource(R.string.lib_cd_filters),
+                        badgeCount = activeFilterCount,
                         onClick = { filterOpen = true },
                     )
+                    MiruRoundIconButton(
+                        icon = Icons.Filled.FilterList,
+                        contentDescription = stringResource(R.string.lib_cd_quick_filters),
+                        selected = showQuickFilters,
+                        onClick = { showQuickFilters = !showQuickFilters },
+                    )
+                    MiruRoundIconButton(
+                        icon = Icons.Filled.Bookmarks,
+                        contentDescription = stringResource(R.string.lib_cd_shelves),
+                        selected = showShelves,
+                        badgeCount = if (!showShelves) selShelves.size else 0,
+                        onClick = { showShelves = !showShelves },
+                    )
                 }
-            }
 
-            item {
-                Spacer(modifier = Modifier.height(MiruSpace.Xxs))
-            }
-            item {
-                ShelfTabsRow(
-                    shelves = shelves,
-                    selectedIds = selShelves,
-                    counts = shelfCounts,
-                    countsLoaded = shelfCountsLoaded,
-                    // Counts ignore the shelf pick, so All keeps one number
-                    // while tabs switch; zero stays a number once loaded.
-                    allCount = if (shelfCountsLoaded) shelfCounts.values.sum() else null,
-                    onToggle = { id ->
-                        selShelves = if (id in selShelves) selShelves - id else selShelves + id
-                    },
-                    onSelectAll = { selShelves = emptySet() },
-                    onManage = { shelfManagerOpen = true },
-                    onTabLongPress = { shelfManagerOpen = true },
-                    modifier = Modifier,
-                )
-            }
-
-            item {
-                // A tight gap below the shelf plate: chip rows already carry
-                // their own touch-target padding around the visual chip faces.
-                // Import rides this line as an icon: the words cost a row and
-                // the rail still scrolls on its own.
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MiruSpace.Xs),
-                    modifier = Modifier.padding(top = MiruSpace.Xxs, bottom = MiruSpace.Xxs),
-                ) {
-                    MiniFilters(
-                        sources = selSources,
-                        genres = genres,
-                        layout = layout,
-                        sort = sort,
-                        sortDir = sortDir,
-                        sortEnabled = sortEnabled,
-                        onSource = { sourceSheetOpen = true },
-                        onGenres = { genresSheetOpen = true },
-                        onLayout = {
-                            AppSettings.listLayout =
-                                if (layout == LayoutMode.Grid) "list" else "grid"
+                if (showShelves) {
+                    Spacer(modifier = Modifier.height(MiruSpace.Xxs))
+                    ShelfTabsRow(
+                        shelves = shelves,
+                        selectedIds = selShelves,
+                        counts = shelfCounts,
+                        countsLoaded = shelfCountsLoaded,
+                        // Counts ignore the shelf pick, so All keeps one number
+                        // while tabs switch; zero stays a number once loaded.
+                        allCount = if (shelfCountsLoaded) shelfCounts.values.sum() else null,
+                        onToggle = { id ->
+                            selShelves = if (id in selShelves) selShelves - id else selShelves + id
                         },
-                        onSort = { sortSheetOpen = true },
-                        modifier = Modifier.weight(1f),
-                    )
-                    MiruIconButton(
-                        icon = Icons.Filled.UploadFile,
-                        contentDescription = stringResource(R.string.lib_cd_import),
-                        onClick = { importOpen = true },
-                        style = MiruIconButtonStyle.Bare,
-                        compact = true,
-                        tint = miruPhotoInk(MiruPhotoZone.Top),
+                        onSelectAll = { selShelves = emptySet() },
+                        onManage = { shelfManagerOpen = true },
+                        onTabLongPress = { shelfManagerOpen = true },
+                        modifier = Modifier,
                     )
                 }
+
+                if (showQuickFilters) {
+                    // A tight gap below the shelf plate: chip rows already carry
+                    // their own touch-target padding around the visual chip faces.
+                    // Import rides this line as an icon: the words cost a row and
+                    // the rail still scrolls on its own.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(MiruSpace.Xs),
+                        modifier = Modifier.padding(top = MiruSpace.Xxs, bottom = MiruSpace.Xxs),
+                    ) {
+                        MiniFilters(
+                            sources = selSources,
+                            genres = genres,
+                            layout = layout,
+                            sort = sort,
+                            sortDir = sortDir,
+                            sortEnabled = sortEnabled,
+                            onSource = { sourceSheetOpen = true },
+                            onGenres = { genresSheetOpen = true },
+                            onLayout = {
+                                AppSettings.listLayout =
+                                    if (layout == LayoutMode.Grid) "list" else "grid"
+                            },
+                            onSort = { sortSheetOpen = true },
+                            modifier = Modifier.weight(1f),
+                        )
+                        MiruIconButton(
+                            icon = Icons.Filled.UploadFile,
+                            contentDescription = stringResource(R.string.lib_cd_import),
+                            onClick = { importOpen = true },
+                            style = MiruIconButtonStyle.Bare,
+                            compact = true,
+                            tint = miruPhotoInk(MiruPhotoZone.Top),
+                        )
+                    }
+                }
             }
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(
+                    start = MiruSize.ScreenPad,
+                    end = MiruSize.ScreenPad,
+                    top = MiruSpace.Xs,
+                    bottom = selectionBarInset,
+                ),
+            ) {
 
             if (
                 shown.isEmpty() &&
@@ -931,7 +1084,7 @@ fun LibraryScreen(
                                         R.string.lib_continue_desc_fmt,
                                         shown.continueLabel,
                                     ),
-                                    onClick = { onBookOpen(book.bookKey) },
+                                    onClick = { openBook(book.bookKey) },
                                     cover = {
                                         BookCover(
                                             title = title,
@@ -941,6 +1094,11 @@ fun LibraryScreen(
                                             corner = MiruRadius.Cover,
                                             onRetry = {
                                                 provider.refreshCover(book.bookKey).getOrNull()?.also { fresh ->
+                                                    coverFixes[book.bookKey] = fresh
+                                                }
+                                            },
+                                            onForceRetry = {
+                                                provider.refreshCover(book.bookKey, force = true).getOrNull()?.also { fresh ->
                                                     coverFixes[book.bookKey] = fresh
                                                 }
                                             },
@@ -1045,6 +1203,11 @@ fun LibraryScreen(
                                                 coverFixes[book.bookKey] = fresh
                                             }
                                         },
+                                        onForceRetry = {
+                                            provider.refreshCover(book.bookKey, force = true).getOrNull()?.also { fresh ->
+                                                coverFixes[book.bookKey] = fresh
+                                            }
+                                        },
                                         reloadKey = pager.generation,
                                         modifier = Modifier.weight(1f),
                                     )
@@ -1071,6 +1234,11 @@ fun LibraryScreen(
                                     coverFixes[book.bookKey] = fresh
                                 }
                             },
+                            onForceRetry = {
+                                provider.refreshCover(book.bookKey, force = true).getOrNull()?.also { fresh ->
+                                    coverFixes[book.bookKey] = fresh
+                                }
+                            },
                             reloadKey = pager.generation,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1088,6 +1256,7 @@ fun LibraryScreen(
                     }
                 }
             }
+        }
         }
 
         if (selection.active) {
@@ -2070,8 +2239,29 @@ internal fun scrollRestoreReady(
     pagesLoaded: Int,
     hasMore: Boolean,
     columns: Int,
+    moreError: Boolean = false,
 ): Boolean = rows > 0 &&
-    (pagesLoaded >= restorePageCount(savedIndex, columns) || !hasMore)
+    (pagesLoaded >= restorePageCount(savedIndex, columns) || !hasMore || moreError)
+
+internal fun libraryActiveFilterCount(
+    sources: Set<String>,
+    genres: Set<String>,
+    type: ContentType?,
+    sort: LibrarySort,
+    sortDir: SortDirection,
+    sortEnabled: Boolean,
+): Int = sources.size +
+    genres.size +
+    (if (type != null) 1 else 0) +
+    (if (sortEnabled && (sort != LibrarySort.LastRead || sortDir != SortDirection.Desc)) 1 else 0)
+
+internal fun clampRestoreIndex(savedIndex: Int, totalItems: Int): Int =
+    if (totalItems <= 0) 0 else savedIndex.coerceIn(0, totalItems - 1)
+
+internal data class LibraryScrollSignature(
+    val listShape: String,
+    val filterKey: String,
+)
 
 // Survives the library composition: a trip to a book page disposes the screen,
 // and the list state alone cannot carry the position back (its saved index is
@@ -2079,10 +2269,21 @@ internal fun scrollRestoreReady(
 private object LibraryScrollMemory {
     var index: Int? = null
     var offset: Int = 0
+    var signature: LibraryScrollSignature? = null
+
+    fun save(index: Int, offset: Int, signature: LibraryScrollSignature) {
+        this.index = index
+        this.offset = offset
+        this.signature = signature
+    }
+
+    fun indexIfMatches(current: LibraryScrollSignature): Int? =
+        if (signature == current) index else null
 
     fun clear() {
         index = null
         offset = 0
+        signature = null
     }
 }
 

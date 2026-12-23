@@ -39,19 +39,43 @@ data class LibraryPagerState(
     )
 
     fun applyFirst(generation: Int, page: LibraryPageSlice): LibraryPagerState =
+        applyBatch(
+            generation = generation,
+            books = page.books,
+            cursor = page.nextCursor,
+            hasMore = page.hasMore,
+            total = page.total,
+            pagesLoaded = 1,
+        )
+
+    /**
+     * Atomically commits one or more reloaded pages. Keeping [loadingFirst]
+     * true until every target page arrives avoids shrinking a scrolled list
+     * down to page 1 (which clamps LazyListState during transitions/refreshes)
+     * and blocks concurrent load-more prefetches from racing the loop.
+     */
+    fun applyBatch(
+        generation: Int,
+        books: List<LibraryBook>,
+        cursor: LibraryPageCursor?,
+        hasMore: Boolean,
+        total: Int?,
+        pagesLoaded: Int,
+        moreError: Boolean = false,
+    ): LibraryPagerState =
         if (generation != this.generation || !loadingFirst) {
             this
         } else {
             copy(
-                books = page.books.distinctBy { it.bookKey },
-                cursor = page.nextCursor,
-                hasMore = page.hasMore,
-                total = page.total,
+                books = books.distinctBy { it.bookKey },
+                cursor = cursor,
+                hasMore = hasMore,
+                total = total,
                 loadingFirst = false,
                 loadingMore = false,
                 firstError = false,
-                moreError = false,
-                pagesLoaded = 1,
+                moreError = moreError,
+                pagesLoaded = pagesLoaded.coerceAtLeast(1),
             )
         }
 

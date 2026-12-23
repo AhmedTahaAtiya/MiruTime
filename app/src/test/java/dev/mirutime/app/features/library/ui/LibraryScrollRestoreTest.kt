@@ -1,5 +1,8 @@
 package dev.mirutime.app.features.library.ui
 
+import dev.mirutime.app.features.library.domain.ContentType
+import dev.mirutime.app.features.library.domain.LibrarySort
+import dev.mirutime.app.features.library.domain.SortDirection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,9 +31,25 @@ class LibraryScrollRestoreTest {
     }
 
     @Test
-    fun `a deep position is capped like a post-mutation refresh`() {
+    fun `list mode uses effective column count of 1`() {
+        // Index 21 in list mode is only 21 books (page 1), not 63 (page 2).
+        assertEquals(1, restorePageCount(firstVisibleIndex = 21, columns = 1))
+        // Index 100 in list mode needs 2 pages (100 / 60), not 5.
+        assertEquals(2, restorePageCount(firstVisibleIndex = 100, columns = 1))
+    }
+
+    @Test
+    fun `a deep position is capped at max reload pages`() {
         assertEquals(5, restorePageCount(firstVisibleIndex = 100, columns = 3))
-        assertEquals(5, restorePageCount(firstVisibleIndex = 10_000, columns = 6))
+        assertEquals(15, restorePageCount(firstVisibleIndex = 10_000, columns = 6))
+    }
+
+    @Test
+    fun `clamp restore index handles deep index beyond loaded items cleanly`() {
+        assertEquals(0, clampRestoreIndex(savedIndex = 50, totalItems = 0))
+        assertEquals(99, clampRestoreIndex(savedIndex = 120, totalItems = 100))
+        assertEquals(42, clampRestoreIndex(savedIndex = 42, totalItems = 100))
+        assertEquals(0, clampRestoreIndex(savedIndex = -3, totalItems = 10))
     }
 
     @Test
@@ -54,6 +73,59 @@ class LibraryScrollRestoreTest {
         // A library that shrank restores as close as its last row.
         assertTrue(
             scrollRestoreReady(savedIndex = 40, rows = 12, pagesLoaded = 1, hasMore = false, columns = 3),
+        )
+        // A partial reload failure unblocks restore instead of stalling forever.
+        assertTrue(
+            scrollRestoreReady(savedIndex = 40, rows = 60, pagesLoaded = 1, hasMore = true, columns = 3, moreError = true),
+        )
+    }
+
+    @Test
+    fun `library active filter count counts sources genres type and non-default sort`() {
+        assertEquals(
+            0,
+            libraryActiveFilterCount(
+                sources = emptySet(),
+                genres = emptySet(),
+                type = null,
+                sort = LibrarySort.LastRead,
+                sortDir = SortDirection.Desc,
+                sortEnabled = true,
+            ),
+        )
+        assertEquals(
+            4,
+            libraryActiveFilterCount(
+                sources = setOf("src1", "src2"),
+                genres = setOf("fantasy"),
+                type = ContentType.Novel,
+                sort = LibrarySort.LastRead,
+                sortDir = SortDirection.Desc,
+                sortEnabled = true,
+            ),
+        )
+        assertEquals(
+            1,
+            libraryActiveFilterCount(
+                sources = emptySet(),
+                genres = emptySet(),
+                type = null,
+                sort = LibrarySort.Title,
+                sortDir = SortDirection.Desc,
+                sortEnabled = true,
+            ),
+        )
+        // Sort does not apply while searching (bm25).
+        assertEquals(
+            0,
+            libraryActiveFilterCount(
+                sources = emptySet(),
+                genres = emptySet(),
+                type = null,
+                sort = LibrarySort.Title,
+                sortDir = SortDirection.Asc,
+                sortEnabled = false,
+            ),
         )
     }
 }

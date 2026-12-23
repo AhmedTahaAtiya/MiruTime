@@ -257,6 +257,39 @@ class CatalogSessionTest {
     }
 
     @Test
+    fun `invalidateNonPluginSessions drops OPDS and local sessions while preserving plugins`() = runTest {
+        val registry = CatalogSessionRegistry(
+            page = { _, _, pageNumber ->
+                CatalogPage(listOf(book("book-$pageNumber")), hasMore = true)
+            },
+            newScope = { CoroutineScope(coroutineContext + Job()) },
+        )
+        val pluginSession = registry.get("plugin-1", CatalogFilters())
+        val opdsSession = registry.get("opds:1", CatalogFilters())
+        val localSession = registry.get(dev.mirutime.app.features.finder.domain.LocalSources.Books, CatalogFilters())
+        pluginSession.ensureLoaded()
+        opdsSession.ensureLoaded()
+        localSession.ensureLoaded()
+        advanceUntilIdle()
+        pluginSession.requestNext()
+        advanceUntilIdle()
+        pluginSession.saveScroll("book-2", 42)
+        pluginSession.deactivate()
+        opdsSession.deactivate()
+        localSession.deactivate()
+
+        registry.invalidateNonPluginSessions()
+
+        val kept = registry.get("plugin-1", CatalogFilters())
+        assertSame(pluginSession, kept)
+        assertEquals(listOf("book-1", "book-2"), kept.state.value.books.map { it.bookUrl })
+        assertEquals(1, kept.scrollIndex(kept.state.value.books))
+        assertEquals(42, kept.scrollOffset())
+        assertNotSame(opdsSession, registry.get("opds:1", CatalogFilters()))
+        assertNotSame(localSession, registry.get(dev.mirutime.app.features.finder.domain.LocalSources.Books, CatalogFilters()))
+    }
+
+    @Test
     fun `a base-url change drops every list of the source and keeps other sources`() = runTest {
         val registry = CatalogSessionRegistry(
             page = { _, _, pageNumber ->

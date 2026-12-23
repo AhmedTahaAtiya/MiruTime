@@ -182,19 +182,35 @@ fun FinderScreen(
             .sorted()
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(MiruSize.Gap),
-        contentPadding = PaddingValues(
-            start = MiruSize.ScreenPad,
-            end = MiruSize.ScreenPad,
-            top = contentPadding.calculateTopPadding() + MiruSpace.Xs,
-            bottom = contentPadding.calculateBottomPadding() + BottomFloatClearance,
-        ),
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = contentPadding.calculateTopPadding()),
     ) {
-        item(key = "global-search") {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = MiruSize.ScreenPad,
+                    end = MiruSize.ScreenPad,
+                    top = MiruSpace.Xs,
+                    bottom = MiruSpace.Xxs,
+                ),
+        ) {
             GlobalSearchEntry(onClick = onSearchOpen)
         }
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(MiruSize.Gap),
+            contentPadding = PaddingValues(
+                start = MiruSize.ScreenPad,
+                end = MiruSize.ScreenPad,
+                top = MiruSpace.Xs,
+                bottom = contentPadding.calculateBottomPadding() + BottomFloatClearance,
+            ),
+        ) {
         item(key = "quick-actions") {
             val addUrlLabel = stringResource(R.string.finder_big_add_url)
             val importLabel = stringResource(R.string.finder_big_import)
@@ -372,6 +388,7 @@ fun FinderScreen(
             }
         }
     }
+    }
 
     sheet?.let { kind ->
         BrowseFilterSheet(
@@ -414,6 +431,7 @@ fun FinderScreen(
         PluginTranslationSheet(
             pluginId = source.id,
             name = source.name,
+            manga = source.type == ContentType.Manga,
             onClose = { translationFor = null },
         )
     }

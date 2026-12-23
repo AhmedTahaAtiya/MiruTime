@@ -166,6 +166,59 @@ class LibraryPagerStateTest {
         assertTrue(retried.beginMore().loadingMore)
     }
 
+    @Test
+    fun `applyBatch replaces multiple pages atomically and blocks loadMore until committed`() {
+        val initial = LibraryPagerState()
+            .beginFirst()
+            .let { it.applyBatch(it.generation, listOf(book("a"), book("b"), book("c")), null, false, 3, 2) }
+        val refreshing = initial.beginFirst()
+        assertTrue(refreshing.loadMoreBlocked)
+        assertEquals(listOf("a", "b", "c"), refreshing.books.map { it.bookUrl })
+
+        val reloaded = refreshing.applyBatch(
+            generation = refreshing.generation,
+            books = listOf(book("a"), book("b"), book("c"), book("d")),
+            cursor = LibraryPageCursor.Search(4),
+            hasMore = true,
+            total = 10,
+            pagesLoaded = 2,
+        )
+        assertEquals(listOf("a", "b", "c", "d"), reloaded.books.map { it.bookUrl })
+        assertEquals(2, reloaded.pagesLoaded)
+        assertFalse(reloaded.loadingFirst)
+        assertFalse(reloaded.loadMoreBlocked)
+        assertTrue(reloaded.hasMore)
+    }
+
+    @Test
+    fun `applyBatch with moreError keeps partial pages blocks prefetch and allows retry`() {
+        val refreshing = LibraryPagerState().beginFirst()
+        val partial = refreshing.applyBatch(
+            generation = refreshing.generation,
+            books = listOf(book("a"), book("b")),
+            cursor = LibraryPageCursor.Search(2),
+            hasMore = true,
+            total = 6,
+            pagesLoaded = 1,
+            moreError = true,
+        )
+
+        assertEquals(listOf("a", "b"), partial.books.map { it.bookUrl })
+        assertEquals(1, partial.pagesLoaded)
+        assertFalse(partial.loadingFirst)
+        assertFalse(partial.firstError)
+        assertTrue(partial.moreError)
+        assertTrue(partial.loadMoreBlocked)
+        assertTrue(showsLoadMoreFooter(partial.hasMore, partial.loadingMore, partial.moreError))
+
+        val retried = partial.retryMore()
+        assertFalse(retried.moreError)
+        assertFalse(retried.loadMoreBlocked)
+        val loadingNext = retried.beginMore()
+        assertTrue(loadingNext.loadingMore)
+        assertEquals(LibraryPageCursor.Search(2), loadingNext.cursor)
+    }
+
     private fun page(
         vararg urls: String,
         cursor: LibraryPageCursor? = null,

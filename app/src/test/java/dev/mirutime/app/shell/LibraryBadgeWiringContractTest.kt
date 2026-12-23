@@ -26,12 +26,12 @@ class LibraryBadgeWiringContractTest {
     }
 
     @Test
-    fun `the library route drops caches without a revision bump`() {
+    fun `the library route drops non-plugin caches without a revision bump`() {
         val shell = source("src/main/java/dev/mirutime/app/shell/MiruShell.kt")
 
         assertTrue(shell.contains("val invalidateCatalogSessions"))
         assertTrue(shell.contains("onLibraryChanged = invalidateCatalogSessions"))
-        assertTrue(shell.contains("catalogSessions.invalidateAll()"))
+        assertTrue(shell.contains("catalogSessions.invalidateNonPluginSessions()"))
     }
 
     @Test

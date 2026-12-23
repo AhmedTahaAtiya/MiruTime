@@ -241,11 +241,19 @@ internal fun SourceCatalogScreen(
         session.activate()
         session.ensureLoaded()
     }
+    val opdsHeaderCount = if (isOpds) {
+        pageState.sections.size +
+            pageState.facets.count { it.options.isNotEmpty() } +
+            (if (pageState.sortOptions.isNotEmpty()) 1 else 0)
+    } else {
+        0
+    }
+    val currentOpdsHeaderCount by rememberUpdatedState(opdsHeaderCount)
     DisposableEffect(session) {
         onDispose {
             val loaded = session.state.value.books
             session.saveScroll(
-                loaded.getOrNull(bookIndexFromGridIndex(gridState.firstVisibleItemIndex))?.bookUrl,
+                loaded.getOrNull(bookIndexFromGridIndex(gridState.firstVisibleItemIndex, currentOpdsHeaderCount))?.bookUrl,
                 gridState.firstVisibleItemScrollOffset,
             )
             session.deactivate()
@@ -264,11 +272,11 @@ internal fun SourceCatalogScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     // Restore the position that belonged to this session before a return.
-    LaunchedEffect(books.size, scrollRestored) {
+    LaunchedEffect(books.size, scrollRestored, opdsHeaderCount) {
         if (!scrollRestored && books.isNotEmpty()) {
             val index = session.scrollIndex(books)
             if (index > 0) {
-                gridState.scrollToItem(gridIndexForBookIndex(index), session.scrollOffset())
+                gridState.scrollToItem(gridIndexForBookIndex(index, opdsHeaderCount), session.scrollOffset())
             }
             scrollRestored = true
         }
@@ -666,108 +674,121 @@ internal fun SourceCatalogScreen(
     }
     val fontScale = LocalDensity.current.fontScale
     val columns = if (fontScale >= 1.3f) 2 else AppSettings.gridColumns.coerceIn(2, 6)
-    LazyVerticalGrid(
-        state = gridState,
-        columns = GridCells.Fixed(columns),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = MiruSize.ScreenPad,
-            end = MiruSize.ScreenPad,
-            top = contentPadding.calculateTopPadding() + MiruSpace.Xs,
-            bottom = contentPadding.calculateBottomPadding() + MiruSpace.L,
-        ),
-        horizontalArrangement = Arrangement.spacedBy(MiruSpace.CardGap),
-        verticalArrangement = Arrangement.spacedBy(MiruSpace.CardGap),
+    // Pinned search bar mirrors ManageExtensionsScreen: stays above the grid
+    // while books scroll underneath.
+    val showSearch = !isOpds || pageState.searchAvailable
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = contentPadding.calculateTopPadding()),
     ) {
-        // Header, top to bottom: search, back, sections, facets, sort. Every row
-        // is its own full-span item so a later pass can count them in the scroll
-        // index (P1 leaves the book-index math untouched).
-        val showSearch = !isOpds || pageState.searchAvailable
         if (showSearch) {
-            item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
-                Column {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(MiruSpace.S),
-                    ) {
-                        MiruSearchBar(
-                            value = input,
-                            onValueChange = { text ->
-                                if (isOpds) {
-                                    // OPDS: the field is a command, run on submit.
-                                    input = text
-                                } else if (text.isEmpty()) {
-                                    // Clear button (and backspace-to-empty): apply now.
-                                    input = ""
-                                    debouncer.applyNow("")
-                                } else {
-                                    input = text
-                                    debouncer.onInput(text, filters.query)
-                                }
-                            },
-                            onClear = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = MiruSize.ScreenPad,
+                        end = MiruSize.ScreenPad,
+                        top = MiruSpace.Xs,
+                        bottom = MiruSpace.Xxs,
+                    ),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(MiruSpace.S),
+                ) {
+                    MiruSearchBar(
+                        value = input,
+                        onValueChange = { text ->
+                            if (isOpds) {
+                                // OPDS: the field is a command, run on submit.
+                                input = text
+                            } else if (text.isEmpty()) {
+                                // Clear button (and backspace-to-empty): apply now.
                                 input = ""
-                                if (isOpds) {
-                                    if (opdsSearchLayer) opdsGoBack()
-                                } else {
-                                    debouncer.applyNow("")
-                                }
-                            },
-                            placeholder = stringResource(R.string.finder_search_hint),
-                            // IME Search is an explicit submit: apply now, drop timer.
-                            onSearch = { if (isOpds) opdsSearch() else debouncer.applyNow(input) },
-                            modifier = Modifier.weight(1f),
-                        )
-                        // OPDS keeps no app filters: the feed's own facets and
-                        // sort links are the only controls it offers.
-                        if (!isOpds) {
-                            MiruRoundIconButton(
-                                icon = Icons.Filled.Tune,
-                                contentDescription = stringResource(R.string.finder_cd_filters),
-                                onClick = { sheetOpen = true },
-                                badgeCount = if (isLocal) {
-                                    filters.activeFilterCount
-                                } else {
-                                    filters.pluginActiveFilterCount(schema)
-                                },
-                            )
-                            // Local: open folder management; a folder change and
-                            // the header reload both rescan the same catalogue.
-                            if (isLocal) {
-                                MiruRoundIconButton(
-                                    icon = Icons.Filled.Folder,
-                                    contentDescription = stringResource(R.string.finder_local_manage),
-                                    onClick = { foldersOpen = true },
-                                )
-                            } else if (siteUrl.isNotBlank()) {
-                                // The plugin reload is in the shell header (see reloadSource).
-                                MiruRoundIconButton(
-                                    icon = Icons.Outlined.Public,
-                                    contentDescription = stringResource(R.string.webview_open_site),
-                                    onClick = { onSiteOpen(siteUrl) },
-                                )
+                                debouncer.applyNow("")
+                            } else {
+                                input = text
+                                debouncer.onInput(text, filters.query)
                             }
-                        }
-                    }
-                    // 69shuba searches GBK: the user must type Chinese.
-                    if (!isOpds && shouldShowSearchLanguageHint(sourceLanguage, input)) {
-                        CatalogNotePlate(
-                            contentPadding = PaddingValues(
-                                horizontal = MiruSpace.M,
-                                vertical = MiruSpace.Xs,
-                            ),
-                            modifier = Modifier.padding(top = MiruSpace.Xs),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.finder_search_language_hint_zh),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LocalMiruExtraColors.current.muted,
+                        },
+                        onClear = {
+                            input = ""
+                            if (isOpds) {
+                                if (opdsSearchLayer) opdsGoBack()
+                            } else {
+                                debouncer.applyNow("")
+                            }
+                        },
+                        placeholder = stringResource(R.string.finder_search_hint),
+                        // IME Search is an explicit submit: apply now, drop timer.
+                        onSearch = { if (isOpds) opdsSearch() else debouncer.applyNow(input) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    // OPDS keeps no app filters: the feed's own facets and
+                    // sort links are the only controls it offers.
+                    if (!isOpds) {
+                        MiruRoundIconButton(
+                            icon = Icons.Filled.Tune,
+                            contentDescription = stringResource(R.string.finder_cd_filters),
+                            onClick = { sheetOpen = true },
+                            badgeCount = if (isLocal) {
+                                filters.activeFilterCount
+                            } else {
+                                filters.pluginActiveFilterCount(schema)
+                            },
+                        )
+                        // Local: open folder management; a folder change and
+                        // the header reload both rescan the same catalogue.
+                        if (isLocal) {
+                            MiruRoundIconButton(
+                                icon = Icons.Filled.Folder,
+                                contentDescription = stringResource(R.string.finder_local_manage),
+                                onClick = { foldersOpen = true },
+                            )
+                        } else if (siteUrl.isNotBlank()) {
+                            // The plugin reload is in the shell header (see reloadSource).
+                            MiruRoundIconButton(
+                                icon = Icons.Outlined.Public,
+                                contentDescription = stringResource(R.string.webview_open_site),
+                                onClick = { onSiteOpen(siteUrl) },
                             )
                         }
                     }
                 }
+                // 69shuba searches GBK: the user must type Chinese.
+                if (!isOpds && shouldShowSearchLanguageHint(sourceLanguage, input)) {
+                    CatalogNotePlate(
+                        contentPadding = PaddingValues(
+                            horizontal = MiruSpace.M,
+                            vertical = MiruSpace.Xs,
+                        ),
+                        modifier = Modifier.padding(top = MiruSpace.Xs),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.finder_search_language_hint_zh),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LocalMiruExtraColors.current.muted,
+                        )
+                    }
+                }
             }
         }
+        LazyVerticalGrid(
+            state = gridState,
+            columns = GridCells.Fixed(columns),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(
+                start = MiruSize.ScreenPad,
+                end = MiruSize.ScreenPad,
+                top = MiruSpace.Xs,
+                bottom = contentPadding.calculateBottomPadding() + MiruSpace.L,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(MiruSpace.CardGap),
+            verticalArrangement = Arrangement.spacedBy(MiruSpace.CardGap),
+        ) {
         if (isOpds) {
             pageState.sections.forEachIndexed { index, section ->
                 item(key = "section:$index", span = { GridItemSpan(maxLineSpan) }) {
@@ -894,6 +915,16 @@ internal fun SourceCatalogScreen(
                             }
                         }
                     },
+                    onForceRetry = {
+                        provider.refreshCatalogCover(sourceId, book.bookUrl, force = true)?.also { fresh ->
+                            if (fresh.isEmpty()) {
+                                CatalogCoverMemory.putMiss(sourceId, book.bookUrl)
+                            } else {
+                                CatalogCoverMemory.putCover(sourceId, book.bookUrl, fresh)
+                                coverFixes[book.bookUrl] = fresh
+                            }
+                        }
+                    },
                     reloadKey = reloadTick,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -993,6 +1024,7 @@ internal fun SourceCatalogScreen(
                 }
             }
         }
+    }
     }
 
     if (sheetOpen) {
@@ -1195,10 +1227,13 @@ internal fun pluginSchemaErrorMessage(
         operation = operation,
     ).detailText
 
-// The grid's first slot is the search bar; books start after it.
-internal fun bookIndexFromGridIndex(gridIndex: Int): Int = (gridIndex - 1).coerceAtLeast(0)
+// Search is pinned outside the grid, so non-OPDS books start at index 0.
+// OPDS feeds may still render sections, facets and sort rows above books.
+internal fun bookIndexFromGridIndex(gridIndex: Int, headerCount: Int = 0): Int =
+    (gridIndex - headerCount.coerceAtLeast(0)).coerceAtLeast(0)
 
-internal fun gridIndexForBookIndex(bookIndex: Int): Int = bookIndex + 1
+internal fun gridIndexForBookIndex(bookIndex: Int, headerCount: Int = 0): Int =
+    bookIndex.coerceAtLeast(0) + headerCount.coerceAtLeast(0)
 
 // Cards the backfill still has to fetch: the listing gave no cover and nothing
 // has resolved the URL yet (this screen's map or the process memory).

@@ -286,7 +286,7 @@ fun MiruShell(
             importer = app.localBookImporter,
             localFiles = app.localBookProvider,
             onBooksDeleted = { bookUrls -> app.removeVideoDownloads(bookUrls) },
-            coverRefresh = { bookUrl -> pluginBookProvider.refreshCover(bookUrl) },
+            coverRefresh = { bookUrl, force -> pluginBookProvider.refreshCover(bookUrl, force = force) },
             sourceName = { id ->
                 sourceDisplayName(
                     id = id,
@@ -393,12 +393,13 @@ fun MiruShell(
     // Restore-only revision: an open book page reloads its row after a restore
     // without reloading on every membership tap or book-open notification.
     var restoreRevision by remember { mutableIntStateOf(0) }
-    // Loaded catalogue pages carry inLibrary flags. They are only stale after a
-    // committed membership write, so dropping them is the whole fix for a
-    // screen that already reloads its own rows. Search snapshots are kept: the
-    // search screen re-reads their badges instead of losing the results.
+    // Loaded catalogue pages carry inLibrary flags. Plugin/local sessions keep
+    // their pages and scroll position and refresh membership badges in place on
+    // return (`provider.withMembership`). Only OPDS sessions (feed-scoped) are
+    // dropped on membership writes so returning to a plugin catalogue never
+    // resets the list to page 1.
     val invalidateCatalogSessions: () -> Unit = {
-        catalogSessions.invalidateAll()
+        catalogSessions.invalidateNonPluginSessions()
     }
     // One invalidation path for every committed membership write: drop the
     // cached catalogue pages and let library/dashboard/Finder reload on the new

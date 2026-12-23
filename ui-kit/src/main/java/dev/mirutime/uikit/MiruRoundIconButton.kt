@@ -25,6 +25,7 @@ fun MiruRoundIconButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selected: Boolean? = null,
     enabled: Boolean = true,
     busy: Boolean = false,
     busyDescription: String? = null,
@@ -32,12 +33,17 @@ fun MiruRoundIconButton(
     badgeContentDescription: String? = null,
 ) {
     val extra = LocalMiruExtraColors.current
+    val scheme = MaterialTheme.colorScheme
+    val isSelected = selected == true
+    val badgeBg = if (isSelected) scheme.surface else extra.accent
+    val badgeFg = if (isSelected) scheme.onSurface else extra.onAccent
     Box(modifier) {
         MiruIconButton(
             icon = icon,
             contentDescription = contentDescription,
             onClick = onClick,
             style = MiruIconButtonStyle.Plate,
+            selected = selected,
             enabled = enabled,
             busy = busy,
             busyDescription = busyDescription,
@@ -56,14 +62,14 @@ fun MiruRoundIconButton(
                     .padding(top = MiruSpace.S, end = MiruSpace.Xxs)
                     .heightIn(min = MiruSize.Indicator)
                     .widthIn(min = MiruSize.Indicator)
-                    .background(extra.accent, CircleShape)
+                    .background(badgeBg, CircleShape)
                     .padding(horizontal = MiruSpace.Xs)
                     .clearAndSetSemantics {},
             ) {
                 Text(
                     text = if (badgeCount > 99) "99+" else badgeCount.toString(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = extra.onAccent,
+                    color = badgeFg,
                     maxLines = 1,
                 )
             }
