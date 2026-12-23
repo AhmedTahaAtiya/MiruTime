@@ -1362,7 +1362,6 @@
     <string name="rd_manga_next_chapter">Chương tiếp theo</string>
     <string name="rd_manga_prev_chapter">Chương trước</string>
     <string name="rd_style">Kiểu</string>
-    <string name="rd_more">Thêm</string>
     <string name="rd_translation">Dịch</string>
     <string name="rd_prev_chapter">Chương trước</string>
     <string name="rd_next_chapter">Chương tiếp theo</string>
@@ -1438,7 +1437,7 @@
     <string name="rd_layout">Bố cục</string>
     <string name="rd_colors">Màu sắc</string>
     <string name="rd_style_desc">Phông, giãn cách, lề và màu chữ</string>
-    <string name="rd_more_desc">Tô sáng và tùy chọn đọc thêm</string>
+    <string name="rd_more_desc">Chế độ đọc, điều khiển, tô sáng và công cụ</string>
     <string name="rd_translation_desc">Bản dịch cho tiểu thuyết này</string>
     <string name="rd_selection_search">Tìm trên web</string>
 
@@ -2010,4 +2009,12 @@
   <plurals name="gl_cand_chapters">
     <item quantity="other">%1$d chương</item>
   </plurals>
+    <string name="dl_notification_translating">Đang dịch</string>
+    <string name="dl_notification_translating_fmt">Đã dịch %1$d trên %2$d chương</string>
+    <string name="book_ch_translation_queued">Đang chờ dịch</string>
+    <string name="book_action_refresh_cover">Làm mới ảnh bìa</string>
+    <string name="lib_cd_quick_filters">Hiện hoặc ẩn bộ lọc nhanh</string>
+    <string name="lib_cd_shelves">Hiện hoặc ẩn kệ sách</string>
+    <string name="st_data_novel_translations">Bản dịch tiểu thuyết</string>
+    <string name="st_data_novel_translations_warning">Các chương tiểu thuyết đã dịch sẽ bị xóa. Các chương đã tải xuống và thông tin sách đã dịch vẫn được giữ lại.</string>
 </resources>

@@ -98,8 +98,13 @@ private enum class CleanupKind { Cache, MangaChapters, MangaTranslations, Novels
 private data class StorageSlice(val labelRes: Int, val bytes: Long, val color: Color)
 
 // Latest translation status per chapter collapsed to per-book counts.
-private data class TranslationQueueSummary(val pending: Int = 0, val failed: Int = 0) {
-    val total: Int get() = pending + failed
+private data class TranslationQueueSummary(
+    val pending: Int = 0,
+    val running: Int = 0,
+    val failed: Int = 0,
+) {
+    val active: Boolean get() = pending > 0 || running > 0
+    val total: Int get() = pending + running + failed
 }
 
 @Composable
@@ -171,6 +176,9 @@ fun DownloadsScreen(
                         pending = chapterRows.count {
                             it.status.equals("PENDING", ignoreCase = true)
                         },
+                        running = chapterRows.count {
+                            it.status.equals("RUNNING", ignoreCase = true)
+                        },
                         failed = chapterRows.count {
                             it.status.equals("FAILED", ignoreCase = true)
                         },
@@ -199,9 +207,10 @@ fun DownloadsScreen(
         }
     }
 
-    val activeRows = remember(rows) {
+    val activeRows = remember(rows, translationSummaries) {
         rows.filter {
-            it.isActive || it.isPaused || it.isFailed || it.isBlocked
+            it.isActive || it.isPaused || it.isFailed || it.isBlocked ||
+                translationSummaries[it.bookId]?.active == true
         }
     }
     val historyRows = remember(rows) {
@@ -791,16 +800,17 @@ private fun QueueRow(
 private fun TranslationQueueLine(summary: TranslationQueueSummary) {
     if (summary.total == 0) return
     val extra = LocalMiruExtraColors.current
+    val activeCount = summary.pending + summary.running
     Text(
         text = when {
-            summary.failed > 0 && summary.pending > 0 ->
+            summary.failed > 0 && activeCount > 0 ->
                 stringResource(
                     R.string.dl_translation_queue_fmt,
-                    summary.pending,
+                    activeCount,
                     summary.failed,
                 )
             summary.failed > 0 -> stringResource(R.string.dl_translation_failed_fmt, summary.failed)
-            else -> stringResource(R.string.dl_translation_pending_fmt, summary.pending)
+            else -> stringResource(R.string.dl_translation_pending_fmt, activeCount)
         },
         style = MaterialTheme.typography.labelSmall,
         color = if (summary.failed > 0) MaterialTheme.colorScheme.error else extra.muted,

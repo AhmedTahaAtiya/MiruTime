@@ -78,6 +78,9 @@ interface LibraryDao {
 
     // --- books ---------------------------------------------------------------
 
+    @Query("UPDATE books SET coverUrl = :coverUrl WHERE bookId = :bookId")
+    suspend fun updateBookCoverUrl(bookId: Long, coverUrl: String)
+
     @Query("SELECT * FROM books WHERE bookId = :bookId")
     suspend fun book(bookId: Long): BookEntity?
 
@@ -804,7 +807,7 @@ interface LibraryDao {
         FROM chapter_translations t
         INNER JOIN chapters c ON c.chapterId = t.chapterId
         WHERE c.removedAt IS NULL
-            AND UPPER(t.status) IN ('PENDING', 'FAILED')
+            AND UPPER(t.status) IN ('PENDING', 'RUNNING', 'FAILED')
             AND t.translationId = (
                 SELECT latest.translationId FROM chapter_translations latest
                 WHERE latest.chapterId = t.chapterId
@@ -815,6 +818,22 @@ interface LibraryDao {
         """,
     )
     fun chapterTranslationQueuePendingRowsFlow(): Flow<List<ChapterTranslationQueueRow>>
+
+    @Query(
+        """
+        SELECT t.translationId AS translationId, t.chapterId AS chapterId,
+            c.idx AS idx, c.url AS url, c.bookId AS bookId,
+            t.source AS source, t.target AS target, t.provider AS provider,
+            t.promptHash AS promptHash, t.sourceHash AS sourceHash,
+            t.pipelineVersion AS pipelineVersion, t.status AS status,
+            t.updatedAt AS updatedAt
+        FROM chapter_translations t
+        INNER JOIN chapters c ON c.chapterId = t.chapterId
+        WHERE c.bookId = :bookId AND c.removedAt IS NULL
+        ORDER BY t.updatedAt DESC, t.translationId DESC
+        """,
+    )
+    fun chapterTranslationQueueRowsForBookFlow(bookId: Long): Flow<List<ChapterTranslationQueueRow>>
 
     @Query("DELETE FROM chapter_translations WHERE translationId = :translationId")
     suspend fun deleteChapterTranslation(translationId: Long)
@@ -1314,14 +1333,14 @@ interface LibraryDao {
 
     @Query(
         "SELECT t.* FROM tags t INNER JOIN book_tags bt ON bt.tagId = t.tagId " +
-            "WHERE bt.bookId = :bookId ORDER BY bt.position, t.name",
+            "WHERE bt.bookId = :bookId ORDER BY CASE WHEN t.kind = 'TAG' THEN 0 ELSE 1 END, bt.position, t.name",
     )
     suspend fun tagsForBook(bookId: Long): List<TagEntity>
 
     @Query(
         "SELECT bt.bookId AS bookId, t.name AS name " +
             "FROM book_tags bt INNER JOIN tags t ON t.tagId = bt.tagId " +
-            "ORDER BY bt.bookId, bt.position, t.name",
+            "ORDER BY bt.bookId, CASE WHEN t.kind = 'TAG' THEN 0 ELSE 1 END, bt.position, t.name",
     )
     suspend fun tagsByBook(): List<BookTagNameRow>
 
@@ -1331,7 +1350,7 @@ interface LibraryDao {
         "SELECT bt.bookId AS bookId, t.name AS name " +
             "FROM book_tags bt INNER JOIN tags t ON t.tagId = bt.tagId " +
             "WHERE bt.bookId IN (:bookIds) " +
-            "ORDER BY bt.bookId, bt.position, t.name",
+            "ORDER BY bt.bookId, CASE WHEN t.kind = 'TAG' THEN 0 ELSE 1 END, bt.position, t.name",
     )
     suspend fun tagsByBookFor(bookIds: List<Long>): List<BookTagNameRow>
 
@@ -1986,10 +2005,16 @@ interface LibraryDao {
             (SELECT COUNT(*) FROM book_covers WHERE isUserOverride = 0
                 AND bookId NOT IN (SELECT bookId FROM local_book_files))
                 AS clearableCoverCount,
-            (SELECT COUNT(*) FROM source_icons) AS sourceIconCount
+            (SELECT COUNT(*) FROM source_icons) AS sourceIconCount,
+            (SELECT COALESCE(SUM(LENGTH(CAST(translatedText AS BLOB)) + LENGTH(CAST(COALESCE(sentenceSpansJson, '') AS BLOB))), 0)
+                FROM translation_blocks) AS novelTxBytes,
+            (SELECT COUNT(*) FROM chapter_translations) AS clearableNovelTxCount
         """,
     )
     suspend fun storageTotals(): StorageTotals
+
+    @Query("DELETE FROM chapter_translations")
+    suspend fun clearAllChapterTranslations(): Int
 
     @Query("SELECT path, bytes FROM chapter_bodies")
     suspend fun chapterBodyFiles(): List<StoredFileBytes>

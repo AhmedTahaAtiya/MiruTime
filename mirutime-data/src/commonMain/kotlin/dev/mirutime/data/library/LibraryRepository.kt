@@ -106,6 +106,10 @@ class LibraryRepository(
 
     // --- books ---------------------------------------------------------------
 
+    suspend fun updateBookCoverUrl(bookId: Long, coverUrl: String) {
+        dao.updateBookCoverUrl(bookId, coverUrl)
+    }
+
     suspend fun book(bookId: Long): BookEntity? = dao.book(bookId)
 
     suspend fun book(bookUrl: String): BookEntity? = bookRow(bookUrl)
@@ -1553,6 +1557,9 @@ class LibraryRepository(
     fun chapterTranslationQueuePendingRowsFlow(): Flow<List<ChapterTranslationQueueRow>> =
         dao.chapterTranslationQueuePendingRowsFlow()
 
+    fun observeChapterTranslations(bookId: Long): Flow<List<ChapterTranslationQueueRow>> =
+        dao.chapterTranslationQueueRowsForBookFlow(bookId)
+
     suspend fun deleteChapterTranslation(translationId: Long) =
         dao.deleteChapterTranslation(translationId)
 
@@ -1653,8 +1660,13 @@ class LibraryRepository(
             clearableChapterPageCount = totals.clearableChapterPageCount,
             clearableCoverCount = totals.clearableCoverCount,
             sourceIconCount = totals.sourceIconCount,
+            novelTxBytes = totals.novelTxBytes,
+            clearableNovelTxCount = totals.clearableNovelTxCount,
         )
     }
+
+    /** Deletes only novel chapter translations (blocks cascade); book metadata translations stay. */
+    suspend fun clearAllChapterTranslations(): Int = dao.clearAllChapterTranslations()
 
     /** Deletes only re-downloadable chapter text rows; returns their paths. */
     suspend fun clearRemovableChapterBodies(): List<String> {

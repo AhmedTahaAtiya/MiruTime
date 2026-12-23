@@ -128,6 +128,7 @@ class PluginBookDataProvider(
     // Catalogue add/resolve for an entry that is not a library row yet. Narrow
     // on purpose: the book layer never sees the finder or the OPDS controller.
     private val opds: OpdsAddPort? = null,
+    private val evictImageCache: (String) -> Unit = {},
 ) : BookDataProvider {
     private val graph: PluginGraph
         get() = requireNotNull(graphOrNull) { "plugin graph is not configured" }
@@ -216,7 +217,19 @@ class PluginBookDataProvider(
         chapterLists.remove(bookUrl)
         chapterUrls.remove(bookUrl)
         chapterTitles.remove(bookUrl)
+        coverRefreshAt.remove(bookUrl)
         invalidateChapterStatus(bookUrl)
+    }
+
+    fun clearCoverCooldowns(sourceId: String? = null) {
+        if (sourceId.isNullOrBlank()) {
+            coverRefreshAt.clear()
+            details.clear()
+        } else {
+            coverRefreshAt.keys.removeAll { key -> PluginBookIndex.sourceForBook(key) == sourceId }
+            details.keys.removeAll { key -> PluginBookIndex.sourceForBook(key) == sourceId }
+        }
+        MiruLog.d("covers", "event=cover-cooldown-clear source=${sourceId ?: "all"}")
     }
 
     override suspend fun book(bookUrl: String): BookDetails? =
@@ -406,40 +419,63 @@ class PluginBookDataProvider(
         return Outcome.Ok(libraryBookKey(installId, localUrl))
     }
 
-    // Repair path for a dead/rotated cover (Hitomi rotates CDN tokens, a site
-    // may replace a 404). Writes only book_covers.remoteUrl + the local file —
-    // never books.coverUrl — and never re-saves the book through provider.book.
-    // The old file/URI survives a failed forced fetch (BookCoverStore).
-    override suspend fun refreshCover(bookUrl: String): Outcome<String?> {
-        if (isLocalFileBook(realUrl(bookUrl)) || LocalBookProvider.isLocalBook(realUrl(bookUrl))) {
-            return Outcome.Ok(null)
+    // Repair path for a dead/rotated cover (or a cover fixed after a plugin
+    // update). Manual calls pass force = true to bypass the cooldown, evict
+    // stale Coil entries, persist the new books.coverUrl, and refresh non-DB
+    // catalog-preview books too.
+    override suspend fun refreshCover(bookUrl: String, force: Boolean): Outcome<String?> =
+        withContext(Dispatchers.IO) {
+            if (isLocalFileBook(realUrl(bookUrl)) || LocalBookProvider.isLocalBook(realUrl(bookUrl))) {
+                return@withContext Outcome.Ok(null)
+            }
+            val row = runCatching { library?.book(bookUrl) }.getOrNull()
+            val at = now()
+            val last = coverRefreshAt[bookUrl]
+            if (!force && last != null && at - last < COVER_REFRESH_COOLDOWN_MS) {
+                // Automatic repair cooldown: keep what is already displayed, make no request.
+                MiruLog.d("covers", "event=cover-repair book=${row?.bookId ?: -1} force=false result=cooldown")
+                return@withContext Outcome.Ok(row?.let { coverStore?.localCoverUrl(it.bookId) })
+            }
+            coverRefreshAt[bookUrl] = at
+            MiruLog.d("covers", "event=cover-repair book=${row?.bookId ?: -1} force=$force result=start")
+            val sourceId = PluginBookIndex.sourceForBook(bookUrl)
+                ?: row?.installId?.takeIf { it.isNotBlank() }
+                ?: return@withContext Outcome.Err(PluginError.ScriptError("cover source unavailable"))
+            val source = pluginSourceFor(sourceId)
+                ?: return@withContext Outcome.Err(PluginError.ScriptError("cover source unavailable"))
+            val meta = when (val result = source.book(realUrl(bookUrl))) {
+                is Outcome.Err -> return@withContext Outcome.Err(result.error)
+                is Outcome.Ok -> result.value
+            }
+            val baseUrl = source.metadata.baseUrl
+            val coverUrl = resolveCoverUrl(meta.coverUrl, baseUrl)
+            if (row == null) {
+                details.remove(bookUrl)
+                if (coverUrl != null) {
+                    evictImageCache(coverUrl)
+                    graphOrNull?.registerCoverReferers(sourceId, listOf(coverUrl), baseUrl, source.imageOrigin)
+                }
+                MiruLog.d("covers", "event=cover-repair book=-1 force=$force result=preview-ok hasUrl=${coverUrl != null}")
+                return@withContext Outcome.Ok(coverUrl)
+            }
+            val store = coverStore ?: return@withContext Outcome.Ok(coverUrl ?: row.coverUrl)
+            val oldLocal = store.localCoverUrl(row.bookId)
+            val effectiveUrl = coverUrl ?: row.coverUrl?.takeIf { it.isNotBlank() }
+                ?: return@withContext Outcome.Ok(oldLocal)
+            val isUserOverride = runCatching { hasUserCover(bookUrl) }.getOrDefault(false)
+            if (coverUrl != null && coverUrl != row.coverUrl && !isUserOverride) {
+                runCatching { library?.updateBookCoverUrl(row.bookId, coverUrl) }
+            }
+            details.remove(bookUrl)
+            row.coverUrl?.takeIf { it.isNotBlank() }?.let(evictImageCache)
+            oldLocal?.takeIf { it.isNotBlank() }?.let(evictImageCache)
+            evictImageCache(effectiveUrl)
+            graphOrNull?.registerCoverReferers(sourceId, listOf(effectiveUrl), baseUrl, source.imageOrigin)
+            val fresh = store.ensureCover(row.bookId, sourceId, effectiveUrl, force = true)
+            fresh?.takeIf { it.isNotBlank() }?.let(evictImageCache)
+            MiruLog.d("covers", "event=cover-repair book=${row.bookId} force=$force result=ok hasFresh=${!fresh.isNullOrBlank()}")
+            Outcome.Ok(fresh ?: effectiveUrl)
         }
-        val store = coverStore ?: return Outcome.Ok(null)
-        val row = runCatching { library?.book(bookUrl) }.getOrNull() ?: return Outcome.Ok(null)
-        val at = now()
-        val last = coverRefreshAt[bookUrl]
-        if (last != null && at - last < COVER_REFRESH_COOLDOWN_MS) {
-            // Cooldown: keep what is already displayed, make no request.
-            MiruLog.d("covers", "event=cover-repair book=${row.bookId} result=cooldown")
-            return Outcome.Ok(store.localCoverUrl(row.bookId))
-        }
-        coverRefreshAt[bookUrl] = at
-        MiruLog.d("covers", "event=cover-repair book=${row.bookId} result=start")
-        val sourceId = PluginBookIndex.sourceForBook(bookUrl)
-            ?: row.installId.takeIf { it.isNotBlank() }
-            ?: return Outcome.Err(PluginError.ScriptError("cover source unavailable"))
-        val source = pluginSourceFor(sourceId)
-            ?: return Outcome.Err(PluginError.ScriptError("cover source unavailable"))
-        val meta = when (val result = source.book(realUrl(bookUrl))) {
-            is Outcome.Err -> return Outcome.Err(result.error)
-            is Outcome.Ok -> result.value
-        }
-        val baseUrl = source.metadata.baseUrl
-        val coverUrl = resolveCoverUrl(meta.coverUrl, baseUrl)
-            ?: return Outcome.Ok(store.localCoverUrl(row.bookId))
-        graphOrNull?.registerCoverReferers(sourceId, listOf(coverUrl), baseUrl, source.imageOrigin)
-        return Outcome.Ok(store.ensureCover(row.bookId, sourceId, coverUrl, force = true))
-    }
 
     override suspend fun setUserCover(bookUrl: String, bytes: ByteArray): Outcome<String?> {
         val store = coverStore ?: return Outcome.Ok(null)
@@ -540,7 +576,7 @@ class PluginBookDataProvider(
             ttsMinutes = 0,
             inLibrary = existing.inLibrary,
             shelfId = existing.shelfId,
-            genres = (meta.genres + extraTags(meta.extras)).distinct(),
+            genres = (extraTags(meta.extras) + meta.genres).distinct(),
             description = mergedText(meta.description, existing.description),
             sourceUrl = resolveCoverUrl(realUrl(bookUrl), baseUrl) ?: realUrl(bookUrl),
             authUrl = null,
@@ -690,7 +726,7 @@ class PluginBookDataProvider(
             ttsMinutes = 0,
             inLibrary = existing?.inLibrary == true,
             shelfId = existing?.shelfId ?: "reading",
-            genres = (meta.genres + extraTags(meta.extras)).distinct(),
+            genres = (extraTags(meta.extras) + meta.genres).distinct(),
             description = meta.description.orEmpty(),
             sourceUrl = resolveCoverUrl(realUrl(bookUrl), baseUrl) ?: realUrl(bookUrl),
             authUrl = null,     // stub: plugin login flow is a later stage
@@ -1766,6 +1802,13 @@ class PluginBookDataProvider(
         chapterStatusSnapshots.remove(bookUrl)
     }
 
+    fun clearAllChapterStatuses() {
+        chapterStatusSnapshots.clear()
+        chapterStatusGenerations.keys.forEach { key ->
+            chapterStatusGenerations.merge(key, 1L, Long::plus)
+        }
+    }
+
     override suspend fun chapterContent(bookUrl: String, chapterIndex: Int): ChapterContent? =
         chapterContent(bookUrl, chapterIndex, forceRefresh = false)
 
@@ -1801,6 +1844,12 @@ class PluginBookDataProvider(
         // a stale/empty cached body would be served forever.
         if (!forceRefresh) {
             downloadedBodyContent(bookUrl, chapterIndex)?.let { content ->
+                val cachedSourceId = PluginBookIndex.sourceForBook(bookUrl)
+                val cachedUrl = content.chapterUrl
+                if (cachedSourceId != null && !cachedUrl.isNullOrBlank()) {
+                    val cachedSource = pluginSourceFor(cachedSourceId)
+                    registerHtmlImageReferers(cachedSourceId, content.html, cachedUrl, cachedSource?.imageOrigin)
+                }
                 return content.also { logChapterContent(it, started) }
             }
         }
@@ -1858,11 +1907,13 @@ class PluginBookDataProvider(
                         source.metadata.name,
                     )
                 }
+                val html = chapterHtml(parsed.text)
+                registerHtmlImageReferers(sourceId, html, chapterUrl, source.imageOrigin)
                 val content = ChapterContent(
                     bookUrl = bookUrl,
                     chapterIndex = chapterIndex,
                     title = chapterTitles[bookUrl]?.get(chapterIndex) ?: "Chapter $chapterIndex",
-                    html = chapterHtml(parsed.text),
+                    html = html,
                     chapterUrl = chapterUrl,
                     source = ChapterSource.PLUGIN_NETWORK,
                 )
@@ -2125,7 +2176,22 @@ class PluginBookDataProvider(
         if (text.isBlank()) {
             failDownload(ChapterFailureKind.SOURCE, "Chapter text is empty", retryable = false)
         }
+        registerHtmlImageReferers(resolvedId, text, chapterUrl, source.imageOrigin)
         return text
+    }
+
+    private fun registerHtmlImageReferers(
+        sourceId: String,
+        html: String,
+        chapterUrl: String,
+        imageOrigin: String?,
+    ) {
+        if (!html.contains("<img", ignoreCase = true)) return
+        val urls = extractHtmlImageUrls(html, chapterUrl)
+        if (urls.isNotEmpty()) {
+            graphOrNull?.registerCoverReferers(sourceId, urls, chapterUrl, imageOrigin.orEmpty())
+            MiruLog.d("reader", "event=novel-image-referers count=${urls.size} source=$sourceId")
+        }
     }
 
     override suspend fun downloadChapterPages(
@@ -2633,8 +2699,8 @@ class PluginBookDataProvider(
         timestamp: Long,
     ) {
         val tags = buildList {
-            meta.genres.forEach { add(it to "GENRE") }
             extraTags(meta.extras).forEach { add(it to "TAG") }
+            meta.genres.forEach { add(it to "GENRE") }
         }.mapNotNull { (name, kind) ->
             val normalized = normalizeTag(name)
             if (normalized.isBlank()) {

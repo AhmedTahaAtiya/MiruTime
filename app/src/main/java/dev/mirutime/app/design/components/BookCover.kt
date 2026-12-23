@@ -60,10 +60,20 @@ import kotlinx.coroutines.launch
 private const val AUTO_RETRY_ATTEMPTS = 2
 private const val AUTO_RETRY_DELAY_MS = 1_000L
 
-internal fun coverImageRequest(context: Context, url: String): ImageRequest =
+internal fun coverImageRequest(
+    context: Context,
+    url: String,
+    bypassCache: Boolean = false,
+): ImageRequest =
     ImageRequest.Builder(context)
         .data(url)
         .precision(Precision.INEXACT)
+        .apply {
+            if (bypassCache) {
+                memoryCachePolicy(coil3.request.CachePolicy.WRITE_ONLY)
+                diskCachePolicy(coil3.request.CachePolicy.WRITE_ONLY)
+            }
+        }
         .build()
 
 // Cover placeholder: tinted surface with a serif initial until real image
@@ -90,6 +100,9 @@ fun BookCover(
     // typed error). A failed remote load repairs automatically once; the tile
     // stays for an explicit retry.
     onRetry: (suspend () -> String?)? = null,
+    // Optional forced refresh used when the user explicitly taps Retry after
+    // fixing a plugin (bypasses cooldowns and Coil caches).
+    onForceRetry: (suspend () -> String?)? = null,
     // Any change restarts the load even when the URL string is identical: a
     // list reload must retry a cover that failed before, not keep the failed
     // painter cached under the same model.
@@ -136,8 +149,8 @@ fun BookCover(
             if (!displayedUrl.isNullOrBlank()) {
                 val context = LocalContext.current
                 val scope = rememberCoroutineScope()
-                val retry: () -> Unit = {
-                    val repair = onRetry
+                val runRetry: (Boolean) -> Unit = { manual ->
+                    val repair = if (manual) (onForceRetry ?: onRetry) else onRetry
                     if (repair != null) {
                         scope.launch {
                             val fresh = repair()
@@ -153,12 +166,16 @@ fun BookCover(
                         }
                     }
                 }
-                val request = remember(displayedUrl, attempt) {
-                    coverImageRequest(context, displayedUrl.orEmpty())
+                val request = remember(displayedUrl, attempt, reloadKey) {
+                    coverImageRequest(
+                        context = context,
+                        url = displayedUrl.orEmpty(),
+                        bypassCache = attempt > 0,
+                    )
                 }
                 // key() is required: AsyncImage's model equality check ignores
-                // attempt, so without it a failed painter is never restarted.
-                key(attempt) {
+                // attempt/reloadKey, so without it a failed painter is never restarted.
+                key(attempt, reloadKey) {
                     AsyncImage(
                         model = request,
                         contentDescription = null,
@@ -185,19 +202,19 @@ fun BookCover(
                                 // provider cooldown keeps a grid from storming.
                                 if (!repaired && onRetry != null && displayedUrl?.startsWith("http") == true) {
                                     repaired = true
-                                    retry()
+                                    runRetry(false)
                                 }
                             }
                         },
                         onSuccess = { failed = false; loaded = true },
                     )
                 }
-                if (failed && onRetry != null) {
+                if (failed && (onRetry != null || onForceRetry != null)) {
                     Box(modifier = Modifier.align(Alignment.Center)) {
                         MiruRoundIconButton(
                             icon = Icons.Filled.Refresh,
                             contentDescription = stringResource(R.string.lib_cd_retry),
-                            onClick = retry,
+                            onClick = { runRetry(true) },
                         )
                     }
                 }

@@ -343,6 +343,34 @@ class TranslationController(
         dropped.forEach { it.outcome?.complete(false) }
     }
 
+    /** Clears every in-memory chapter translation state/cache and cancels queued work. */
+    fun clearAll() {
+        val (dropped, urls) = synchronized(queueLock) {
+            val allUrls = buildSet {
+                addAll(_state.value.keys)
+                addAll(memoryCacheChapter.values)
+                pending.forEach { add(it.request.chapterUrl) }
+            }
+            val removed = pending.toList()
+            pending.clear()
+            queued.removeAll { true }
+            memoryCache.clear()
+            memoryCacheChapter.clear()
+            allUrls.forEach { epochs.merge(it, 1, Int::plus) }
+            removed to allUrls
+        }
+        _state.value = emptyMap()
+        val running = synchronized(inflightLock) {
+            val jobs = inflight.values.toList()
+            inflight.clear()
+            jobs.forEach { it.cancel() }
+            urls
+        }
+        synchronized(queueLock) { pruneEpochs(epochs, running, EPOCH_LIMIT) }
+        dropped.forEach { it.outcome?.complete(false) }
+        MiruLog.d("translation", "event=novel-tx-clear-all count=${urls.size}")
+    }
+
     private fun chapterHash(url: String): String = url.hashCode().toString(16)
 
     private fun startWorkerLocked() {

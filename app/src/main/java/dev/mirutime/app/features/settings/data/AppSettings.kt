@@ -57,7 +57,7 @@ typealias NovelTranslation = TranslationConfig
 data class TranslationPair(val source: String, val target: String)
 
 // Storage buckets of Settings → Data. Sizes in bytes.
-enum class StorageBucket { Database, Images, NovelCache, MangaCache, MangaTranslations, OfflineVideo }
+enum class StorageBucket { Database, Images, NovelCache, NovelTranslations, MangaCache, MangaTranslations, OfflineVideo }
 
 // Application settings. Every value is Compose snapshot
 // state, so screens recompose on change and values survive navigation.

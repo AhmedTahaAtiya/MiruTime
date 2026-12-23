@@ -18,11 +18,14 @@ data class StorageUsage(
     // `imageBytes` also contains user/imported covers that Clear never deletes.
     val imageCacheBytes: Long = 0,
     val novelCacheBytes: Long = 0,
+    /** Chapter translations inside `mirutime.db`; NOT added to [totalBytes] to avoid double-counting. */
+    val novelTxBytes: Long = 0,
     val mangaCacheBytes: Long = 0,
     /** Translated-page store (`manga_tx`); counted and cleared separately in [StorageBucket.MangaTranslations]. */
     val mangaTxBytes: Long = 0,
     val videoBytes: Long = 0,
     val clearableNovelCount: Int = 0,
+    val clearableNovelTxCount: Int = 0,
     val clearableMangaCount: Int = 0,
     val clearableImageCount: Int = 0,
     val coverCount: Int = 0,
@@ -40,6 +43,7 @@ data class StorageUsage(
         StorageBucket.Database -> databaseBytes
         StorageBucket.Images -> imageBytes
         StorageBucket.NovelCache -> novelCacheBytes
+        StorageBucket.NovelTranslations -> novelTxBytes
         StorageBucket.MangaCache -> mangaCacheBytes
         StorageBucket.MangaTranslations -> mangaTxBytes
         StorageBucket.OfflineVideo -> videoBytes
@@ -53,6 +57,7 @@ data class StorageUsage(
         // user/imported covers keep the row non-clearable after Clear.
         StorageBucket.Images -> clearableImageCount > 0 || imageCacheBytes > 0
         StorageBucket.NovelCache -> clearableNovelCount > 0
+        StorageBucket.NovelTranslations -> clearableNovelTxCount > 0
         StorageBucket.MangaCache -> clearableMangaCount > 0
         StorageBucket.MangaTranslations -> mangaTxBytes > 0
         StorageBucket.OfflineVideo -> videoBytes > 0
@@ -93,10 +98,12 @@ internal object StorageUsageAggregator {
             imageBytes = coverBytes + iconBytes + imageCacheBytes,
             imageCacheBytes = imageCacheBytes,
             novelCacheBytes = bodyBytes + localNovelBytes,
+            novelTxBytes = library.novelTxBytes,
             mangaCacheBytes = pageBytes + localMangaBytes,
             mangaTxBytes = mangaTxBytes,
             videoBytes = videoBytes,
             clearableNovelCount = library.clearableChapterBodyCount,
+            clearableNovelTxCount = library.clearableNovelTxCount,
             clearableMangaCount = library.clearableChapterPageCount,
             clearableImageCount = library.clearableImageCount,
             coverCount = library.coverCount,
@@ -160,6 +167,7 @@ class StorageUsageService(
     // in its own bucket. Absent in the plain flavor, where the directory never exists.
     private val mangaTxDir: File? = null,
     private val onClearMangaTranslations: suspend () -> Unit = {},
+    private val onClearNovelTranslations: suspend () -> Unit = {},
 ) {
     private suspend fun localBookNames(): Map<String, Set<String>> =
         localValidNames(
@@ -220,6 +228,10 @@ class StorageUsageService(
             clearNovelCache = {
                 repository.clearRemovableChapterBodies().forEach(deleteFile)
             },
+            clearNovelTranslations = {
+                onClearNovelTranslations()
+                repository.clearAllChapterTranslations()
+            },
             clearMangaCache = {
                 repository.clearRemovableChapterPages()
                     .flatMap(::pagePaths)
@@ -243,6 +255,7 @@ internal suspend fun clearStorageBucket(
     bucket: StorageBucket,
     clearImages: suspend () -> Unit,
     clearNovelCache: suspend () -> Unit,
+    clearNovelTranslations: suspend () -> Unit = {},
     clearMangaCache: suspend () -> Unit,
     clearMangaTranslations: suspend () -> Unit = {},
     clearVideo: suspend () -> Unit,
@@ -254,6 +267,7 @@ internal suspend fun clearStorageBucket(
             clearImageLoader()
         }
         StorageBucket.NovelCache -> clearNovelCache()
+        StorageBucket.NovelTranslations -> clearNovelTranslations()
         StorageBucket.MangaCache -> clearMangaCache()
         StorageBucket.MangaTranslations -> clearMangaTranslations()
         StorageBucket.OfflineVideo -> clearVideo()

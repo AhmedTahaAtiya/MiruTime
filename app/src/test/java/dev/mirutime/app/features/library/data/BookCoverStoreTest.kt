@@ -329,6 +329,20 @@ class BookCoverStoreTest {
     }
 
     @Test
+    fun `isDeadCoverError includes auth forbidden and dead failures while keeping 5xx transient`() {
+        assertTrue(isDeadCoverError("HTTP 401"))
+        assertTrue(isDeadCoverError("HTTP 403"))
+        assertTrue(isDeadCoverError("HTTP 404"))
+        assertTrue(isDeadCoverError("HTTP 410"))
+        assertTrue(isDeadCoverError("HTTP 0"))
+        assertTrue(isDeadCoverError("invalid image"))
+        assertFalse(isDeadCoverError("HTTP 500"))
+        assertFalse(isDeadCoverError("HTTP 503"))
+        assertFalse(isDeadCoverError("HTTP 200"))
+        assertFalse(isDeadCoverError(null))
+    }
+
+    @Test
     fun `an undecodable body never overwrites a good file`() = runTest {
         val root = temp.newFolder("covers")
         val rows = Rows()

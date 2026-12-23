@@ -97,7 +97,7 @@ interface FinderDataProvider {
      * "" means the book has no cover at all, null means the source could not
      * be asked (cooldown or error), so the caller may retry later.
      */
-    suspend fun refreshCatalogCover(sourceId: String, bookUrl: String): String? = null
+    suspend fun refreshCatalogCover(sourceId: String, bookUrl: String, force: Boolean = false): String? = null
 
     /** Batch membership lookup for catalogue cards; empty set = none. */
     suspend fun libraryUrls(urls: Collection<String>): Set<String>

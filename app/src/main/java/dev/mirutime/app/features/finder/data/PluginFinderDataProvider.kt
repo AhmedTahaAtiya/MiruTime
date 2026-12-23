@@ -141,6 +141,8 @@ class PluginFinderDataProvider(
     // Saved OPDS catalogs ride the ordinary catalogue pipeline. Nullable for
     // tests/previews that have no OPDS lane.
     private val opds: OpdsController? = null,
+    private val onPluginChanged: (String?) -> Unit = {},
+    private val evictImageCache: (String) -> Unit = {},
 ) : FinderDataProvider {
     // One filters() call per source per app session: Lua evaluators are
     // expensive, and the schema cannot change until the plugin is reloaded.
@@ -751,10 +753,18 @@ class PluginFinderDataProvider(
     }
 
     override suspend fun installFromFile(fileName: String, bytes: ByteArray): PluginFileInstall =
-        graph.installFromFile(fileName, bytes)
+        graph.installFromFile(fileName, bytes).also { result ->
+            if (result is PluginFileInstall.Installed) {
+                filterSchemas.invalidate(result.id)
+                clearPluginCoverState(result.id)
+            }
+        }
 
     override suspend fun resetPlugin(id: String): PluginResetResult =
-        graph.resetFromRepo(id).also { filterSchemas.invalidate(id) }
+        graph.resetFromRepo(id).also {
+            filterSchemas.invalidate(id)
+            clearPluginCoverState(id)
+        }
 
     override suspend fun pluginScript(id: String): String? = graph.scriptText(id)
 
@@ -762,24 +772,40 @@ class PluginFinderDataProvider(
         ids.forEach {
             graph.uninstall(it)
             filterSchemas.invalidate(it)
+            clearPluginCoverState(it)
         }
     }
 
     override suspend fun install(id: String): InstallReport =
-        graph.install(id).also { filterSchemas.invalidate(id) }
+        graph.install(id).also {
+            filterSchemas.invalidate(id)
+            clearPluginCoverState(id)
+        }
 
     override suspend fun update(id: String): InstallReport =
-        graph.install(id).also { filterSchemas.invalidate(id) }
+        graph.install(id).also {
+            filterSchemas.invalidate(id)
+            clearPluginCoverState(id)
+        }
 
     override suspend fun updateAll(): InstallReport =
         graph.updateAllInstalled().also { report ->
-            report.installed.forEach(filterSchemas::invalidate)
+            report.installed.forEach { id ->
+                filterSchemas.invalidate(id)
+                clearPluginCoverState(id)
+            }
         }
 
     override suspend fun uninstall(id: String) {
         graph.uninstall(id)
         filterSchemas.invalidate(id)
+        clearPluginCoverState(id)
+    }
+
+    private fun clearPluginCoverState(id: String) {
         CatalogCoverMemory.forgetSource(id)
+        catalogCoverRefreshAt.clear()
+        onPluginChanged(id)
     }
 
     override suspend fun setEnabled(id: String, enabled: Boolean) {
@@ -812,10 +838,10 @@ class PluginFinderDataProvider(
     // Resolve a pasted address against installed plugins by their real base
     // host, then load the book metadata through that plugin. Unknown hosts stay
     // typed as UnknownHost; a failed parse is Invalid — no synthesized book.
-    override suspend fun refreshCatalogCover(sourceId: String, bookUrl: String): String? {
+    override suspend fun refreshCatalogCover(sourceId: String, bookUrl: String, force: Boolean): String? {
         val at = System.currentTimeMillis()
         val last = catalogCoverRefreshAt[bookUrl]
-        if (last != null && at - last < CATALOG_COVER_REPAIR_COOLDOWN_MS) return null
+        if (!force && last != null && at - last < CATALOG_COVER_REPAIR_COOLDOWN_MS) return null
         catalogCoverRefreshAt[bookUrl] = at
         val source = graph.source(sourceId) ?: return null
         val meta = try {
@@ -832,6 +858,7 @@ class PluginFinderDataProvider(
         // "" = the book was fetched and has no cover; null stays "could not
         // ask now", so the catalogue keeps the miss and retries the failure.
         val cover = resolveCoverUrl(meta.coverUrl, baseUrl) ?: return ""
+        evictImageCache(cover)
         graph.registerCoverReferers(sourceId, listOf(cover), baseUrl, source.imageOrigin)
         return cover
     }

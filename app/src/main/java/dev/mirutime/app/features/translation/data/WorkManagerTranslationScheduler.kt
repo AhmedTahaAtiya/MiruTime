@@ -18,29 +18,46 @@ class WorkManagerTranslationScheduler(
     private val workManager = WorkManager.getInstance(context.applicationContext)
 
     fun enqueue(bookId: Long) {
-        val request = OneTimeWorkRequestBuilder<TranslationWorker>()
-            .setInputData(workDataOf(TranslationWorker.KEY_BOOK_ID to bookId))
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
-                    .build(),
-            )
-            .setBackoffCriteria(
-                BackoffPolicy.EXPONENTIAL,
-                DownloadRetryPolicy.INITIAL_BACKOFF_MS,
-                TimeUnit.MILLISECONDS,
-            )
-            .addTag(TAG)
-            .build()
         workManager.enqueueUniqueWork(
             workName(bookId),
             ExistingWorkPolicy.APPEND_OR_REPLACE,
-            request,
+            buildRequest(bookId),
         )
     }
 
+    /**
+     * Wakes the translation worker immediately after a chapter download lands
+     * without stacking duplicate WorkRequests while one is already running.
+     */
+    fun wake(bookId: Long) {
+        workManager.enqueueUniqueWork(
+            workName(bookId),
+            ExistingWorkPolicy.KEEP,
+            buildRequest(bookId),
+        )
+    }
+
+    private fun buildRequest(bookId: Long) = OneTimeWorkRequestBuilder<TranslationWorker>()
+        .setInputData(workDataOf(TranslationWorker.KEY_BOOK_ID to bookId))
+        .setConstraints(
+            Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build(),
+        )
+        .setBackoffCriteria(
+            BackoffPolicy.EXPONENTIAL,
+            DownloadRetryPolicy.INITIAL_BACKOFF_MS,
+            TimeUnit.MILLISECONDS,
+        )
+        .addTag(TAG)
+        .build()
+
     fun cancel(bookId: Long) {
         workManager.cancelUniqueWork(workName(bookId))
+    }
+
+    fun cancelAll() {
+        workManager.cancelAllWorkByTag(TAG)
     }
 
     private fun workName(bookId: Long): String = "translate-book-$bookId"

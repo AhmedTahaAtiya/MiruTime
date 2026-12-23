@@ -30,6 +30,7 @@ object DownloadNotifications {
     const val ChannelId = "downloads"
     private const val ForegroundBase = 5100
     private const val StatusBase = 6200
+    private const val TranslationForegroundBase = 7300
     private const val ContentRequestBase = 5300
     private const val PauseRequestBase = 5301
     private const val ResumeRequestBase = 5302
@@ -98,6 +99,45 @@ object DownloadNotifications {
             ForegroundInfo(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
             ForegroundInfo(id, notification)
+        }
+    }
+
+    fun translationForegroundInfo(
+        context: Context,
+        bookId: Long,
+        bookTitle: String,
+        completed: Int,
+        total: Int,
+    ): ForegroundInfo {
+        val ui = localized(context)
+        ensureChannel(context)
+        val safeTotal = total.coerceAtLeast(1)
+        val safeDone = completed.coerceIn(0, safeTotal)
+        val percent = ((safeDone.toFloat() / safeTotal) * 100).toInt().coerceIn(0, 100)
+        val notification = base(context)
+            .setContentTitle(bookTitle.ifBlank { ui.getString(R.string.dl_notification_translating) })
+            .setContentText(
+                ui.getString(
+                    R.string.dl_notification_translating_fmt,
+                    safeDone,
+                    safeTotal,
+                ),
+            )
+            .setProgress(100, percent, false)
+            .setOngoing(true)
+            .build()
+        val id = idSlot(bookId) + TranslationForegroundBase
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            ForegroundInfo(id, notification)
+        }
+    }
+
+    fun clearTranslationStatus(context: Context, bookId: Long) {
+        runCatching {
+            context.getSystemService(NotificationManager::class.java)
+                ?.cancel(idSlot(bookId) + TranslationForegroundBase)
         }
     }
 

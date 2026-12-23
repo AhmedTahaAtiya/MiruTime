@@ -472,7 +472,9 @@ internal fun ChapterRow(
                         }
                     }
                 }
-                if (translationStatus == ChapterTranslationStatus.Loading) {
+                if (translationStatus == ChapterTranslationStatus.Loading ||
+                    chapter.translationState.equals("RUNNING", ignoreCase = true)
+                ) {
                     CircularProgressIndicator(
                         strokeWidth = 2.dp,
                         color = extra.accent,
@@ -499,6 +501,13 @@ internal fun ChapterRow(
                             modifier = Modifier.size(14.dp),
                         )
                     }
+                } else if (chapter.translationState.equals("PENDING", ignoreCase = true)) {
+                    Icon(
+                        imageVector = Icons.Filled.Translate,
+                        contentDescription = stringResource(R.string.book_ch_translation_queued),
+                        tint = extra.muted.copy(alpha = 0.7f),
+                        modifier = Modifier.size(13.dp),
+                    )
                 } else if (chapter.translated ||
                     translationStatus == ChapterTranslationStatus.Ready
                 ) {

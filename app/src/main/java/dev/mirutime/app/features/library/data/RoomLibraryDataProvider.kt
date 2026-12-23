@@ -45,11 +45,11 @@ class RoomLibraryDataProvider(
     private val onBooksDeleted: suspend (Set<String>) -> Unit = {},
     // Cover repair is owned by the plugin book provider (source re-resolve +
     // forced fetch); this screen-side provider only forwards the request.
-    private val coverRefresh: (suspend (String) -> Outcome<String?>)? = null,
+    private val coverRefresh: (suspend (String, Boolean) -> Outcome<String?>)? = null,
 ) : LibraryDataProvider {
     override fun sourceLabel(installId: String): String = sourceName(installId)
-    override suspend fun refreshCover(bookUrl: String): Outcome<String?> =
-        coverRefresh?.invoke(bookUrl) ?: Outcome.Ok(null)
+    override suspend fun refreshCover(bookUrl: String, force: Boolean): Outcome<String?> =
+        coverRefresh?.invoke(bookUrl, force) ?: Outcome.Ok(null)
     override suspend fun shelves(): List<Shelf> {
         // Seeding is also launched in Application.onCreate, but the first
         // Library render can beat that coroutine; keep the read self-healing.

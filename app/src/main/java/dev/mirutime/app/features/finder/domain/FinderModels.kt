@@ -231,7 +231,11 @@ internal fun List<CatalogBook>.applyMembership(
     // title-only match is a muted bookmark, never a removable membership.
     val inSameSource = it.bookKey in libraryKeys ||
         (it.installId.isBlank() && it.bookUrl in libraryUrls)
-    it.copy(inLibrary = inSameSource, badge = badge)
+    it.copy(
+        inLibrary = inSameSource,
+        badge = badge,
+        notImported = if (inSameSource) false else it.notImported,
+    )
 }
 
 // Explicit URL-only helper for fakes/previews: the set carries plain URLs, so

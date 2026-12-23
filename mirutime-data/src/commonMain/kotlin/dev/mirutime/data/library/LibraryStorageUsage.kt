@@ -126,6 +126,8 @@ data class LibraryStorageUsage(
     val clearableChapterPageCount: Int,
     val clearableCoverCount: Int,
     val sourceIconCount: Int,
+    val novelTxBytes: Long = 0,
+    val clearableNovelTxCount: Int = 0,
 ) {
     val localBookBytes: Long get() = localNovelBytes + localMangaBytes
     val clearableImageCount: Int get() = clearableCoverCount + sourceIconCount
@@ -237,4 +239,6 @@ data class StorageTotals(
     val clearableChapterPageCount: Int,
     val clearableCoverCount: Int,
     val sourceIconCount: Int,
+    val novelTxBytes: Long = 0,
+    val clearableNovelTxCount: Int = 0,
 )

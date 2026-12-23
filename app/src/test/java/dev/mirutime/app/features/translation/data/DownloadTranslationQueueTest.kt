@@ -335,6 +335,50 @@ class DownloadTranslationRunnerTest {
     }
 
     @Test
+    fun `runner translates in ascending chapter order marks RUNNING and picks up mid-run downloads`() = runTest {
+        val (store, files, engine) = setup(chapters = 3)
+        // Insert newest-last (descending queueRows order mimics Room ORDER BY updatedAt DESC).
+        store.addRow(1L, DownloadTranslationQueue.STATUS_PENDING)
+        store.addRow(2L, DownloadTranslationQueue.STATUS_PENDING)
+        store.addRow(3L, DownloadTranslationQueue.STATUS_RUNNING) // stale RUNNING recovered on start
+        addDownloadedBody(store, files, 1L)
+        addDownloadedBody(store, files, 3L)
+        val seenStatuses = mutableListOf<String>()
+        engine.outcome = { request ->
+            val currentRow = store.rows.first { it.chapterId == request.chapterUrl.substringAfterLast('/').toLong() }
+            seenStatuses += currentRow.status
+            // Chapter 2 finishes downloading while chapter 1 is translating.
+            if (currentRow.chapterId == 1L) {
+                addDownloadedBody(store, files, 2L)
+            }
+            Outcome.Ok(
+                ChapterTranslationResult(
+                    translations = request.units.associate { it.id.toInt() to "tr:${it.text}" },
+                    provider = request.provider,
+                    model = "fake",
+                ),
+            )
+        }
+
+        val outcome = runner(store, files, engine).first.run(1, 1)
+
+        assertEquals(3, outcome.translated)
+        assertEquals(
+            listOf(1L, 2L, 3L),
+            engine.requests.map { it.chapterUrl.substringAfterLast('/').toLong() },
+        )
+        assertEquals(
+            listOf(
+                DownloadTranslationQueue.STATUS_RUNNING,
+                DownloadTranslationQueue.STATUS_RUNNING,
+                DownloadTranslationQueue.STATUS_RUNNING,
+            ),
+            seenStatuses,
+        )
+        assertTrue(store.rows.all { it.status == DownloadTranslationQueue.STATUS_COMPLETE })
+    }
+
+    @Test
     fun `the runner identifies the book by its route key and saves the translation`() = runTest {
         // Two installs share one URL: only the route key names the book.
         val store = FakeTranslationQueueStore(
@@ -376,6 +420,50 @@ class DownloadTranslationRunnerTest {
         val second = runner.run(1, 2)
         assertEquals(0, second.translated)
         assertEquals(1, engine.requests.size)
+    }
+
+    @Test
+    fun `unconfigured translation reports configured false`() = runTest {
+        val (store, files, engine) = setup()
+        store.addRow(1L, DownloadTranslationQueue.STATUS_PENDING)
+        addDownloadedBody(store, files, 1L)
+        val unconfiguredRunner = DownloadTranslationRunner(
+            store = store,
+            engine = engine,
+            cache = FakeTranslationCache(store),
+            files = files,
+            configFor = { null },
+            now = { 20L },
+            chapterDelayMs = { 0L },
+            sleep = { },
+            chapterTimeout = kotlin.time.Duration.parse("5s"),
+        )
+
+        val outcome = unconfiguredRunner.run(1, 1)
+
+        assertEquals(false, outcome.configured)
+        assertEquals(0, engine.requests.size)
+    }
+
+    @Test
+    fun `cancellation after row deletion does not resurrect row`() = runTest {
+        val (store, files, engine) = setup()
+        store.addRow(1L, DownloadTranslationQueue.STATUS_PENDING)
+        addDownloadedBody(store, files, 1L)
+        engine.outcome = {
+            store.rows.clear()
+            throw kotlinx.coroutines.CancellationException("cleared")
+        }
+
+        var cancelled = false
+        try {
+            runner(store, files, engine).first.run(1, 1)
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            cancelled = true
+        }
+
+        assertEquals(true, cancelled)
+        assertEquals(0, store.rows.size)
     }
 
     private companion object {

@@ -99,6 +99,9 @@
     <string name="dl_channel_desc">Прогресс скачивания глав и страниц</string>
     <string name="dl_notification_downloading">Скачивание</string>
     <string name="dl_notification_progress_fmt">Глав: %1$d из %2$d</string>
+    <string name="dl_notification_translating">Перевод</string>
+    <string name="dl_notification_translating_fmt">Переведено глав: %1$d из %2$d</string>
+    <string name="book_ch_translation_queued">В очереди перевода</string>
     <string name="dl_notification_paused">Загрузка на паузе</string>
     <string name="dl_notification_paused_fmt">Пауза на %1$d%%</string>
     <string name="dl_notification_failed">Ошибка загрузки</string>
@@ -182,6 +185,7 @@
     <string name="book_chapters_refresh_cd">Обновить главы</string>
     <string name="book_menu_more">Дополнительно</string>
     <string name="book_action_change_cover">Сменить обложку</string>
+    <string name="book_action_refresh_cover">Обновить обложку</string>
     <string name="book_action_reset_cover">Сбросить обложку</string>
     <string name="book_action_reload_chapters">Полная пересборка глав</string>
     <string name="book_cover_updated">Обложка обновлена</string>
@@ -314,6 +318,8 @@
     <!-- Library -->
     <string name="lib_search_hint">Название, автор, источник…</string>
     <string name="lib_cd_filters">Фильтры библиотеки</string>
+    <string name="lib_cd_quick_filters">Показать или скрыть быстрые фильтры</string>
+    <string name="lib_cd_shelves">Показать или скрыть полки</string>
     <string name="lib_cd_import">Импорт файла книги</string>
     <string name="lib_cd_scroll_top">Наверх</string>
     <string name="lib_empty_title">Здесь пусто</string>
@@ -1261,6 +1267,7 @@
     <string name="st_data_database">База данных</string>
     <string name="st_data_images">Кэш изображений</string>
     <string name="st_data_novels">Оффлайн-тексты</string>
+    <string name="st_data_novel_translations">Переводы новелл</string>
     <string name="st_data_manga">Оффлайн-манга</string>
     <string name="st_data_manga_translations">Переводы манги</string>
     <string name="st_data_video">Офлайн-видео</string>
@@ -1268,6 +1275,7 @@
     <string name="st_data_database_warning">Будет удалено всё, чего нет в библиотеке (история, кэши других книг). Книги библиотеки останутся.</string>
     <string name="st_data_images_warning">Обложки и изображения страниц удаляются и при необходимости загружаются заново.</string>
     <string name="st_data_novels_warning">Скачанные тексты глав удаляются. Главы можно скачать заново.</string>
+    <string name="st_data_novel_translations_warning">Удаляются переведённые главы новелл. Скачанные главы и переведённые описания книг останутся.</string>
     <string name="st_data_manga_warning">Удаляются скачанные страницы манги. Переводы и книги библиотеки останутся.</string>
     <string name="st_data_manga_translations_warning">Удаляются переведённые страницы манги. Скачанные главы останутся и их можно перевести заново.</string>
     <string name="st_data_video_warning">Скачанные видео удаляются с этого устройства.</string>
@@ -1381,7 +1389,7 @@
     <string name="rd_gap_loading">Загрузка следующей главы…</string>
     <string name="rd_all_read">Книга прочитана</string>
     <string name="rd_start_over">В начало</string>
-    <string name="rd_tts">Озвучивание</string>
+    <string name="rd_tts">Озвучка</string>
     <string name="rd_mode">Режим чтения</string>
     <string name="rd_mode_feed">Лента</string>
     <string name="rd_mode_paged">Страницы</string>
@@ -1398,7 +1406,6 @@
     <string name="rd_manga_next_chapter">Следующая глава</string>
     <string name="rd_manga_prev_chapter">Предыдущая глава</string>
     <string name="rd_style">Стиль</string>
-    <string name="rd_more">Ещё</string>
     <string name="rd_translation">Перевод</string>
     <string name="rd_prev_chapter">Предыдущая глава</string>
     <string name="rd_next_chapter">Следующая глава</string>
@@ -1474,7 +1481,7 @@
     <string name="rd_layout">Вёрстка</string>
     <string name="rd_colors">Цвета</string>
     <string name="rd_style_desc">Шрифт, интервалы, поля и цвета текста</string>
-    <string name="rd_more_desc">Подсветка и дополнительные параметры чтения</string>
+    <string name="rd_more_desc">Режим чтения, управление, подсветка и инструменты</string>
     <string name="rd_translation_desc">Перевод текущей новеллы</string>
     <string name="rd_selection_search">Искать в интернете</string>
 

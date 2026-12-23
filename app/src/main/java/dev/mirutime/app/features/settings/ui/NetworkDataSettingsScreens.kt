@@ -299,7 +299,7 @@ fun DataSettingsScreen(contentPadding: PaddingValues) {
                                 MiruCompactButton(
                                     label = stringResource(R.string.st_data_clear),
                                     ink = MaterialTheme.colorScheme.error,
-                                    enabled = size > 0L && cleaning == null && !purgingOutOfLibrary,
+                                    enabled = clearable && cleaning == null && !purgingOutOfLibrary,
                                     onClick = { confirm = bucket },
                                 )
                             }
@@ -431,6 +431,7 @@ private fun bucketTitle(bucket: StorageBucket): Int = when (bucket) {
     StorageBucket.Database -> R.string.st_data_database
     StorageBucket.Images -> R.string.st_data_images
     StorageBucket.NovelCache -> R.string.st_data_novels
+    StorageBucket.NovelTranslations -> R.string.st_data_novel_translations
     StorageBucket.MangaCache -> R.string.st_data_manga
     StorageBucket.MangaTranslations -> R.string.st_data_manga_translations
     StorageBucket.OfflineVideo -> R.string.st_data_video
@@ -440,6 +441,7 @@ private fun bucketWarning(bucket: StorageBucket): Int = when (bucket) {
     StorageBucket.Database -> R.string.st_data_database_warning
     StorageBucket.Images -> R.string.st_data_images_warning
     StorageBucket.NovelCache -> R.string.st_data_novels_warning
+    StorageBucket.NovelTranslations -> R.string.st_data_novel_translations_warning
     StorageBucket.MangaCache -> R.string.st_data_manga_warning
     StorageBucket.MangaTranslations -> R.string.st_data_manga_translations_warning
     StorageBucket.OfflineVideo -> R.string.st_data_video_warning

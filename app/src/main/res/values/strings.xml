@@ -98,6 +98,9 @@
     <string name="dl_channel_desc">Chapter and page download progress</string>
     <string name="dl_notification_downloading">Downloading</string>
     <string name="dl_notification_progress_fmt">%1$d of %2$d chapters</string>
+    <string name="dl_notification_translating">Translating</string>
+    <string name="dl_notification_translating_fmt">Translated %1$d of %2$d chapters</string>
+    <string name="book_ch_translation_queued">Queued for translation</string>
     <string name="dl_notification_paused">Download paused</string>
     <string name="dl_notification_paused_fmt">Paused at %1$d%%</string>
     <string name="dl_notification_failed">Download failed</string>
@@ -160,6 +163,7 @@
     <string name="book_chapters_refresh_cd">Refresh chapters</string>
     <string name="book_menu_more">More options</string>
     <string name="book_action_change_cover">Change cover</string>
+    <string name="book_action_refresh_cover">Refresh cover</string>
     <string name="book_action_reset_cover">Reset cover</string>
     <string name="book_action_reload_chapters">Full chapter reparse</string>
     <string name="book_cover_updated">Cover updated</string>
@@ -318,6 +322,8 @@
     <!-- Library -->
     <string name="lib_search_hint">Search title, author, source…</string>
     <string name="lib_cd_filters">Library filters</string>
+    <string name="lib_cd_quick_filters">Toggle quick filters</string>
+    <string name="lib_cd_shelves">Toggle shelves</string>
     <string name="lib_cd_import">Import a book file</string>
     <string name="lib_cd_scroll_top">Scroll to top</string>
     <string name="lib_empty_title">Nothing here</string>
@@ -1248,6 +1254,7 @@
     <string name="st_data_database">Database</string>
     <string name="st_data_images">Image cache</string>
     <string name="st_data_novels">Offline texts</string>
+    <string name="st_data_novel_translations">Novel translations</string>
     <string name="st_data_manga">Offline manga</string>
     <string name="st_data_manga_translations">Manga translations</string>
     <string name="st_data_video">Offline videos</string>
@@ -1255,6 +1262,7 @@
     <string name="st_data_database_warning">Everything that is not in the library (history, caches of other books) is deleted. Library books stay.</string>
     <string name="st_data_images_warning">Covers and page images are removed and downloaded again when needed.</string>
     <string name="st_data_novels_warning">Downloaded chapter texts are removed. Chapters can be downloaded again.</string>
+    <string name="st_data_novel_translations_warning">Translated novel chapters are removed. Downloaded chapters and translated book info stay.</string>
     <string name="st_data_manga_warning">Downloaded manga pages are removed. Translations and library books stay.</string>
     <string name="st_data_manga_translations_warning">Translated manga pages are removed. Downloaded chapters stay and can be translated again.</string>
     <string name="st_data_video_warning">Downloaded videos are deleted from this device.</string>
@@ -1385,7 +1393,6 @@
     <string name="rd_manga_next_chapter">Next chapter</string>
     <string name="rd_manga_prev_chapter">Previous chapter</string>
     <string name="rd_style">Style</string>
-    <string name="rd_more">More</string>
     <string name="rd_translation">Translation</string>
     <string name="rd_prev_chapter">Previous chapter</string>
     <string name="rd_next_chapter">Next chapter</string>
@@ -1461,7 +1468,7 @@
     <string name="rd_layout">Layout</string>
     <string name="rd_colors">Colors</string>
     <string name="rd_style_desc">Font, spacing, margins and text colors</string>
-    <string name="rd_more_desc">Highlighting and extra reading options</string>
+    <string name="rd_more_desc">Reading mode, controls, highlighting, and tools</string>
     <string name="rd_translation_desc">Translation for this novel</string>
     <string name="rd_selection_search">Search web</string>
 

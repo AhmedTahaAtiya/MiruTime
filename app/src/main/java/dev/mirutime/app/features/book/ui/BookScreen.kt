@@ -281,7 +281,14 @@ private val ChapterWindowHeight = 310.dp
 
 // One toast language: short toasts on every long or invisible action.
 internal fun bookToast(context: Context, message: String) {
-    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+    val show = {
+        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+    }
+    if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+        show()
+    } else {
+        android.os.Handler(android.os.Looper.getMainLooper()).post(show)
+    }
 }
 
 // One honest message per enqueue: queued/skipped count or the real reason.
@@ -651,11 +658,19 @@ internal fun BookScreen(
     // One cover-repair path: the retry tile, the error card and the automatic
     // remote failure all ask the provider for a fresh URI. The caller (this
     // screen) keeps the typed failure; BookCover carries no error type.
-    val retryCover: suspend () -> String? = {
-        when (val result = provider.refreshCover(bookUrl)) {
+    var coverReloadKey by remember(bookUrl) { mutableIntStateOf(0) }
+    val retryCover: suspend (Boolean, Boolean) -> String? = { force, bumpReloadKey ->
+        when (val result = provider.refreshCover(bookUrl, force = force)) {
             is Outcome.Ok -> {
                 coverFailure = null
-                result.value
+                val fresh = result.value
+                if (!fresh.isNullOrBlank()) {
+                    book = book?.copy(coverUrl = fresh)
+                }
+                if (bumpReloadKey) {
+                    coverReloadKey++
+                }
+                fresh
             }
             is Outcome.Err -> {
                 coverFailure = buildPluginErrorReport(
@@ -1200,21 +1215,18 @@ internal fun BookScreen(
             }
         }
     }
-    LaunchedEffect(bookUrl, downloadEngine) {
-        if (downloadEngine == null) return@LaunchedEffect
-        while (true) {
-            // A blocked queue cannot progress on its own; skip the 3000-row
-            // re-read but keep a short tick so an unblock is picked up quickly.
-            delay(5_000)
-            if (downloadTasks.any { DownloadState.from(it.state)?.isBlocked == true }) continue
-            val translating = book?.chapters?.any {
-                it.translationState.equals("PENDING", ignoreCase = true)
-            } == true
-            if (translating ||
-                downloadTasks.any { DownloadState.from(it.state)?.isActive == true }
-            ) {
+    LaunchedEffect(bookUrl, downloadEngine, resolvedDownloadBookId) {
+        if (isVideoBook || downloadEngine == null) return@LaunchedEffect
+        val app = context.applicationContext as? dev.mirutime.app.MiruApp ?: return@LaunchedEffect
+        val bookId = resolvedDownloadBookId ?: downloadEngine.bookId(bookUrl) ?: return@LaunchedEffect
+        var lastSignature: String? = null
+        app.libraryRepository.observeChapterTranslations(bookId).collect { rows ->
+            val signature = rows.joinToString(",") { "${it.chapterId}:${it.status}" }
+            if (lastSignature != null && signature != lastSignature) {
+                provider.invalidateBookCache(bookUrl)
                 reloadChapters()
             }
+            lastSignature = signature
         }
     }
     val downloadProgress = if (isVideoBook) {
@@ -1781,7 +1793,9 @@ internal fun BookScreen(
                     shelvesLoading = shelvesLoading,
                     onShelfClick = { shelfSheetOpen = true },
                     onOpenSearch = { onOpenSearch(current.title) },
-                    onCoverRetry = retryCover,
+                    onCoverRetry = { retryCover(false, false) },
+                    onCoverForceRetry = { retryCover(true, false) },
+                    coverReloadKey = coverReloadKey,
                     onOpenSource = { sourcePanelOpen = true },
                     onToggleLibrary = { requestMembership(!current.inLibrary) },
                     membershipPending = membershipPending,
@@ -1792,6 +1806,9 @@ internal fun BookScreen(
                     hasCustomCover = hasCustomCover,
                     onChangeCover = {
                         coverPickerLauncher.launch(arrayOf("image/*"))
+                    },
+                    onRefreshCover = {
+                        ioScope.launch { retryCover(true, true) }
                     },
                     onResetCover = onResetCover,
                     onReloadChapters = {
@@ -1810,9 +1827,7 @@ internal fun BookScreen(
                         authLabel = report.text.authHostPath,
                         onRetry = {
                             ioScope.launch {
-                                retryCover()?.let { fresh ->
-                                    book = book?.copy(coverUrl = fresh)
-                                }
+                                retryCover(true, true)
                             }
                         },
                         onOpenAuth = { url -> onOpenWebView(url, "") },
@@ -2107,9 +2122,10 @@ internal fun BookScreen(
                                         resources.getString(R.string.book_download_unavailable),
                                     )
                                 } else {
-                                    ioScope.launch {
-                                        resolvedDownloadBookId = ensureDownloadBook(provider, engine, current.bookUrl)
-                                        if (resolvedDownloadBookId == null) {
+                                    val enqueueScope = (context.applicationContext as? dev.mirutime.app.MiruApp)?.appScope ?: ioScope
+                                    enqueueScope.launch {
+                                        val bookId = ensureDownloadBook(provider, engine, current.bookUrl)
+                                        if (bookId == null) {
                                             bookToast(
                                                 context,
                                                 resources.getString(R.string.book_dl_book_unavailable),
@@ -2121,7 +2137,10 @@ internal fun BookScreen(
                                             translationConfigured,
                                         )
                                         bookToast(context, enqueueMessage(context, result))
-                                        reloadChapters()
+                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                            resolvedDownloadBookId = bookId
+                                            reloadChapters()
+                                        }
                                     }
                                 }
                             },
@@ -2230,10 +2249,11 @@ internal fun BookScreen(
                                     )
                                 } else {
                                     bulkBusy = BulkAction.Download
-                                    ioScope.launch {
+                                    val enqueueScope = (context.applicationContext as? dev.mirutime.app.MiruApp)?.appScope ?: ioScope
+                                    enqueueScope.launch {
                                         try {
-                                            resolvedDownloadBookId = ensureDownloadBook(provider, engine, current.bookUrl)
-                                            if (resolvedDownloadBookId == null) {
+                                            val bookId = ensureDownloadBook(provider, engine, current.bookUrl)
+                                            if (bookId == null) {
                                                 bookToast(
                                                     context,
                                                     resources.getString(R.string.book_dl_book_unavailable),
@@ -2246,9 +2266,14 @@ internal fun BookScreen(
                                                 translationConfigured,
                                             )
                                             bookToast(context, enqueueMessage(context, result))
-                                            reloadChapters()
+                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                                resolvedDownloadBookId = bookId
+                                                reloadChapters()
+                                            }
                                         } finally {
-                                            bulkBusy = null
+                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                                bulkBusy = null
+                                            }
                                         }
                                     }
                                 }
@@ -2347,11 +2372,12 @@ internal fun BookScreen(
             if (engine == null) {
                 bookToast(context, resources.getString(R.string.book_download_unavailable))
             } else {
-                ioScope.launch {
+                val enqueueScope = (context.applicationContext as? dev.mirutime.app.MiruApp)?.appScope ?: ioScope
+                enqueueScope.launch {
                     downloadAllBusy = true
                     try {
-                        resolvedDownloadBookId = ensureDownloadBook(provider, engine, current.bookUrl)
-                        if (resolvedDownloadBookId == null) {
+                        val bookId = ensureDownloadBook(provider, engine, current.bookUrl)
+                        if (bookId == null) {
                             bookToast(
                                 context,
                                 resources.getString(R.string.book_dl_book_unavailable),
@@ -2384,9 +2410,14 @@ internal fun BookScreen(
                             "cached" to result.cached,
                         )
                         bookToast(context, enqueueMessage(context, result))
-                        reloadChapters()
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            resolvedDownloadBookId = bookId
+                            reloadChapters()
+                        }
                     } finally {
-                        downloadAllBusy = false
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            downloadAllBusy = false
+                        }
                     }
                 }
             }
@@ -2656,10 +2687,11 @@ internal fun BookScreen(
                                     )
                                     else -> {
                                         bulkBusy = BulkAction.Download
-                                        ioScope.launch {
+                                        val enqueueScope = (context.applicationContext as? dev.mirutime.app.MiruApp)?.appScope ?: ioScope
+                                        enqueueScope.launch {
                                             try {
-                                                resolvedDownloadBookId = ensureDownloadBook(provider, engine, current.bookUrl)
-                                                if (resolvedDownloadBookId == null) {
+                                                val bookId = ensureDownloadBook(provider, engine, current.bookUrl)
+                                                if (bookId == null) {
                                                     bookToast(
                                                         context,
                                                         resources.getString(R.string.book_dl_book_unavailable),
@@ -2672,9 +2704,14 @@ internal fun BookScreen(
                                                     translationConfigured,
                                                 )
                                                 bookToast(context, enqueueMessage(context, result))
-                                                reloadChapters()
+                                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                                    resolvedDownloadBookId = bookId
+                                                    reloadChapters()
+                                                }
                                             } finally {
-                                                bulkBusy = null
+                                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                                    bulkBusy = null
+                                                }
                                             }
                                         }
                                     }
@@ -2809,6 +2846,8 @@ private fun AnnounceCard(
     onShelfClick: () -> Unit,
     onOpenSearch: () -> Unit,
     onCoverRetry: suspend () -> String?,
+    onCoverForceRetry: (suspend () -> String?)? = null,
+    coverReloadKey: Int = 0,
     onOpenSource: () -> Unit,
     onToggleLibrary: () -> Unit,
     membershipPending: Boolean,
@@ -2818,6 +2857,7 @@ private fun AnnounceCard(
     onOpenCatalog: () -> Unit = {},
     hasCustomCover: Boolean = false,
     onChangeCover: () -> Unit = {},
+    onRefreshCover: () -> Unit = {},
     onResetCover: () -> Unit = {},
     onReloadChapters: () -> Unit = {},
 ) {
@@ -2855,6 +2895,8 @@ private fun AnnounceCard(
                     .height(MiruSize.DetailCoverHeight),
                 corner = MiruRadius.Cover,
                 onRetry = onCoverRetry,
+                onForceRetry = onCoverForceRetry,
+                reloadKey = coverReloadKey,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Row(
@@ -2906,6 +2948,13 @@ private fun AnnounceCard(
                                     )
                                 }
                             }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.book_action_refresh_cover)) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onRefreshCover()
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.book_action_reload_chapters)) },
                                 onClick = {

@@ -272,6 +272,49 @@ class StorageUsageServiceTest {
         assertEquals(1, txClears)
     }
 
+    @Test
+    fun `novel translations bucket does not double-count into totalBytes and clears separately`() = kotlinx.coroutines.runBlocking {
+        val lib = library(
+            bodyBytes = 0,
+            pageBytes = 0,
+            coverBytes = 0,
+            iconBytes = 0,
+            novelBytes = 0,
+            mangaBytes = 0,
+            bodyFiles = emptyList(),
+            pageFiles = emptyList(),
+            coverFiles = emptyList(),
+            iconFiles = emptyList(),
+            novelFiles = emptyList(),
+            mangaFiles = emptyList(),
+        ).copy(novelTxBytes = 4_000L, clearableNovelTxCount = 3)
+        val usage = StorageUsageAggregator.aggregate(
+            library = lib,
+            databaseBytes = 10_000L,
+            videoBytes = 0L,
+            sizeOf = { null },
+        )
+        assertEquals(4_000L, usage.bytesFor(StorageBucket.NovelTranslations))
+        assertEquals(10_000L, usage.totalBytes)
+        assertTrue(usage.isClearable(StorageBucket.NovelTranslations))
+        assertFalse(
+            StorageUsage(novelTxBytes = 0L, clearableNovelTxCount = 0)
+                .isClearable(StorageBucket.NovelTranslations),
+        )
+        var novelTxClears = 0
+        var novelCacheClears = 0
+        clearStorageBucket(
+            bucket = StorageBucket.NovelTranslations,
+            clearImages = {},
+            clearNovelCache = { novelCacheClears++ },
+            clearNovelTranslations = { novelTxClears++ },
+            clearMangaCache = {},
+            clearVideo = {},
+        )
+        assertEquals(1, novelTxClears)
+        assertEquals(0, novelCacheClears)
+    }
+
     private fun file(name: String, bytes: Int): File =
         temp.newFile(name).apply { writeBytes(ByteArray(bytes)) }
 

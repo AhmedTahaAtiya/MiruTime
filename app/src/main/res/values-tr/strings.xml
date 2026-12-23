@@ -1373,7 +1373,6 @@
     <string name="rd_manga_next_chapter">Sonraki bölüm</string>
     <string name="rd_manga_prev_chapter">Önceki bölüm</string>
     <string name="rd_style">Stil</string>
-    <string name="rd_more">Daha fazla</string>
     <string name="rd_translation">Çeviri</string>
     <string name="rd_prev_chapter">Önceki bölüm</string>
     <string name="rd_next_chapter">Sonraki bölüm</string>
@@ -1449,7 +1448,7 @@
     <string name="rd_layout">Düzen</string>
     <string name="rd_colors">Renkler</string>
     <string name="rd_style_desc">Yazı tipi, aralık, kenar boşlukları ve metin renkleri</string>
-    <string name="rd_more_desc">Vurgulama ve ek okuma seçenekleri</string>
+    <string name="rd_more_desc">Okuma modu, kontroller, vurgulama ve araçlar</string>
     <string name="rd_translation_desc">Bu roman için çeviri</string>
     <string name="rd_selection_search">Web\'de ara</string>
 
@@ -2033,4 +2032,12 @@
     <item quantity="one">%1$d bölüm</item>
     <item quantity="other">%1$d bölüm</item>
   </plurals>
+    <string name="dl_notification_translating">Çevriliyor</string>
+    <string name="dl_notification_translating_fmt">%2$d bölümden %1$d tanesi çevrildi</string>
+    <string name="book_ch_translation_queued">Çeviri kuyruğunda</string>
+    <string name="book_action_refresh_cover">Kapağı yenile</string>
+    <string name="lib_cd_quick_filters">Hızlı filtreleri göster veya gizle</string>
+    <string name="lib_cd_shelves">Rafları göster veya gizle</string>
+    <string name="st_data_novel_translations">Roman çevirileri</string>
+    <string name="st_data_novel_translations_warning">Çevrilen roman bölümleri kaldırılır. İndirilen bölümler ve çevrilmiş kitap bilgileri kalır.</string>
 </resources>

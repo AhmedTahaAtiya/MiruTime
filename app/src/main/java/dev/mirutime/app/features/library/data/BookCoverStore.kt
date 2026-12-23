@@ -443,10 +443,11 @@ object CoverBytes {
     }
 }
 
-// A persisted error that means the remote URL itself is dead, not just
-// temporarily unavailable: those are worth a source re-resolve (repair).
+// A persisted error that means the remote URL or plugin headers need repair:
+// include auth/hotlink (401/403) alongside 404/410/0/invalid image. 5xx stays
+// transient (handled by retry cooldown, or bypassed by manual force = true).
 internal fun isDeadCoverError(lastError: String?): Boolean = when (lastError) {
-    "HTTP 404", "HTTP 410", "HTTP 0", "invalid image" -> true
+    "HTTP 401", "HTTP 403", "HTTP 404", "HTTP 410", "HTTP 0", "invalid image" -> true
     else -> false
 }
 

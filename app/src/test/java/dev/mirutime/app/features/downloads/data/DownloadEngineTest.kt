@@ -53,6 +53,7 @@ class DownloadEngineTest {
         sleep: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
         fileStore: DownloadFileStore = files,
         mangaTranslate: ((String, Int, String) -> Unit)? = null,
+        onTextChapterDownloaded: ((Long) -> Unit)? = null,
     ) = DownloadEngine(
         store = store,
         provider = provider,
@@ -63,6 +64,7 @@ class DownloadEngineTest {
         log = { logs += it },
         chapterDelayMs = chapterDelayMs,
         sleep = sleep,
+        onTextChapterDownloaded = onTextChapterDownloaded,
         mangaTranslate = mangaTranslate,
     )
 
@@ -1121,6 +1123,20 @@ class DownloadEngineTest {
         assertEquals(0, outcome.failed)
         assertEquals(0, outcome.retryable)
         assertEquals(DownloadState.CANCELLED.wire, store.tasksById.values.single().state)
+    }
+
+    @Test
+    fun `onTextChapterDownloaded fires right after each saved text chapter`() = runTest {
+        provider.contents[1] = FakeProvider.Update("<p>one</p>")
+        provider.contents[2] = FakeProvider.Update("<p>two</p>")
+        val woken = mutableListOf<Long>()
+        val engine = engine(onTextChapterDownloaded = { woken += it })
+        engine.enqueueNow(bookUrl, listOf(1, 2))
+
+        val outcome = engine.run(1)
+
+        assertEquals(2, outcome.completed)
+        assertEquals(listOf(1L, 1L), woken)
     }
 }
 

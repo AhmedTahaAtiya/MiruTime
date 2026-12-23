@@ -62,7 +62,7 @@ interface LibraryDataProvider {
     // (the old one when the forced fetch fails); `Err` carries the typed plugin
     // failure for the screen's error state. Providers without a cover store
     // keep the current URL (Ok(null)).
-    suspend fun refreshCover(bookUrl: String): Outcome<String?> = Outcome.Ok(null)
+    suspend fun refreshCover(bookUrl: String, force: Boolean = false): Outcome<String?> = Outcome.Ok(null)
     suspend fun saveShelf(shelf: Shelf)
     suspend fun deleteShelf(id: String)
     suspend fun reorderShelves(shelves: List<Shelf>)

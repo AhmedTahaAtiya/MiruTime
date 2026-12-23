@@ -116,7 +116,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
 class MiruApp : Application(), SingletonImageLoader.Factory {
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val settingsStore by lazy {
         SettingsStore(
             SharedPreferencesKeyValueStore(
@@ -177,7 +177,7 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
     val downloadTranslationQueue: DownloadTranslationQueue by lazy {
         DownloadTranslationQueue(translationQueueStore)
     }
-    private val translationScheduler by lazy { WorkManagerTranslationScheduler(this) }
+    internal val translationScheduler by lazy { WorkManagerTranslationScheduler(this) }
     private val downloadScheduler by lazy { WorkManagerDownloadScheduler(this) }
     val downloadTranslationRunner: DownloadTranslationRunner by lazy {
         DownloadTranslationRunner(
@@ -214,6 +214,19 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
     // One real book provider shared by the book screen and the reader.
     private val bookWriteLocks = BookWriteLocks()
 
+    @OptIn(coil3.annotation.ExperimentalCoilApi::class)
+    internal fun evictImageCache(url: String) {
+        val loader = trimImageLoader ?: return
+        val key = url.substringBefore('#')
+        runCatching {
+            loader.memoryCache?.let { mem ->
+                mem.keys.filter { it.key == url || it.key == key }.toList().forEach(mem::remove)
+            }
+            loader.diskCache?.remove(url)
+            loader.diskCache?.remove(key)
+        }
+    }
+
     val pluginBookProvider: PluginBookDataProvider by lazy {
         PluginBookDataProvider(
             pluginGraph,
@@ -226,6 +239,7 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             bookLocks = bookWriteLocks,
             // Catalogue add for an entry that is not a library row yet.
             opds = opdsController,
+            evictImageCache = ::evictImageCache,
         )
     }
     // One Finder provider shared by the Finder tab and migration search; it
@@ -243,6 +257,8 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             settingsStore = settingsStore,
             bookProvider = pluginBookProvider,
             opds = opdsController,
+            onPluginChanged = { id -> pluginBookProvider.clearCoverCooldowns(id) },
+            evictImageCache = ::evictImageCache,
         )
     }
     // One catalogue visit outlives its composable: an in-flight page keeps
@@ -437,6 +453,16 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             },
             translationQueue = downloadTranslationQueue,
             scheduleTranslation = { bookId -> translationScheduler.enqueue(bookId) },
+            onTextChapterDownloaded = { bookId ->
+                appScope.launch {
+                    val hasPending = runCatching {
+                        libraryRepository.chapterTranslationQueueRows(bookId).any {
+                            it.status.equals("PENDING", ignoreCase = true)
+                        }
+                    }.getOrDefault(false)
+                    if (hasPending) translationScheduler.wake(bookId)
+                }
+            },
             bookLocks = bookWriteLocks,
         )
     }
@@ -541,6 +567,11 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             },
             onClearMangaTranslations = {
                 dev.mirutime.app.features.manga.MangaFeature.onArtifactsCleared(this@MiruApp)
+            },
+            onClearNovelTranslations = {
+                translationScheduler.cancelAll()
+                readerGraph.translations.clearAll()
+                pluginBookProvider.clearAllChapterStatuses()
             },
             clearImageLoader = ::clearImageCaches,
             videoDirs = listOf(File(filesDir, VideoDownloadManager.DIR_NAME)),
@@ -1033,7 +1064,23 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
     // cookies and per-host headers apply; the graph is resolved on the first
     // request, never during the first frame.
     override fun newImageLoader(context: Context): ImageLoader =
-        buildImageLoader(context) { url, headers -> pluginGraph.fetchImage("", url, headers) }
+        buildImageLoader(context) { url, headers ->
+            // Merge per-host Referer/Origin/Authorization/User-Agent headers so
+            // inline novel illustrations and covers work on hotlink-protected CDNs.
+            val hostHeaders = pluginGraph.imageHeadersFor(url)
+            val merged = if (hostHeaders.isEmpty()) {
+                headers
+            } else {
+                LinkedHashMap<String, String>(hostHeaders.size + headers.size).apply {
+                    putAll(hostHeaders)
+                    headers.forEach { (key, value) ->
+                        keys.removeAll { it.equals(key, ignoreCase = true) }
+                        put(key, value)
+                    }
+                }
+            }
+            pluginGraph.fetchImage("", url, merged)
+        }
             .also { trimImageLoader = it }
 
     // System memory pressure: shrink the image cache, never touch plugin

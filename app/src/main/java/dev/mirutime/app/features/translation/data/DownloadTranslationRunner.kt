@@ -10,7 +10,9 @@ import dev.mirutime.data.library.ChapterTranslationEntity
 import dev.mirutime.data.library.ChapterTranslationQueueRow
 import dev.mirutime.data.library.libraryBookKey
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration
 
@@ -23,6 +25,8 @@ data class TranslationRunOutcome(
     val retryable: Int = 0,
     /** Body not downloaded yet (or queue paused); not attempted. */
     val waiting: Int = 0,
+    /** False when the book is gone or translation is not configured for it. */
+    val configured: Boolean = true,
 ) {
     val shouldRetry: Boolean get() = retryable > 0
 }
@@ -45,70 +49,107 @@ class DownloadTranslationRunner(
     private val sleep: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
     private val chapterTimeout: Duration = DefaultChapterTimeout,
 ) {
-    suspend fun run(bookId: Long, attempt: Int = 1): TranslationRunOutcome {
-        val book = store.book(bookId) ?: return TranslationRunOutcome()
-        val allRows = store.queueRows(bookId)
+    suspend fun run(
+        bookId: Long,
+        attempt: Int = 1,
+        onProgress: (suspend (completed: Int, total: Int) -> Unit)? = null,
+    ): TranslationRunOutcome {
+        val book = store.book(bookId) ?: return TranslationRunOutcome(configured = false)
+        // Recover any stale RUNNING rows left behind by a killed worker/process.
+        val initialRows = store.queueRows(bookId)
+        for (stale in initialRows) {
+            if (stale.status.equals(DownloadTranslationQueue.STATUS_RUNNING, true)) {
+                mark(stale, DownloadTranslationQueue.STATUS_PENDING)
+            }
+        }
         // The worker sees the stored raw URL; per-book settings live under the
         // route BookKey. Without this fallback every row reports configured=false.
         val config = translationConfigKeys(book.url, book.installId)
             .firstNotNullOfOrNull(configFor)
+        val initialPending = initialRows.count {
+            it.status.equals(DownloadTranslationQueue.STATUS_PENDING, true) ||
+                it.status.equals(DownloadTranslationQueue.STATUS_RUNNING, true)
+        }
         MiruLog.event(
             "translation",
             "download-translation-start",
             "bookId" to bookId,
-            "rows" to allRows.size,
-            "pending" to allRows.count {
-                it.status.equals(DownloadTranslationQueue.STATUS_PENDING, true)
-            },
+            "rows" to initialRows.size,
+            "pending" to initialPending,
             "configured" to (config != null),
         )
-        if (config == null) return TranslationRunOutcome()
+        if (config == null) return TranslationRunOutcome(configured = false)
         val source = config.mode.source
         val target = config.mode.target
         val provider = config.mode.provider
         val promptHash = ChapterTranslationPlanner.promptHash(config.prompt)
-        val pending = allRows
-            .filter { it.status.equals(DownloadTranslationQueue.STATUS_PENDING, true) }
 
         var translated = 0
         var cached = 0
         var failed = 0
         var retryable = 0
         var waiting = 0
-        val rows = ArrayList(pending)
-        for ((position, row) in rows.withIndex()) {
-            val sameConfig = row.source == source &&
-                row.target == target &&
-                row.provider == provider &&
-                row.promptHash == promptHash &&
-                row.pipelineVersion == ChapterTranslationPlanner.PIPELINE_VERSION
-            if (!sameConfig) {
-                // Settings changed without a new enqueue; the old intent can
-                // never become a valid cache key.
-                mark(row, DownloadTranslationQueue.STATUS_CANCELLED)
-                continue
+        val attemptedIds = HashSet<Long>()
+        val totalTracked = initialPending.coerceAtLeast(1)
+
+        // Ascending drain loop: always picks the lowest-idx downloaded chapter
+        // next, and re-reads Room after every chapter so newly downloaded
+        // chapters from DownloadWorker enter translation immediately.
+        while (true) {
+            val allRows = store.queueRows(bookId)
+            val pending = allRows
+                .filter {
+                    it.status.equals(DownloadTranslationQueue.STATUS_PENDING, true) &&
+                        it.translationId !in attemptedIds
+                }
+                .sortedWith(compareBy({ it.idx }, { it.translationId }))
+            if (pending.isEmpty()) {
+                waiting = 0
+                break
             }
-            if (store.book(bookId) == null) {
-                // The book was deleted while this pass was running; its
-                // chapter_translations rows are already gone with the cascade.
-                store.delete(row.translationId)
-                continue
+            var readyRow: ChapterTranslationQueueRow? = null
+            var waitingCount = 0
+            for (candidate in pending) {
+                val sameConfig = candidate.source == source &&
+                    candidate.target == target &&
+                    candidate.provider == provider &&
+                    candidate.promptHash == promptHash &&
+                    candidate.pipelineVersion == ChapterTranslationPlanner.PIPELINE_VERSION
+                if (!sameConfig) {
+                    // Settings changed without a new enqueue; the old intent can
+                    // never become a valid cache key.
+                    mark(candidate, DownloadTranslationQueue.STATUS_CANCELLED)
+                    attemptedIds += candidate.translationId
+                    continue
+                }
+                if (store.book(bookId) == null) {
+                    store.delete(candidate.translationId)
+                    attemptedIds += candidate.translationId
+                    continue
+                }
+                val chapter = store.chapter(candidate.chapterId)
+                if (chapter == null) {
+                    failed++
+                    mark(candidate, DownloadTranslationQueue.STATUS_FAILED)
+                    attemptedIds += candidate.translationId
+                    continue
+                }
+                if (store.downloadState(candidate.chapterId) == PAUSED ||
+                    store.body(candidate.chapterId) == null
+                ) {
+                    waitingCount++
+                    continue
+                }
+                readyRow = candidate
+                break
             }
-            val chapter = store.chapter(row.chapterId)
-            if (chapter == null) {
-                failed++
-                mark(row, DownloadTranslationQueue.STATUS_FAILED)
-                continue
+            val row = readyRow ?: run {
+                waiting = waitingCount
+                break
             }
-            if (store.downloadState(row.chapterId) == PAUSED) {
-                waiting++
-                continue
-            }
-            val body = store.body(row.chapterId)
-            if (body == null) {
-                waiting++
-                continue
-            }
+            attemptedIds += row.translationId
+            val chapter = store.chapter(row.chapterId) ?: continue
+            val body = store.body(row.chapterId) ?: continue
             val html = files.readText(body.path)
             if (html == null) {
                 failed++
@@ -120,9 +161,6 @@ class DownloadTranslationRunner(
                 continue
             }
             val request = ChapterTranslationPlanner.requestFromHtml(
-                // The reader identifies a book by the route key; the raw URL
-                // can be ambiguous (two installs, one URL) and the cache would
-                // never resolve the chapter.
                 bookUrl = libraryBookKey(book.installId, book.url),
                 chapterUrl = chapter.url,
                 html = html,
@@ -152,35 +190,45 @@ class DownloadTranslationRunner(
                 if (exact.translationId == row.translationId) {
                     mark(row, DownloadTranslationQueue.STATUS_COMPLETE)
                 } else {
-                    // A reader run already produced this exact cache entry.
                     store.delete(row.translationId)
                 }
                 cached++
+                onProgress?.invoke(translated + cached + failed, maxOf(totalTracked, translated + cached + failed + pending.size))
                 continue
             }
             if (exact == null || exact.translationId == row.translationId) {
-                mark(row, DownloadTranslationQueue.STATUS_PENDING, sourceHash = actualHash)
+                mark(row, DownloadTranslationQueue.STATUS_RUNNING, sourceHash = actualHash)
             }
-            when (
-                val outcome = try {
-                    withTimeout(chapterTimeout) { engine.translateChapter(request) }
-                } catch (timeout: TimeoutCancellationException) {
-                    MiruLog.w(
-                        "translation",
-                        "download-translation timeout chapterId=${row.chapterId} " +
-                            "timeoutMs=${chapterTimeout.inWholeMilliseconds}",
-                    )
-                    null
-                } catch (cancellation: CancellationException) {
-                    throw cancellation
-                } catch (error: Exception) {
-                    MiruLog.e("translation", "download-translation failed", error)
-                    null
+            onProgress?.invoke(translated + cached + failed, maxOf(totalTracked, translated + cached + failed + pending.size))
+            val outcome = try {
+                withTimeout(chapterTimeout) { engine.translateChapter(request) }
+            } catch (timeout: TimeoutCancellationException) {
+                MiruLog.w(
+                    "translation",
+                    "download-translation timeout chapterId=${row.chapterId} " +
+                        "timeoutMs=${chapterTimeout.inWholeMilliseconds}",
+                )
+                null
+            } catch (cancellation: CancellationException) {
+                withContext(NonCancellable) {
+                    if ((exact == null || exact.translationId == row.translationId) &&
+                        rowExists(bookId, row.translationId)
+                    ) {
+                        runCatching {
+                            mark(row, DownloadTranslationQueue.STATUS_PENDING, sourceHash = actualHash)
+                        }
+                    }
                 }
-            ) {
+                throw cancellation
+            } catch (error: Exception) {
+                MiruLog.e("translation", "download-translation failed", error)
+                null
+            }
+            when (outcome) {
                 is Outcome.Ok -> {
-                    if (store.book(bookId) == null || store.chapter(row.chapterId) == null) {
-                        store.delete(row.translationId)
+                    val rowStillExists = rowExists(bookId, row.translationId)
+                    if (store.book(bookId) == null || store.chapter(row.chapterId) == null || !rowStillExists) {
+                        if (rowStillExists) store.delete(row.translationId)
                         continue
                     }
                     try {
@@ -203,10 +251,21 @@ class DownloadTranslationRunner(
                         store.delete(row.translationId)
                     }
                     translated++
-                    if (position < rows.lastIndex) waitBetweenChapters()
+                    onProgress?.invoke(translated + cached + failed, maxOf(totalTracked, translated + cached + failed + pending.size))
+                    val moreReady = store.queueRows(bookId).any { next ->
+                        next.status.equals(DownloadTranslationQueue.STATUS_PENDING, true) &&
+                            next.translationId !in attemptedIds &&
+                            store.downloadState(next.chapterId) != PAUSED &&
+                            store.body(next.chapterId) != null
+                    }
+                    if (moreReady) waitBetweenChapters()
                 }
                 is Outcome.Err -> {
+                    if (!rowExists(bookId, row.translationId)) continue
                     if (outcome.error.isRetryable() && attempt < MAX_ATTEMPTS) {
+                        if (exact == null || exact.translationId == row.translationId) {
+                            mark(row, DownloadTranslationQueue.STATUS_PENDING, sourceHash = actualHash)
+                        }
                         retryable++
                     } else {
                         cache.markFailed(request)
@@ -215,19 +274,22 @@ class DownloadTranslationRunner(
                         }
                         failed++
                     }
+                    onProgress?.invoke(translated + cached + failed, maxOf(totalTracked, translated + cached + failed + pending.size))
                 }
                 null -> {
+                    if (!rowExists(bookId, row.translationId)) continue
                     cache.markFailed(request)
                     if (exact != null && exact.translationId != row.translationId) {
                         store.delete(row.translationId)
                     }
                     failed++
+                    onProgress?.invoke(translated + cached + failed, maxOf(totalTracked, translated + cached + failed + pending.size))
                 }
             }
         }
         MiruLog.i(
             "translation",
-            "download-translation-summary bookId=$bookId pending=${rows.size} " +
+            "download-translation-summary bookId=$bookId pending=$initialPending " +
                 "translated=$translated cached=$cached failed=$failed " +
                 "retryable=$retryable waiting=$waiting attempt=$attempt",
         )
@@ -239,6 +301,9 @@ class DownloadTranslationRunner(
             waiting = waiting,
         )
     }
+
+    private suspend fun rowExists(bookId: Long, translationId: Long): Boolean =
+        store.queueRows(bookId).any { it.translationId == translationId }
 
     private suspend fun mark(
         row: ChapterTranslationQueueRow,
@@ -280,6 +345,6 @@ class DownloadTranslationRunner(
     companion object {
         const val MAX_ATTEMPTS = 3
         const val DEFAULT_CHAPTER_DELAY_MS = 1_000L
-        private const val PAUSED = "PAUSED"
+        internal const val PAUSED = "PAUSED"
     }
 }

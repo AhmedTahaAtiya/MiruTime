@@ -1383,7 +1383,6 @@
     <string name="rd_manga_next_chapter">Próximo capítulo</string>
     <string name="rd_manga_prev_chapter">Capítulo anterior</string>
     <string name="rd_style">Estilo</string>
-    <string name="rd_more">Mais</string>
     <string name="rd_translation">Tradução</string>
     <string name="rd_prev_chapter">Capítulo anterior</string>
     <string name="rd_next_chapter">Próximo capítulo</string>
@@ -1459,7 +1458,7 @@
     <string name="rd_layout">Layout</string>
     <string name="rd_colors">Cores</string>
     <string name="rd_style_desc">Fonte, espaçamento, margens e cores do texto</string>
-    <string name="rd_more_desc">Destaques e opções extras de leitura</string>
+    <string name="rd_more_desc">Modo de leitura, controles, destaques e ferramentas</string>
     <string name="rd_translation_desc">Tradução para esta novel</string>
     <string name="rd_selection_search">Buscar na web</string>
 
@@ -2055,4 +2054,12 @@
     <item quantity="many">%1$d capítulos</item>
     <item quantity="other">%1$d capítulos</item>
   </plurals>
+    <string name="dl_notification_translating">Traduzindo</string>
+    <string name="dl_notification_translating_fmt">%1$d de %2$d capítulos traduzidos</string>
+    <string name="book_ch_translation_queued">Na fila de tradução</string>
+    <string name="book_action_refresh_cover">Atualizar capa</string>
+    <string name="lib_cd_quick_filters">Mostrar ou ocultar filtros rápidos</string>
+    <string name="lib_cd_shelves">Mostrar ou ocultar estantes</string>
+    <string name="st_data_novel_translations">Traduções de novels</string>
+    <string name="st_data_novel_translations_warning">Os capítulos traduzidos das novels serão removidos. Os capítulos baixados e as informações traduzidas do livro permanecem.</string>
 </resources>

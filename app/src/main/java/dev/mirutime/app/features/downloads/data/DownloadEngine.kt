@@ -60,6 +60,7 @@ class DownloadEngine(
     // in tests/previews that do not exercise translation.
     private val translationQueue: dev.mirutime.app.features.translation.data.DownloadTranslationQueue? = null,
     private val scheduleTranslation: ((Long) -> Unit)? = null,
+    private val onTextChapterDownloaded: ((Long) -> Unit)? = null,
     // Manga translation is owned by MangaFeature (another module); the engine only
     // signals a chapter the caller asked to translate. Null in tests/previews.
     private val mangaTranslate: ((bookUrl: String, chapterIndex: Int, chapterUrl: String) -> Unit)? = null,
@@ -971,6 +972,9 @@ class DownloadEngine(
             store.setChapterDownloaded(chapter.chapterId, true)
             complete(task)
             true
+        }
+        if (saved) {
+            runCatching { onTextChapterDownloaded?.invoke(book.bookId) }
         }
         return saved
     }

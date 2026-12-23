@@ -1715,7 +1715,8 @@ class LibraryRepositoryTest {
             ),
         )
 
-        assertEquals(listOf("Cultivation", "Wuxia"), repository.tagsForBook(bookId).map { it.name }.sorted())
+        // Custom metadata tags (kind='TAG') must appear before genres even when stored at a later position.
+        assertEquals(listOf("Cultivation", "Wuxia"), repository.tagsForBook(bookId).map { it.name })
         assertEquals(listOf(book.bookUrl), repository.searchBooks("wuxia").map { it.bookUrl })
         assertEquals(listOf(book.bookUrl), repository.searchBooks("cultivation").map { it.bookUrl })
 
@@ -1976,6 +1977,73 @@ class LibraryRepositoryTest {
                 (1..5).map { "https://opds.test/entry/$it" },
             ).map { it.entryUrl }.sorted(),
         )
+    }
+
+    @Test
+    fun `clearAllChapterTranslations deletes chapter translations and keeps book metadata translations`() = runTest {
+        val b = book("https://site/book/clear-tx", inLibrary = true, lastReadAt = 10L)
+        repository.saveBook(b)
+        val bookId = repository.book(b.bookUrl)!!.bookId
+        repository.replaceChapters(
+            bookId,
+            listOf(ChapterSeed(1, "https://site/ch/1", "Ch 1")),
+            at = 1L,
+        )
+        val chapterId = repository.chapters(bookId).single().chapterId
+        val txId = repository.saveChapterTranslationWithBlocks(
+            ChapterTranslationEntity(
+                chapterId = chapterId,
+                source = "en",
+                target = "ru",
+                provider = "gemini",
+                model = null,
+                promptHash = "p",
+                sourceHash = "s",
+                pipelineVersion = "v1",
+                status = "COMPLETE",
+                updatedAt = 1L,
+            ),
+            listOf(
+                TranslationBlockEntity(
+                    translationId = 0,
+                    blockIndex = 0,
+                    sourceTextHash = "h",
+                    translatedText = "Привет",
+                    sentenceSpansJson = "[]",
+                ),
+            ),
+        )
+        repository.saveBookTranslation(
+            BookTranslationEntity(
+                bookId = bookId,
+                source = "en",
+                target = "ru",
+                provider = "gemini",
+                model = null,
+                promptHash = "p",
+                sourceHash = "s",
+                pipelineVersion = "v1",
+                title = "Название",
+                description = "Описание",
+                statusText = null,
+                altTitlesJson = "[]",
+                chapterTitlesJson = "{}",
+                genresJson = "[]",
+                status = "COMPLETE",
+                updatedAt = 1L,
+            ),
+        )
+        val before = repository.storageUsage()
+        assertEquals(1, before.clearableNovelTxCount)
+        assertTrue(before.novelTxBytes > 0L)
+
+        val deleted = repository.clearAllChapterTranslations()
+        assertEquals(1, deleted)
+        assertTrue(repository.translationBlocks(txId).isEmpty())
+        assertEquals(0, repository.storageUsage().clearableNovelTxCount)
+        assertEquals(0L, repository.storageUsage().novelTxBytes)
+        // Book metadata translation must remain intact (Option 2B).
+        assertNotNull(repository.bookTranslation(bookId, "en", "ru", "gemini", "p", "v1"))
     }
 
     private fun book(url: String, inLibrary: Boolean, lastReadAt: Long?) = BookEntity(

@@ -1416,7 +1416,6 @@
     <string name="rd_manga_next_chapter">الفصل التالي</string>
     <string name="rd_manga_prev_chapter">الفصل السابق</string>
     <string name="rd_style">النمط</string>
-    <string name="rd_more">المزيد</string>
     <string name="rd_translation">الترجمة</string>
     <string name="rd_prev_chapter">الفصل السابق</string>
     <string name="rd_next_chapter">الفصل التالي</string>
@@ -1492,7 +1491,7 @@
     <string name="rd_layout">التخطيط</string>
     <string name="rd_colors">الألوان</string>
     <string name="rd_style_desc">الخط والتباعد والهوامش وألوان النص</string>
-    <string name="rd_more_desc">التمييز وخيارات قراءة إضافية</string>
+    <string name="rd_more_desc">وضع القراءة، التحكم، التمييز والأدوات</string>
     <string name="rd_translation_desc">الترجمة لهذه الرواية</string>
     <string name="rd_selection_search">بحث في الويب</string>
 
@@ -2124,4 +2123,12 @@
     <item quantity="many">%1$d فصل</item>
     <item quantity="other">%1$d فصل</item>
   </plurals>
+    <string name="dl_notification_translating">جارٍ الترجمة</string>
+    <string name="dl_notification_translating_fmt">تمت ترجمة %1$d من %2$d فصل</string>
+    <string name="book_ch_translation_queued">في قائمة انتظار الترجمة</string>
+    <string name="book_action_refresh_cover">تحديث الغلاف</string>
+    <string name="lib_cd_quick_filters">إظهار أو إخفاء عوامل التصفية السريعة</string>
+    <string name="lib_cd_shelves">إظهار أو إخفاء الأرفف</string>
+    <string name="st_data_novel_translations">ترجمات الروايات</string>
+    <string name="st_data_novel_translations_warning">ستتم إزالة ترجمات فصول الروايات. ستبقى الفصول المحملة ومعلومات الكتب المترجمة.</string>
 </resources>

@@ -1362,7 +1362,6 @@
     <string name="rd_manga_next_chapter">Bab berikutnya</string>
     <string name="rd_manga_prev_chapter">Bab sebelumnya</string>
     <string name="rd_style">Gaya</string>
-    <string name="rd_more">Lainnya</string>
     <string name="rd_translation">Terjemahan</string>
     <string name="rd_prev_chapter">Bab sebelumnya</string>
     <string name="rd_next_chapter">Bab berikutnya</string>
@@ -1438,7 +1437,7 @@
     <string name="rd_layout">Tata letak</string>
     <string name="rd_colors">Warna</string>
     <string name="rd_style_desc">Font, jarak, margin, dan warna teks</string>
-    <string name="rd_more_desc">Sorotan dan opsi baca tambahan</string>
+    <string name="rd_more_desc">Mode baca, kontrol, sorotan, dan alat</string>
     <string name="rd_translation_desc">Terjemahan untuk novel ini</string>
     <string name="rd_selection_search">Cari di web</string>
 
@@ -2010,4 +2009,12 @@
   <plurals name="gl_cand_chapters">
     <item quantity="other">%1$d bab</item>
   </plurals>
+    <string name="dl_notification_translating">Menerjemahkan</string>
+    <string name="dl_notification_translating_fmt">%1$d dari %2$d bab diterjemahkan</string>
+    <string name="book_ch_translation_queued">Dalam antrean terjemahan</string>
+    <string name="book_action_refresh_cover">Muat ulang sampul</string>
+    <string name="lib_cd_quick_filters">Tampilkan atau sembunyikan filter cepat</string>
+    <string name="lib_cd_shelves">Tampilkan atau sembunyikan rak</string>
+    <string name="st_data_novel_translations">Terjemahan novel</string>
+    <string name="st_data_novel_translations_warning">Bab novel yang diterjemahkan akan dihapus. Bab yang diunduh dan info buku terjemahan tetap tersimpan.</string>
 </resources>

@@ -112,7 +112,7 @@ interface BookDataProvider {
      * screen can show it in the shared error state. Providers without a cover
      * store keep the current URL.
      */
-    suspend fun refreshCover(bookUrl: String): Outcome<String?> = Outcome.Ok(null)
+    suspend fun refreshCover(bookUrl: String, force: Boolean = false): Outcome<String?> = Outcome.Ok(null)
 
     /** Sets a user-chosen cover for this book, preventing metadata refreshes from overwriting it. */
     suspend fun setUserCover(bookUrl: String, bytes: ByteArray): Outcome<String?> = Outcome.Ok(null)
