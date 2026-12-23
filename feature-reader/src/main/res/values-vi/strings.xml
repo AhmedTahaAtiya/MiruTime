@@ -114,8 +114,7 @@
     <string name="rd_mode">Chế độ đọc</string>
     <string name="rd_mode_feed">Feed</string>
     <string name="rd_mode_paged">Trang</string>
-    <string name="rd_more">Thêm</string>
-    <string name="rd_more_desc">Tô sáng và tùy chọn đọc thêm</string>
+    <string name="rd_more_desc">Chế độ đọc, điều khiển, tô sáng và công cụ</string>
     <string name="rd_next_chapter">Chương tiếp theo</string>
     <string name="rd_open_web">Mở chương trong trình duyệt</string>
     <string name="rd_paged_failed">Không dàn được trang</string>
@@ -168,4 +167,11 @@
     <string name="tts_notifications_off">Thông báo đang tắt: đọc thành tiếng vẫn tiếp tục trong ứng dụng, nhưng các nút điều khiển bị ẩn.</string>
     <string name="rd_manga_translation_progress">%1$d/%2$d</string>
     <string name="rd_manga_translation_cancel">Hủy dịch</string>
+    <string name="rd_image_load_failed">Không thể tải hình ảnh</string>
+    <string name="rd_paged_tap_zones">Vùng chạm</string>
+    <string name="rd_paged_tap_horizontal">Ngang</string>
+    <string name="rd_paged_tap_vertical">Dọc</string>
+    <string name="rd_paged_tap_one_handed">Một tay</string>
+    <string name="rd_paged_direction">Hướng trang</string>
+    <string name="rd_paged_transition">Hiệu ứng chuyển trang</string>
 </resources>

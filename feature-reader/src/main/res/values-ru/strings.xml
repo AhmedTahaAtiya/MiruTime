@@ -8,6 +8,7 @@
     <string name="rd_selection_dictionary">Словарь</string>
     <string name="rd_translation_badge_desc">Режим перевода</string>
     <string name="rd_retry">Повторить</string>
+    <string name="rd_image_load_failed">Не удалось загрузить изображение</string>
     <string name="rd_solve_check">Пройти проверку</string>
     <string name="rd_open_login">Открыть вход</string>
     <string name="rd_all_read">Книга прочитана</string>
@@ -114,8 +115,7 @@
     <string name="rd_mode">Режим чтения</string>
     <string name="rd_mode_feed">Лента</string>
     <string name="rd_mode_paged">Страницы</string>
-    <string name="rd_more">Ещё</string>
-    <string name="rd_more_desc">Подсветка и дополнительные параметры чтения</string>
+    <string name="rd_more_desc">Режим чтения, управление, подсветка и инструменты</string>
     <string name="rd_next_chapter">Следующая глава</string>
     <string name="rd_open_web">Открыть главу в браузере</string>
     <string name="rd_paged_failed">Не удалось разложить страницы</string>
@@ -159,7 +159,7 @@
     <!-- Elapsed time next to the translating label: keeps the wait visible. -->
     <string name="rd_translation_loading_seconds">%1$d с</string>
     <string name="rd_translation_on">Перевод включён</string>
-    <string name="rd_tts">Озвучивание</string>
+    <string name="rd_tts">Озвучка</string>
     <string name="rd_tts_end_of_book">Конец книги.</string>
     <string name="rd_typography">Типографика</string>
     <string name="rd_underline">Подчёркивание</string>
@@ -168,4 +168,10 @@
     <string name="tts_notifications_off">Уведомления выключены: озвучивание продолжится в приложении, но элементы управления скрыты.</string>
     <string name="rd_manga_translation_progress">Перевод %1$d / %2$d</string>
     <string name="rd_manga_translation_cancel">Отменить перевод</string>
+    <string name="rd_paged_tap_zones">Зоны касания</string>
+    <string name="rd_paged_tap_horizontal">Горизонтально</string>
+    <string name="rd_paged_tap_vertical">Вертикально</string>
+    <string name="rd_paged_tap_one_handed">Одной рукой</string>
+    <string name="rd_paged_direction">Направление страниц</string>
+    <string name="rd_paged_transition">Анимация перелистывания</string>
 </resources>

@@ -153,7 +153,7 @@ class ReaderSessionStore(
         }
         targetChapter?.let { fields += "chapter" to it }
         MiruLog.event("reader", "open", *fields.toTypedArray())
-        when (target) {
+        val opened = when (target) {
             ReaderOpenTarget.Empty -> {
                 _state.update {
                     it.copy(restorePhase = RestorePhase.Failed, error = "No chapters")
@@ -161,18 +161,25 @@ class ReaderSessionStore(
                 return
             }
             is ReaderOpenTarget.End -> {
-                _state.update { it.copy(endOfBook = true) }
+                _state.update {
+                    it.copy(endOfBook = true, activeChapterIndex = target.chapterIndex)
+                }
                 loadChapter(target.chapterIndex, saved, restoreAnchor = true, makeActive = true, atEnd = true)
             }
             is ReaderOpenTarget.Chapter -> {
+                _state.update {
+                    it.copy(activeChapterIndex = target.chapterIndex)
+                }
                 loadChapter(target.chapterIndex, saved, target.restoreAnchor, makeActive = true)
             }
         }
         _state.update {
             it.copy(restorePhase = RestorePhase.Ready, scrollToken = it.scrollToken + 1)
         }
-        sessionTracker?.start(bookUrl, _state.value.activeChapterIndex)
-        launchPrefetch()
+        if (opened != null) {
+            sessionTracker?.start(bookUrl, _state.value.activeChapterIndex)
+            launchPrefetch()
+        }
     }
 
     /**
@@ -206,7 +213,13 @@ class ReaderSessionStore(
         sessionTracker?.stop()
         // The old page stays on screen: a full-screen spinner on every chapter
         // change read as a freeze. Only the arrows report the navigation.
-        _state.update { it.copy(navigatingTo = index, endOfBook = false) }
+        _state.update {
+            it.copy(
+                navigatingTo = index,
+                endOfBook = false,
+                activeChapterIndex = if (it.documents.isEmpty()) index else it.activeChapterIndex,
+            )
+        }
         val saved = anchor?.let {
             SavedReading(it, offsetPx = 0, seq = seq, updatedAt = System.currentTimeMillis())
         }
@@ -234,8 +247,10 @@ class ReaderSessionStore(
             }
         }
         if (myNav != navSeq) return
-        sessionTracker?.start(bookUrl, index)
-        launchPrefetch()
+        if (loaded) {
+            sessionTracker?.start(bookUrl, index)
+            launchPrefetch()
+        }
     }
 
     /**
@@ -409,7 +424,7 @@ class ReaderSessionStore(
             "chapter" to index,
             "keepAnchor" to keepAnchor,
         )
-        loadChapter(
+        val loaded = loadChapter(
             index = index,
             saved = saved,
             restoreAnchor = keepAnchor,
@@ -417,6 +432,10 @@ class ReaderSessionStore(
             nav = myNav,
             forceRefresh = true,
         )
+        if (loaded != null && makeActive && !isStaleNav(myNav) && _state.value.activeChapterIndex == index) {
+            sessionTracker?.start(bookUrl, index)
+            launchPrefetch()
+        }
     }
 
     /**

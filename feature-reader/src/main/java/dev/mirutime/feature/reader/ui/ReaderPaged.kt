@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -40,7 +41,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -60,6 +60,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.mirutime.feature.reader.R
@@ -67,7 +68,6 @@ import dev.mirutime.core.log.MiruLog
 import dev.mirutime.uikit.MiruRadius
 import dev.mirutime.app.features.reader.document.BlockId
 import dev.mirutime.app.features.reader.document.BlockKind
-import coil3.compose.AsyncImage
 import dev.mirutime.app.features.reader.document.ReaderBlock
 import dev.mirutime.app.features.reader.document.ReaderDisplay
 import dev.mirutime.app.features.reader.document.ReaderSplit
@@ -75,6 +75,8 @@ import dev.mirutime.app.features.reader.document.SentenceSplitter
 import dev.mirutime.app.features.reader.document.ReaderDocument
 import dev.mirutime.app.features.reader.document.ReadingAnchor
 import dev.mirutime.feature.reader.ChapterLoadStatus
+import dev.mirutime.feature.reader.PagedDirection
+import dev.mirutime.feature.reader.PagedTapLayout
 import dev.mirutime.feature.reader.ReaderStyle
 import dev.mirutime.feature.reader.api.ReaderGlossaryBlock
 import dev.mirutime.feature.reader.paged.PageAlt
@@ -130,6 +132,7 @@ internal fun ReaderPaged(
     onAnchor: (ReadingAnchor, Int) -> Unit,
     onChapterFinished: (Int) -> Unit,
     onToggleChrome: () -> Unit,
+    chromeVisible: Boolean = false,
     selectionActions: SelectionActions? = null,
 ) {
     val textColor = Color(style.effectiveTextColor())
@@ -198,10 +201,17 @@ internal fun ReaderPaged(
                 val heightPx = with(density) { maxHeight.toPx() }
                 val locale = LocalConfiguration.current.locales[0].toLanguageTag()
                 val hasTranslationBadge = translationLabel != null
+                val layoutStyle = remember(style) {
+                    style.copy(
+                        pagedTapLayout = PagedTapLayout.Horizontal,
+                        pagedDirection = PagedDirection.Horizontal,
+                        pageTransition = true,
+                    )
+                }
                 val layoutKey = remember(
                     widthPx,
                     heightPx,
-                    style,
+                    layoutStyle,
                     density.fontScale,
                     locale,
                     document.revision,
@@ -218,7 +228,7 @@ internal fun ReaderPaged(
                         append('|')
                         append(heightPx)
                         append('|')
-                        append(style.hashCode())
+                        append(layoutStyle.hashCode())
                         append('|')
                         append(density.fontScale)
                         append('|')
@@ -307,6 +317,7 @@ internal fun ReaderPaged(
                         onAnchor = onAnchor,
                         onChapterFinished = onChapterFinished,
                         onToggleChrome = onToggleChrome,
+                        chromeVisible = chromeVisible,
                         selectionActions = selectionActions,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -344,6 +355,7 @@ private fun ReaderPagedPager(
     onAnchor: (ReadingAnchor, Int) -> Unit,
     onChapterFinished: (Int) -> Unit,
     onToggleChrome: () -> Unit,
+    chromeVisible: Boolean = false,
     selectionActions: SelectionActions?,
     modifier: Modifier = Modifier,
 ) {
@@ -425,6 +437,9 @@ private fun ReaderPagedPager(
                     canPrevChapter,
                     canNextChapter,
                     doubleTapMenu,
+                    style.pagedTapLayout,
+                    style.pageTransition,
+                    chromeVisible,
                     rtl,
                     onTermTap,
                 ) {
@@ -443,32 +458,43 @@ private fun ReaderPagedPager(
                                 handler(hit)
                                 true
                             },
-                        ) { x, isDouble ->
-                            val width = size.width.toFloat()
-                            val prevEdge = if (rtl) x > width * 0.75f else x < width * 0.25f
-                            val nextEdge = if (rtl) x < width * 0.25f else x > width * 0.75f
-                            when {
-                                prevEdge -> {
-                                    // Edge taps turn pages immediately, even in
-                                    // two-tap mode.
+                        ) { position, isDouble ->
+                            // When chrome is visible, any content tap dismisses it
+                            // first instead of turning the page underneath it.
+                            if (chromeVisible) {
+                                onToggleChrome()
+                                return@awaitReaderTap
+                            }
+                            when (resolvePagedTapAction(position, size, style.pagedTapLayout, rtl)) {
+                                PagedTapAction.Prev -> {
                                     if (pagerState.currentPage > 0) {
+                                        val target = pagerState.currentPage - 1
                                         scope.launch {
-                                            pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                                            if (style.pageTransition) {
+                                                pagerState.animateScrollToPage(target)
+                                            } else {
+                                                pagerState.scrollToPage(target)
+                                            }
                                         }
                                     } else if (canPrevChapter) {
                                         onPrevChapter()
                                     }
                                 }
-                                nextEdge -> {
+                                PagedTapAction.Next -> {
                                     if (pagerState.currentPage < pages.lastIndex) {
+                                        val target = pagerState.currentPage + 1
                                         scope.launch {
-                                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                            if (style.pageTransition) {
+                                                pagerState.animateScrollToPage(target)
+                                            } else {
+                                                pagerState.scrollToPage(target)
+                                            }
                                         }
                                     } else if (canNextChapter) {
                                         onNextChapter()
                                     }
                                 }
-                                else -> {
+                                PagedTapAction.Menu -> {
                                     if (menuTapToggles(isDouble = isDouble, doubleTapMenu = doubleTapMenu)) {
                                         onToggleChrome()
                                     }
@@ -480,27 +506,38 @@ private fun ReaderPagedPager(
                     }
                 },
         ) {
-            HorizontalPager(
-                state = pagerState,
-                key = { it },
-                modifier = Modifier.fillMaxSize(),
-            ) { pageIndex ->
-                val page = pages.getOrNull(pageIndex) ?: return@HorizontalPager
-                ReaderPageContent(
-                    page = page,
-                    blocks = blocks,
-                    style = style,
-                    density = density,
-                    chapterTitle = chapterTitle,
-                    translationLabel = translationLabel,
-                    translations = translations,
-                    renderedBlocks = renderedBlocks,
-                    bookUrl = bookUrl,
-                    isCurrentPage = pageIndex == pagerState.currentPage,
-                    translationFirst = translationFirst,
-                    ttsHighlight = ttsHighlight,
-                    selectionActions = selectionActions,
-                )
+            val pageContent: @Composable (Int) -> Unit = { pageIndex ->
+                val page = pages.getOrNull(pageIndex)
+                if (page != null) {
+                    ReaderPageContent(
+                        page = page,
+                        blocks = blocks,
+                        style = style,
+                        density = density,
+                        chapterTitle = chapterTitle,
+                        translationLabel = translationLabel,
+                        translations = translations,
+                        renderedBlocks = renderedBlocks,
+                        bookUrl = bookUrl,
+                        isCurrentPage = pageIndex == pagerState.currentPage,
+                        translationFirst = translationFirst,
+                        ttsHighlight = ttsHighlight,
+                        selectionActions = selectionActions,
+                    )
+                }
+            }
+            if (style.pagedDirection == PagedDirection.Vertical) {
+                VerticalPager(
+                    state = pagerState,
+                    key = { it },
+                    modifier = Modifier.fillMaxSize(),
+                ) { pageIndex -> pageContent(pageIndex) }
+            } else {
+                HorizontalPager(
+                    state = pagerState,
+                    key = { it },
+                    modifier = Modifier.fillMaxSize(),
+                ) { pageIndex -> pageContent(pageIndex) }
             }
         }
     }
@@ -574,10 +611,10 @@ private fun ReaderPageContent(
                                             .background(textColor.copy(alpha = 0.08f)),
                                     )
                                 } else {
-                                    AsyncImage(
-                                        model = ref,
+                                    ReaderInlineImage(
+                                        ref = ref,
                                         contentDescription = imageBlock.original.ifBlank { null },
-                                        contentScale = ContentScale.Fit,
+                                        textColor = textColor,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(with(density) { line.heightPx.toDp() })
@@ -1167,10 +1204,49 @@ private suspend fun AwaitPointerEventScope.awaitUpOfOwnedGesture(): PointerInput
  * a child took the gesture, so the reader returns null instead of toggling the
  * menu on top of that action.
  */
+internal enum class PagedTapAction { Prev, Next, Menu }
+
+internal fun resolvePagedTapAction(
+    position: Offset,
+    size: IntSize,
+    layout: PagedTapLayout,
+    rtl: Boolean = false,
+): PagedTapAction {
+    if (size.width <= 0 || size.height <= 0) return PagedTapAction.Menu
+    return when (layout) {
+        PagedTapLayout.Horizontal -> {
+            val width = size.width.toFloat()
+            val prevEdge = if (rtl) position.x > width * 0.75f else position.x < width * 0.25f
+            val nextEdge = if (rtl) position.x < width * 0.25f else position.x > width * 0.75f
+            when {
+                prevEdge -> PagedTapAction.Prev
+                nextEdge -> PagedTapAction.Next
+                else -> PagedTapAction.Menu
+            }
+        }
+        PagedTapLayout.Vertical -> {
+            val height = size.height.toFloat()
+            when {
+                position.y < height * 0.25f -> PagedTapAction.Prev
+                position.y < height * 0.50f -> PagedTapAction.Menu
+                else -> PagedTapAction.Next
+            }
+        }
+        PagedTapLayout.OneHanded -> {
+            val width = size.width.toFloat()
+            if (position.x < width * 0.25f || position.x > width * 0.75f) {
+                PagedTapAction.Next
+            } else {
+                PagedTapAction.Menu
+            }
+        }
+    }
+}
+
 internal suspend fun AwaitPointerEventScope.awaitReaderTap(
     previousTap: ReaderTap?,
     onHitTest: ((Offset) -> Boolean)? = null,
-    onTap: (x: Float, isDouble: Boolean) -> Unit,
+    onTap: (position: Offset, isDouble: Boolean) -> Unit,
 ): ReaderTap? {
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
     val secondTap = previousTap != null &&
@@ -1199,6 +1275,6 @@ internal suspend fun AwaitPointerEventScope.awaitReaderTap(
     // pointer is left alone so SelectionContainer keeps the gesture.
     if (up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return null
     if (!secondTap && onHitTest?.invoke(up.position) == true) return null
-    onTap(up.position.x, secondTap)
+    onTap(up.position, secondTap)
     return ReaderTap(up.uptimeMillis, up.position, secondTap)
 }

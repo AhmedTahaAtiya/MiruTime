@@ -114,8 +114,7 @@
     <string name="rd_mode">Okuma modu</string>
     <string name="rd_mode_feed">Akış</string>
     <string name="rd_mode_paged">Sayfalar</string>
-    <string name="rd_more">Daha fazla</string>
-    <string name="rd_more_desc">Vurgulama ve ek okuma seçenekleri</string>
+    <string name="rd_more_desc">Okuma modu, kontroller, vurgulama ve araçlar</string>
     <string name="rd_next_chapter">Sonraki bölüm</string>
     <string name="rd_open_web">Bölümü tarayıcıda aç</string>
     <string name="rd_paged_failed">Sayfalar yerleştirilemedi</string>
@@ -168,4 +167,11 @@
     <string name="tts_notifications_off">Bildirimler kapalı: sesli okuma uygulamada sürer, ancak oynatma kontrolleri gizlenir.</string>
     <string name="rd_manga_translation_progress">%1$d/%2$d</string>
     <string name="rd_manga_translation_cancel">Çeviriyi iptal et</string>
+    <string name="rd_image_load_failed">Görsel yüklenemedi</string>
+    <string name="rd_paged_tap_zones">Dokunma alanları</string>
+    <string name="rd_paged_tap_horizontal">Yatay</string>
+    <string name="rd_paged_tap_vertical">Dikey</string>
+    <string name="rd_paged_tap_one_handed">Tek el</string>
+    <string name="rd_paged_direction">Sayfa yönü</string>
+    <string name="rd_paged_transition">Sayfa geçişi</string>
 </resources>

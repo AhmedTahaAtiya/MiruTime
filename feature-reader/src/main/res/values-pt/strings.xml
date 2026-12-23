@@ -114,8 +114,7 @@
     <string name="rd_mode">Modo de leitura</string>
     <string name="rd_mode_feed">Feed</string>
     <string name="rd_mode_paged">Páginas</string>
-    <string name="rd_more">Mais</string>
-    <string name="rd_more_desc">Destaques e opções extras de leitura</string>
+    <string name="rd_more_desc">Modo de leitura, controles, destaques e ferramentas</string>
     <string name="rd_next_chapter">Próximo capítulo</string>
     <string name="rd_open_web">Abrir capítulo no navegador</string>
     <string name="rd_paged_failed">Não foi possível distribuir as páginas</string>
@@ -168,4 +167,11 @@
     <string name="tts_notifications_off">As notificações estão desligadas: a leitura em voz alta continua no app, mas os controles de reprodução ficam ocultos.</string>
     <string name="rd_manga_translation_progress">%1$d/%2$d</string>
     <string name="rd_manga_translation_cancel">Cancelar tradução</string>
+    <string name="rd_image_load_failed">Não foi possível carregar a imagem</string>
+    <string name="rd_paged_tap_zones">Zonas de toque</string>
+    <string name="rd_paged_tap_horizontal">Horizontal</string>
+    <string name="rd_paged_tap_vertical">Vertical</string>
+    <string name="rd_paged_tap_one_handed">Uma mão</string>
+    <string name="rd_paged_direction">Direção das páginas</string>
+    <string name="rd_paged_transition">Transição de página</string>
 </resources>

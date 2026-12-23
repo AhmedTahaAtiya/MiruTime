@@ -43,6 +43,21 @@ class ParagraphHtmlTest {
     }
 
     @Test
+    fun `plain text mixed with standalone img wraps text paragraphs and img safely`() {
+        val raw = "Intro line\nSecond line\n\n<img src=\"https://cdn.site/1.jpg\"/>\n\nA < B"
+        assertEquals(
+            "<p>Intro line</p><p>Second line</p><p><img src=\"https://cdn.site/1.jpg\"/></p><p>A &lt; B</p>",
+            chapterHtml(raw),
+        )
+    }
+
+    @Test
+    fun `image-only text yields image paragraph html`() {
+        val raw = "\n\n<img src=\"https://cdn.site/only.png\"/>\n\n"
+        assertEquals("<p><img src=\"https://cdn.site/only.png\"/></p>", chapterHtml(raw))
+    }
+
+    @Test
     fun `local body with only whitespace yields empty html`() {
         assertEquals("", localTextToParagraphHtml(" \n\n \n "))
     }

@@ -8,6 +8,7 @@
     <string name="rd_selection_dictionary">Dictionary</string>
     <string name="rd_translation_badge_desc">Translation mode</string>
     <string name="rd_retry">Retry</string>
+    <string name="rd_image_load_failed">Could not load image</string>
     <string name="rd_solve_check">Solve check</string>
     <string name="rd_open_login">Open login</string>
     <string name="rd_all_read">You\'ve finished this book</string>
@@ -114,8 +115,7 @@
     <string name="rd_mode">Reading mode</string>
     <string name="rd_mode_feed">Feed</string>
     <string name="rd_mode_paged">Pages</string>
-    <string name="rd_more">More</string>
-    <string name="rd_more_desc">Highlighting and extra reading options</string>
+    <string name="rd_more_desc">Reading mode, controls, highlighting, and tools</string>
     <string name="rd_next_chapter">Next chapter</string>
     <string name="rd_open_web">Open chapter in browser</string>
     <string name="rd_paged_failed">Couldn\'t lay out pages</string>
@@ -168,4 +168,10 @@
     <string name="tts_notifications_off">Notifications are off: reading aloud continues in the app, but the playback controls are hidden.</string>
     <string name="rd_manga_translation_progress">Translating %1$d / %2$d</string>
     <string name="rd_manga_translation_cancel">Cancel translation</string>
+    <string name="rd_paged_tap_zones">Tap zones</string>
+    <string name="rd_paged_tap_horizontal">Horizontal</string>
+    <string name="rd_paged_tap_vertical">Vertical</string>
+    <string name="rd_paged_tap_one_handed">One-handed</string>
+    <string name="rd_paged_direction">Page direction</string>
+    <string name="rd_paged_transition">Page transition</string>
 </resources>

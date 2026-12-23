@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.FormatSize
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Translate
@@ -285,7 +284,7 @@ internal fun ReaderChrome(
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    horizontalArrangement = Arrangement.spacedBy(MiruSpace.Xxs),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (ttsEnabled) {
@@ -296,6 +295,7 @@ internal fun ReaderChrome(
                             label = ttsLabel,
                             active = ttsSession,
                             onClick = onTts,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                     if (!manga || translationAvailable) {
@@ -303,6 +303,7 @@ internal fun ReaderChrome(
                             icon = Icons.Outlined.Translate,
                             label = stringResource(R.string.rd_translation),
                             onClick = onTranslation,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                     MiruDockAction(
@@ -313,12 +314,14 @@ internal fun ReaderChrome(
                             stringResource(R.string.rd_style)
                         },
                         onClick = onStyle,
+                        modifier = Modifier.weight(1f),
                     )
                     if (!manga) {
                         MiruDockAction(
-                            icon = Icons.Outlined.MoreVert,
-                            label = stringResource(R.string.rd_more),
+                            icon = Icons.Outlined.Tune,
+                            label = stringResource(R.string.rd_settings),
                             onClick = onMore,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }

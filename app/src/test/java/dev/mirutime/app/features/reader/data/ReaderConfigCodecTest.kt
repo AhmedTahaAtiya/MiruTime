@@ -33,6 +33,24 @@ class ReaderConfigCodecTest {
     }
 
     @Test
+    fun `paged tap layout direction and transition survive round trip and default safely`() {
+        val style = ReaderStyle.Default.copy(
+            pagedTapLayout = dev.mirutime.feature.reader.PagedTapLayout.Vertical,
+            pagedDirection = dev.mirutime.feature.reader.PagedDirection.Vertical,
+            pageTransition = false,
+        )
+        val decoded = styleFromJson(styleToJson(style))
+        assertEquals(dev.mirutime.feature.reader.PagedTapLayout.Vertical, decoded.pagedTapLayout)
+        assertEquals(dev.mirutime.feature.reader.PagedDirection.Vertical, decoded.pagedDirection)
+        assertFalse(decoded.pageTransition)
+
+        val legacy = styleFromJson(buildJsonObject { put("fontSizeSp", 18) })
+        assertEquals(dev.mirutime.feature.reader.PagedTapLayout.Horizontal, legacy.pagedTapLayout)
+        assertEquals(dev.mirutime.feature.reader.PagedDirection.Horizontal, legacy.pagedDirection)
+        assertEquals(true, legacy.pageTransition)
+    }
+
+    @Test
     fun `legacy and hostile values fall back safely`() {
         val decoded = styleFromJson(
             buildJsonObject {

@@ -39,7 +39,10 @@ object ReaderHtmlParser {
     private val entity = Regex("&(#x?[0-9a-fA-F]+|[a-zA-Z]+);")
     private val spaces = Regex("[ \\t\\u00A0]+")
     private val imgTag = Regex("(?is)<img\\b[^>]*>")
-    private val srcAttr = Regex("(?is)\\bsrc\\s*=\\s*[\"']([^\"']*)[\"']")
+    private val srcAttr = Regex("(?is)\\bsrc\\s*=\\s*(?:[\"']([^\"']*)[\"']|([^\\s>]+))")
+    private val lazySrcAttr = Regex(
+        "(?is)\\b(?:data-src|data-original|data-lazy-src|data-actualsrc)\\s*=\\s*(?:[\"']([^\"']*)[\"']|([^\\s>]+))",
+    )
     private val altAttr = Regex("(?is)\\balt\\s*=\\s*[\"']([^\"']*)[\"']")
 
     // One malformed EPUB paragraph can contain a whole chapter (a 1.4 MB <p>
@@ -190,10 +193,7 @@ object ReaderHtmlParser {
             val before = clean(content.substring(cursor, image.range.first))
             if (before.isNotBlank()) result += RawBlock(kind, before)
             val tagText = image.value
-            val src = srcAttr.find(tagText)?.groupValues?.get(1)
-                ?.replace("&amp;", "&")
-                ?.trim()
-                .orEmpty()
+            val src = extractImageSrc(tagText)
             if (src.isNotEmpty()) {
                 val alt = altAttr.find(tagText)?.groupValues?.get(1)?.trim().orEmpty()
                 result += RawBlock(BlockKind.Image, normalizeAngles(alt), resolveImageUrl(src, chapterUrl))
@@ -203,6 +203,19 @@ object ReaderHtmlParser {
         val after = clean(content.substring(cursor))
         if (after.isNotBlank()) result += RawBlock(kind, after)
         return result
+    }
+
+    private fun extractImageSrc(tagText: String): String {
+        val primary = srcAttr.find(tagText)?.let {
+            (it.groupValues[1].ifEmpty { it.groupValues[2] }).replace("&amp;", "&").trim()
+        }.orEmpty()
+        if (primary.isNotEmpty() && !primary.startsWith("data:image/svg", ignoreCase = true)) {
+            return primary
+        }
+        val lazy = lazySrcAttr.findAll(tagText)
+            .map { (it.groupValues[1].ifEmpty { it.groupValues[2] }).replace("&amp;", "&").trim() }
+            .firstOrNull { it.isNotEmpty() && !it.startsWith("data:image/svg", ignoreCase = true) }
+        return lazy ?: primary
     }
 
     private fun resolveImageUrl(src: String, chapterUrl: String): String {

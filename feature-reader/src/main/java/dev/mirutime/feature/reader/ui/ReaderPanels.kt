@@ -1,8 +1,5 @@
 package dev.mirutime.feature.reader.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.Rule
@@ -14,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.mirutime.feature.reader.R
@@ -33,8 +29,6 @@ import dev.mirutime.uikit.AppBottomSheet
 import dev.mirutime.uikit.LocalMiruExtraColors
 import dev.mirutime.uikit.MiruActionRow
 import dev.mirutime.uikit.MiruChipFlow
-import dev.mirutime.uikit.MiruFilterChip
-import dev.mirutime.uikit.MiruSpace
 import dev.mirutime.uikit.SettingsSwitchRow
 import dev.mirutime.uikit.SheetHeaderAction
 import dev.mirutime.uikit.SheetSection
@@ -295,7 +289,7 @@ private fun ReaderMorePanel(
     var draft by remember(style) { mutableStateOf(style) }
 
     AppBottomSheet(
-        title = stringResource(R.string.rd_more),
+        title = stringResource(R.string.rd_settings),
         description = stringResource(R.string.rd_more_desc),
         onClose = onDismiss,
         doneLabel = stringResource(R.string.st_save),
@@ -304,6 +298,34 @@ private fun ReaderMorePanel(
             onDismiss()
         },
     ) {
+        // Reading controls (mode + paged controls + screen/selection/menu).
+        // The autoscroll speed row is the header pill's job in the reader.
+        ReaderReadingControls(
+            style = draft,
+            onStyleChange = { draft = it },
+            hostedInSheet = true,
+            showAutoScrollSpeed = false,
+            showPagedControls = mode == ReaderMode.Paged,
+            mode = if (showMode) mode else null,
+            onModeChange = if (showMode) onModeChange else null,
+        )
+        SheetSection(title = stringResource(R.string.rd_highlighting)) {
+            if (glossary?.enabled == true) {
+                SettingsSwitchRow(
+                    title = stringResource(R.string.rd_glossary_highlight),
+                    subtitle = stringResource(R.string.rd_glossary_highlight_desc),
+                    checked = draft.glossaryHighlight,
+                    onChange = { draft = draft.copy(glossaryHighlight = it).sanitized() },
+                    horizontalPadding = 0.dp,
+                )
+            }
+            SettingsSwitchRow(
+                title = stringResource(R.string.rd_manual_highlight),
+                checked = draft.manualHighlight,
+                onChange = { draft = draft.copy(manualHighlight = it).sanitized() },
+                horizontalPadding = 0.dp,
+            )
+        }
         SheetSection(title = stringResource(R.string.rd_tools)) {
             MiruActionRow(
                 icon = Icons.AutoMirrored.Filled.Rule,
@@ -325,67 +347,6 @@ private fun ReaderMorePanel(
                     },
                 )
             }
-        }
-        if (showMode) {
-            SheetSection(title = stringResource(R.string.rd_mode)) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(MiruSpace.S),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    MiruFilterChip(
-                        selected = mode == ReaderMode.Feed,
-                        onClick = { onModeChange(ReaderMode.Feed) },
-                        label = stringResource(R.string.rd_mode_feed),
-                    )
-                    MiruFilterChip(
-                        selected = mode == ReaderMode.Paged,
-                        onClick = { onModeChange(ReaderMode.Paged) },
-                        label = stringResource(R.string.rd_mode_paged),
-                    )
-                }
-            }
-        }
-        // Reading controls live here now, not in the Style sheet. The autoscroll
-        // speed row is the header pill's job in the reader.
-        ReaderReadingControls(
-            style = draft,
-            onStyleChange = { draft = it },
-            hostedInSheet = true,
-            showAutoScrollSpeed = false,
-        )
-        SheetSection(title = stringResource(R.string.rd_menu_opens_with)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(MiruSpace.S),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                MiruFilterChip(
-                    selected = !draft.doubleTapMenu,
-                    onClick = { draft = draft.copy(doubleTapMenu = false) },
-                    label = stringResource(R.string.rd_tap_one),
-                )
-                MiruFilterChip(
-                    selected = draft.doubleTapMenu,
-                    onClick = { draft = draft.copy(doubleTapMenu = true) },
-                    label = stringResource(R.string.rd_tap_two),
-                )
-            }
-        }
-        SheetSection(title = stringResource(R.string.rd_highlighting)) {
-            if (glossary?.enabled == true) {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.rd_glossary_highlight),
-                    subtitle = stringResource(R.string.rd_glossary_highlight_desc),
-                    checked = draft.glossaryHighlight,
-                    onChange = { draft = draft.copy(glossaryHighlight = it).sanitized() },
-                    horizontalPadding = 0.dp,
-                )
-            }
-            SettingsSwitchRow(
-                title = stringResource(R.string.rd_manual_highlight),
-                checked = draft.manualHighlight,
-                onChange = { draft = draft.copy(manualHighlight = it).sanitized() },
-                horizontalPadding = 0.dp,
-            )
         }
     }
 }

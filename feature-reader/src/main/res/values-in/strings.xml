@@ -114,8 +114,7 @@
     <string name="rd_mode">Mode baca</string>
     <string name="rd_mode_feed">Feed</string>
     <string name="rd_mode_paged">Halaman</string>
-    <string name="rd_more">Lainnya</string>
-    <string name="rd_more_desc">Sorotan dan opsi baca tambahan</string>
+    <string name="rd_more_desc">Mode baca, kontrol, sorotan, dan alat</string>
     <string name="rd_next_chapter">Bab berikutnya</string>
     <string name="rd_open_web">Buka bab di peramban</string>
     <string name="rd_paged_failed">Tidak dapat menata halaman</string>
@@ -168,4 +167,11 @@
     <string name="tts_notifications_off">Notifikasi nonaktif: baca nyaring berlanjut di aplikasi, tetapi kontrol pemutaran disembunyikan.</string>
     <string name="rd_manga_translation_progress">%1$d/%2$d</string>
     <string name="rd_manga_translation_cancel">Batalkan terjemahan</string>
+    <string name="rd_image_load_failed">Gagal memuat gambar</string>
+    <string name="rd_paged_tap_zones">Zona ketuk</string>
+    <string name="rd_paged_tap_horizontal">Horizontal</string>
+    <string name="rd_paged_tap_vertical">Vertikal</string>
+    <string name="rd_paged_tap_one_handed">Satu tangan</string>
+    <string name="rd_paged_direction">Arah halaman</string>
+    <string name="rd_paged_transition">Transisi halaman</string>
 </resources>

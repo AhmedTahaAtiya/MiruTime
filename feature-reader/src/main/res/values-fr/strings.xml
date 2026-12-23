@@ -114,8 +114,7 @@
     <string name="rd_mode">Mode de lecture</string>
     <string name="rd_mode_feed">Flux</string>
     <string name="rd_mode_paged">Pages</string>
-    <string name="rd_more">Plus</string>
-    <string name="rd_more_desc">Surlignage et options de lecture supplémentaires</string>
+    <string name="rd_more_desc">Mode de lecture, commandes, surlignage et outils</string>
     <string name="rd_next_chapter">Chapitre suivant</string>
     <string name="rd_open_web">Ouvrir le chapitre dans le navigateur</string>
     <string name="rd_paged_failed">Impossible de paginer</string>
@@ -168,4 +167,11 @@
     <string name="tts_notifications_off">Les notifications sont désactivées : la lecture à voix haute continue dans l\'application, mais les commandes de lecture sont masquées.</string>
     <string name="rd_manga_translation_progress">%1$d/%2$d</string>
     <string name="rd_manga_translation_cancel">Annuler la traduction</string>
+    <string name="rd_image_load_failed">Impossible de charger l\'image</string>
+    <string name="rd_paged_tap_zones">Zones tactiles</string>
+    <string name="rd_paged_tap_horizontal">Horizontal</string>
+    <string name="rd_paged_tap_vertical">Vertical</string>
+    <string name="rd_paged_tap_one_handed">Une main</string>
+    <string name="rd_paged_direction">Direction des pages</string>
+    <string name="rd_paged_transition">Transition de page</string>
 </resources>

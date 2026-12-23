@@ -1786,6 +1786,7 @@ private fun BoxScope.ReaderContent(
             onAnchor = onAnchor,
             onChapterFinished = onChapterFinished,
             onToggleChrome = onToggleChrome,
+            chromeVisible = chromeVisible,
             selectionActions = selectionActions,
         )
         else -> ReaderFeed(

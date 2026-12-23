@@ -114,8 +114,7 @@
     <string name="rd_mode">وضع القراءة</string>
     <string name="rd_mode_feed">تدفق</string>
     <string name="rd_mode_paged">صفحات</string>
-    <string name="rd_more">المزيد</string>
-    <string name="rd_more_desc">التمييز وخيارات قراءة إضافية</string>
+    <string name="rd_more_desc">وضع القراءة، التحكم، التمييز والأدوات</string>
     <string name="rd_next_chapter">الفصل التالي</string>
     <string name="rd_open_web">فتح الفصل في المتصفح</string>
     <string name="rd_paged_failed">تعذّر تنسيق الصفحات</string>
@@ -168,4 +167,11 @@
     <string name="tts_notifications_off">الإشعارات معطّلة: تستمر القراءة بصوت عالٍ داخل التطبيق، لكن أدوات التحكم مخفية.</string>
     <string name="rd_manga_translation_progress">%1$d/%2$d</string>
     <string name="rd_manga_translation_cancel">إلغاء الترجمة</string>
+    <string name="rd_image_load_failed">تعذر تحميل الصورة</string>
+    <string name="rd_paged_tap_zones">مناطق النقر</string>
+    <string name="rd_paged_tap_horizontal">أفقي</string>
+    <string name="rd_paged_tap_vertical">عمودي</string>
+    <string name="rd_paged_tap_one_handed">بيد واحدة</string>
+    <string name="rd_paged_direction">اتجاه الصفحات</string>
+    <string name="rd_paged_transition">انتقال الصفحات</string>
 </resources>

@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -16,9 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 
-// One dock item: icon over a one-line label, 72dp wide on a 48dp touch box.
+// One dock item: icon over a one-line label on a 48dp min touch box.
+// Callers usually assign Modifier.weight(1f) so labels share the dock width.
 // Active reads from the accent; disabled dims both the icon and the label.
 @Composable
 fun MiruDockAction(
@@ -42,11 +44,11 @@ fun MiruDockAction(
     }
     Column(
         modifier = modifier
-            .width(72.dp)
+            .widthIn(min = MiruSize.Touch)
             .heightIn(min = MiruSize.Touch)
             .clip(RoundedCornerShape(MiruRadius.Large))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(vertical = MiruSpace.Xs),
+            .padding(horizontal = MiruSpace.Xxs, vertical = MiruSpace.Xs),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
@@ -60,6 +62,9 @@ fun MiruDockAction(
             style = MaterialTheme.typography.labelSmall,
             color = labelColor,
             maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
         )
     }
 }

@@ -114,8 +114,7 @@
     <string name="rd_mode">Lesemodus</string>
     <string name="rd_mode_feed">Feed</string>
     <string name="rd_mode_paged">Seiten</string>
-    <string name="rd_more">Mehr</string>
-    <string name="rd_more_desc">Markierungen und weitere Leseoptionen</string>
+    <string name="rd_more_desc">Lesemodus, Steuerung, Markierungen und Werkzeuge</string>
     <string name="rd_next_chapter">Nächstes Kapitel</string>
     <string name="rd_open_web">Kapitel im Browser öffnen</string>
     <string name="rd_paged_failed">Seiten konnten nicht angeordnet werden</string>
@@ -168,4 +167,11 @@
     <string name="tts_notifications_off">Benachrichtigungen sind aus: Das Vorlesen läuft in der App weiter, aber die Wiedergabesteuerung ist ausgeblendet.</string>
     <string name="rd_manga_translation_progress">%1$d/%2$d</string>
     <string name="rd_manga_translation_cancel">Übersetzung abbrechen</string>
+    <string name="rd_image_load_failed">Bild konnte nicht geladen werden</string>
+    <string name="rd_paged_tap_zones">Tippzonen</string>
+    <string name="rd_paged_tap_horizontal">Horizontal</string>
+    <string name="rd_paged_tap_vertical">Vertikal</string>
+    <string name="rd_paged_tap_one_handed">Einhändig</string>
+    <string name="rd_paged_direction">Seitenrichtung</string>
+    <string name="rd_paged_transition">Seitenübergang</string>
 </resources>

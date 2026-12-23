@@ -201,6 +201,9 @@ internal fun styleToJson(style: ReaderStyle): JsonObject = buildJsonObject {
     put("fullscreen", style.fullscreen)
     put("selectableText", style.selectableText)
     put("doubleTapMenu", style.doubleTapMenu)
+    put("pagedTapLayout", style.pagedTapLayout.name)
+    put("pagedDirection", style.pagedDirection.name)
+    put("pageTransition", style.pageTransition)
     put("autoScrollSpeed", style.autoScrollSpeed)
     put("manualHighlight", style.manualHighlight)
     put("glossaryHighlight", style.glossaryHighlight)
@@ -249,6 +252,15 @@ internal fun styleFromJson(json: JsonObject): ReaderStyle {
         fullscreen = json.bool("fullscreen", defaults.fullscreen),
         selectableText = json.bool("selectableText", defaults.selectableText),
         doubleTapMenu = json.bool("doubleTapMenu", defaults.doubleTapMenu),
+        pagedTapLayout = parseEnum(
+            json.stringOrNull("pagedTapLayout"),
+            defaults.pagedTapLayout,
+        ),
+        pagedDirection = parseEnum(
+            json.stringOrNull("pagedDirection"),
+            defaults.pagedDirection,
+        ),
+        pageTransition = json.bool("pageTransition", defaults.pageTransition),
         autoScrollSpeed = json.int("autoScrollSpeed", defaults.autoScrollSpeed),
         manualHighlight = json.bool("manualHighlight", defaults.manualHighlight),
         glossaryHighlight = json.bool("glossaryHighlight", defaults.glossaryHighlight),
@@ -256,6 +268,11 @@ internal fun styleFromJson(json: JsonObject): ReaderStyle {
         highlightColor = json.long("highlightColor", defaults.highlightColor),
         paragraphHighlightColor = json.long("paragraphHighlightColor", defaults.paragraphHighlightColor),
     ).sanitized()
+}
+
+private inline fun <reified T : Enum<T>> parseEnum(raw: String?, fallback: T): T {
+    if (raw.isNullOrBlank()) return fallback
+    return enumValues<T>().firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: fallback
 }
 
 private fun JsonObject.primitive(key: String): JsonPrimitive? {

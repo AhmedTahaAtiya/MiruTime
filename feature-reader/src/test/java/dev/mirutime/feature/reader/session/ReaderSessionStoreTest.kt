@@ -1486,4 +1486,75 @@ class ReaderSessionStoreTest {
         assertEquals(ch2Anchor, store.state.value.anchor)
         assertEquals(95, store.state.value.offsetPx)
     }
+
+    @Test
+    fun `failed initial open keeps target activeChapterIndex skips prefetch and recovers on retry`() = runTest {
+        var shouldFail = true
+        val trackerStarts = mutableListOf<Int>()
+        val tracker = object : dev.mirutime.feature.reader.api.ReaderSessionTracker {
+            override suspend fun start(bookUrl: String, chapterIndex: Int) {
+                trackerStarts += chapterIndex
+            }
+            override suspend fun switch(bookUrl: String, chapterIndex: Int) = Unit
+            override suspend fun stop() = Unit
+            override suspend fun resume() = Unit
+        }
+        val delegate = TestRepository(chapters, docs)
+        val repository = object : ReaderContentSource by delegate {
+            override suspend fun document(bookUrl: String, chapterIndex: Int): ReaderDocument? {
+                if (shouldFail && (chapterIndex == 2 || chapterIndex == 3)) {
+                    throw dev.mirutime.feature.reader.ReaderLoadFailure(
+                        title = "Access denied",
+                        message = "HTTP 403",
+                        retryable = false,
+                    )
+                }
+                return delegate.document(bookUrl, chapterIndex)
+            }
+
+            override suspend fun documentForRetry(bookUrl: String, chapterIndex: Int): ReaderDocument? =
+                if (shouldFail) {
+                    throw dev.mirutime.feature.reader.ReaderLoadFailure(
+                        title = "Access denied",
+                        message = "HTTP 403",
+                        retryable = false,
+                    )
+                } else {
+                    delegate.document(bookUrl, chapterIndex)
+                }
+        }
+        val store = ReaderSessionStore(
+            content = repository,
+            positions = InMemoryPositionStore(),
+            config = FakeConfigStore(),
+            readTracker = ReadTracker(delegate),
+            scope = this,
+            sessionTracker = tracker,
+        )
+
+        store.open("book", 2, restoreSaved = false)
+        advanceUntilIdle()
+
+        assertEquals(2, store.state.value.activeChapterIndex)
+        assertTrue(store.state.value.statuses[2] is ChapterLoadStatus.Failed)
+        assertEquals(0, delegate.calls(3))
+        assertTrue(trackerStarts.isEmpty())
+
+        // Navigating while documents is empty still updates activeChapterIndex to the failed target.
+        store.goToChapter(3)
+        advanceUntilIdle()
+        assertEquals(3, store.state.value.activeChapterIndex)
+        assertTrue(store.state.value.statuses[3] is ChapterLoadStatus.Failed)
+        assertTrue(trackerStarts.isEmpty())
+
+        shouldFail = false
+        store.retry(2)
+        advanceUntilIdle()
+
+        assertEquals(2, store.state.value.activeChapterIndex)
+        assertEquals(ChapterLoadStatus.Ready, store.state.value.statuses[2])
+        assertTrue(store.state.value.documents.containsKey(2))
+        assertTrue(store.state.value.documents.containsKey(3))
+        assertEquals(listOf(2), trackerStarts)
+    }
 }

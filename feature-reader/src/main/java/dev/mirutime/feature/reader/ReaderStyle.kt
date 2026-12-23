@@ -2,6 +2,10 @@ package dev.mirutime.feature.reader
 
 import androidx.compose.runtime.Immutable
 
+enum class PagedTapLayout { Horizontal, Vertical, OneHanded }
+
+enum class PagedDirection { Horizontal, Vertical }
+
 @Immutable
 data class ReaderStyle(
     val fontFamily: String = "serif",   // serif | sans-serif | monospace | sys:<family>
@@ -32,6 +36,9 @@ data class ReaderStyle(
     val fullscreen: Boolean = true,
     val selectableText: Boolean = true,
     val doubleTapMenu: Boolean = false,
+    val pagedTapLayout: PagedTapLayout = PagedTapLayout.Horizontal,
+    val pagedDirection: PagedDirection = PagedDirection.Horizontal,
+    val pageTransition: Boolean = true,
     val autoScrollSpeed: Int = 40,
     val manualHighlight: Boolean = false,
     val glossaryHighlight: Boolean = true,

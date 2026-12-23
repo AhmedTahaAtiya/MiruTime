@@ -121,6 +121,21 @@ class ReaderHtmlParserDocumentTest {
     }
 
     @Test
+    fun `lazy data-src and unquoted src image tags are extracted`() {
+        val html = """
+            <p><img src="data:image/svg+xml;base64,xxx" data-src="https://cdn.site/lazy.jpg" alt="Lazy"/></p>
+            <p><img src=https://cdn.site/unquoted.png></p>
+        """.trimIndent()
+        val blocks = ReaderHtmlParser.parseDocument(html, "https://site.example/ch/1")
+        assertEquals(2, blocks.size)
+        assertEquals(BlockKind.Image, blocks[0].kind)
+        assertEquals("https://cdn.site/lazy.jpg", blocks[0].imageRef)
+        assertEquals("Lazy", blocks[0].original)
+        assertEquals(BlockKind.Image, blocks[1].kind)
+        assertEquals("https://cdn.site/unquoted.png", blocks[1].imageRef)
+    }
+
+    @Test
     fun `plain text becomes one paragraph`() {
         val blocks = ReaderHtmlParser.parseDocument("One line", "c")
         assertEquals(1, blocks.size)

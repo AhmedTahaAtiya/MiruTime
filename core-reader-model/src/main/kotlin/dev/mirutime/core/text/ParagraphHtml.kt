@@ -1,16 +1,34 @@
 package dev.mirutime.core.text
 
-// Most plugins return plain text, but some return chapter HTML with block
-// tags and <img>. Preserve that HTML (the reader parses it and strips unsafe
-// tags); escape only plain text so a literal "<" cannot become markup.
-private val HtmlBlockTag = Regex(
-    "(?is)<(p|div|br|img|h[1-6]|li|ul|ol|section|blockquote|figure|figcaption|span|em|strong|i|b)\\b[^>]*>",
+// Most plugins return plain text (now possibly containing <img ...> tags from
+// html_text), while some return full chapter HTML with block tags. Preserve
+// real HTML verbatim; wrap plain text segments around standalone <img> tags so
+// paragraph breaks, escaping, translation and TTS stay accurate.
+private val HtmlNonImageTag = Regex(
+    "(?is)<(p|div|br|h[1-6]|li|ul|ol|section|blockquote|figure|figcaption|span|em|strong|i|b)\\b[^>]*>",
 )
+private val ImgTag = Regex("(?is)<img\\b[^>]*>")
 
 fun chapterHtml(text: String): String {
     val trimmed = text.trim()
     if (trimmed.isEmpty()) return ""
-    return if (HtmlBlockTag.containsMatchIn(trimmed)) trimmed else textToParagraphHtml(text)
+    if (HtmlNonImageTag.containsMatchIn(trimmed)) return trimmed
+    if (!ImgTag.containsMatchIn(trimmed)) return textToParagraphHtml(text)
+    return buildString {
+        var cursor = 0
+        for (match in ImgTag.findAll(trimmed)) {
+            if (match.range.first > cursor) {
+                append(textToParagraphHtml(trimmed.substring(cursor, match.range.first)))
+            }
+            append("<p>")
+            append(match.value)
+            append("</p>")
+            cursor = match.range.last + 1
+        }
+        if (cursor < trimmed.length) {
+            append(textToParagraphHtml(trimmed.substring(cursor)))
+        }
+    }
 }
 
 // Plugin chapter text is usually PLAIN TEXT (no HTML). The reader parses block

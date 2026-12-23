@@ -22,8 +22,10 @@ import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,7 +49,11 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import dev.mirutime.core.log.MiruLog
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -250,10 +256,10 @@ private fun OriginalText(
             if (ref.isNullOrBlank()) {
                 Text(block.original.ifBlank { "Image" }, style = style.toTextStyle())
             } else {
-                AsyncImage(
-                    model = ref,
+                ReaderInlineImage(
+                    ref = ref,
                     contentDescription = block.original.ifBlank { null },
-                    contentScale = ContentScale.Fit,
+                    textColor = style.toTextStyle().color,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 120.dp, max = 520.dp)
@@ -339,6 +345,81 @@ private fun OriginalText(
                     text = style.paragraphText(block.original),
                     style = style.toTextStyle(),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ReaderInlineImage(
+    ref: String,
+    contentDescription: String?,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var attempt by remember(ref) { mutableIntStateOf(0) }
+    var loading by remember(ref, attempt) { mutableStateOf(true) }
+    var failed by remember(ref, attempt) { mutableStateOf(false) }
+    val request = remember(context, ref, attempt) {
+        ImageRequest.Builder(context)
+            .data(ref)
+            .apply {
+                if (attempt > 0) {
+                    memoryCachePolicy(CachePolicy.WRITE_ONLY)
+                    diskCachePolicy(CachePolicy.WRITE_ONLY)
+                }
+            }
+            .build()
+    }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.background(textColor.copy(alpha = 0.05f)),
+    ) {
+        androidx.compose.runtime.key(attempt) {
+            AsyncImage(
+                model = request,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Fit,
+                onLoading = {
+                    loading = true
+                    failed = false
+                },
+                onSuccess = {
+                    loading = false
+                    failed = false
+                },
+                onError = {
+                    loading = false
+                    failed = true
+                    MiruLog.d("reader", "event=inline-image-error attempt=$attempt")
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (loading && !failed) {
+            CircularProgressIndicator(
+                strokeWidth = 2.dp,
+                color = textColor.copy(alpha = 0.55f),
+                modifier = Modifier.size(22.dp),
+            )
+        } else if (failed) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.rd_image_load_failed),
+                    color = textColor.copy(alpha = 0.72f),
+                    fontSize = 13.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                TextButton(onClick = { attempt++ }) {
+                    Text(stringResource(R.string.rd_retry), color = textColor)
+                }
             }
         }
     }

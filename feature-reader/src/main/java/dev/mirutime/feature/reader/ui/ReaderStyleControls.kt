@@ -3,6 +3,8 @@ package dev.mirutime.feature.reader.ui
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.mirutime.feature.reader.R
+import dev.mirutime.feature.reader.ReaderMode
 import dev.mirutime.uikit.LocalMiruExtraColors
 import dev.mirutime.uikit.LocalMiruLocale
 import dev.mirutime.uikit.MiruSize
@@ -453,7 +456,7 @@ fun ReaderStyleControls(
     }
 }
 
-// Reading controls are shared by the reader More sheet and Settings → Reader.
+// Reading controls are shared by the reader Settings sheet and Settings → Reader.
 // The reader hides the speed row: it runs autoscroll from the header toggle and
 // its floating pill, so a second slider there would only duplicate it.
 @Composable
@@ -462,13 +465,113 @@ fun ReaderReadingControls(
     onStyleChange: (ReaderStyle) -> Unit,
     hostedInSheet: Boolean = false,
     showAutoScrollSpeed: Boolean = true,
+    showPagedControls: Boolean = true,
+    mode: ReaderMode? = null,
+    onModeChange: ((ReaderMode) -> Unit)? = null,
 ) {
     val update: (ReaderStyle) -> Unit = { onStyleChange(it.sanitized()) }
     val rowPad = if (hostedInSheet) 0.dp else MiruSpace.L
+    val showModePicker = mode != null && onModeChange != null
     ReaderStyleSection(
         title = stringResource(R.string.rd_reading),
         inSheet = hostedInSheet,
     ) {
+        if (showModePicker) {
+            Text(
+                text = stringResource(R.string.rd_mode),
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalMiruExtraColors.current.muted,
+                modifier = Modifier.padding(start = rowPad, end = rowPad, top = MiruSpace.S),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(MiruSpace.S),
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = rowPad, vertical = MiruSpace.S),
+            ) {
+                MiruFilterChip(
+                    selected = mode == ReaderMode.Feed,
+                    onClick = { onModeChange(ReaderMode.Feed) },
+                    label = stringResource(R.string.rd_mode_feed),
+                )
+                MiruFilterChip(
+                    selected = mode == ReaderMode.Paged,
+                    onClick = { onModeChange(ReaderMode.Paged) },
+                    label = stringResource(R.string.rd_mode_paged),
+                )
+            }
+        }
+        if (showPagedControls) {
+            if (showModePicker) MiruRowDivider()
+            Text(
+                text = stringResource(R.string.rd_paged_tap_zones),
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalMiruExtraColors.current.muted,
+                modifier = Modifier.padding(start = rowPad, end = rowPad, top = MiruSpace.S),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(MiruSpace.S),
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = rowPad, vertical = MiruSpace.S),
+            ) {
+                MiruFilterChip(
+                    selected = style.pagedTapLayout == dev.mirutime.feature.reader.PagedTapLayout.Horizontal,
+                    onClick = {
+                        update(style.copy(pagedTapLayout = dev.mirutime.feature.reader.PagedTapLayout.Horizontal))
+                    },
+                    label = stringResource(R.string.rd_paged_tap_horizontal),
+                )
+                MiruFilterChip(
+                    selected = style.pagedTapLayout == dev.mirutime.feature.reader.PagedTapLayout.Vertical,
+                    onClick = {
+                        update(style.copy(pagedTapLayout = dev.mirutime.feature.reader.PagedTapLayout.Vertical))
+                    },
+                    label = stringResource(R.string.rd_paged_tap_vertical),
+                )
+                MiruFilterChip(
+                    selected = style.pagedTapLayout == dev.mirutime.feature.reader.PagedTapLayout.OneHanded,
+                    onClick = {
+                        update(style.copy(pagedTapLayout = dev.mirutime.feature.reader.PagedTapLayout.OneHanded))
+                    },
+                    label = stringResource(R.string.rd_paged_tap_one_handed),
+                )
+            }
+            Text(
+                text = stringResource(R.string.rd_paged_direction),
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalMiruExtraColors.current.muted,
+                modifier = Modifier.padding(start = rowPad, end = rowPad, top = MiruSpace.Xs),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(MiruSpace.S),
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = rowPad, vertical = MiruSpace.S),
+            ) {
+                MiruFilterChip(
+                    selected = style.pagedDirection == dev.mirutime.feature.reader.PagedDirection.Horizontal,
+                    onClick = {
+                        update(style.copy(pagedDirection = dev.mirutime.feature.reader.PagedDirection.Horizontal))
+                    },
+                    label = stringResource(R.string.rd_paged_tap_horizontal),
+                )
+                MiruFilterChip(
+                    selected = style.pagedDirection == dev.mirutime.feature.reader.PagedDirection.Vertical,
+                    onClick = {
+                        update(style.copy(pagedDirection = dev.mirutime.feature.reader.PagedDirection.Vertical))
+                    },
+                    label = stringResource(R.string.rd_paged_tap_vertical),
+                )
+            }
+            SettingsSwitchRow(
+                title = stringResource(R.string.rd_paged_transition),
+                checked = style.pageTransition,
+                onChange = { update(style.copy(pageTransition = it)) },
+                horizontalPadding = rowPad,
+            )
+        }
+        if (showModePicker || showPagedControls) MiruRowDivider()
         SettingsSwitchRow(
             title = stringResource(R.string.rd_keep_screen_on),
             checked = style.keepScreenOn,
@@ -492,7 +595,7 @@ fun ReaderReadingControls(
             horizontalPadding = rowPad,
         )
         MiruRowDivider()
-        // The same gesture choice as the reader's More sheet, now also in
+        // The same gesture choice as the reader's Settings sheet, now also in
         // Settings → Reader.
         Text(
             text = stringResource(R.string.rd_menu_opens_with),
