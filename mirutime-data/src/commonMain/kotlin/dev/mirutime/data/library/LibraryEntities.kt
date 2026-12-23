@@ -869,6 +869,9 @@ data class GlossaryExtractionEntity(
      * per-target. Empty for stamps written before v17.
      */
     val targetLang: String,
+    /**
+     * Accepted terms of this extraction batch, not only the rows newly written.
+     */
     val termsCount: Int,
     val extractedAt: Long,
     /**
@@ -876,4 +879,7 @@ data class GlossaryExtractionEntity(
      * contract does not count as extracted, so the chapter is learned again.
      */
     val contractVersion: Int = 0,
+    /** [ExtractionOutcome] name; only success outcomes count as extracted. */
+    @ColumnInfo(defaultValue = "'UNKNOWN'")
+    val outcome: String = ExtractionOutcome.UNKNOWN.name,
 )

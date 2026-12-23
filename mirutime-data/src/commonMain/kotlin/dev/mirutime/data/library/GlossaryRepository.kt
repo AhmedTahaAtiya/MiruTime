@@ -61,6 +61,22 @@ data class PackPreview(
 const val EXTRACTION_CONTRACT_VERSION = 1
 
 /**
+ * Result of one LLM extraction run, stored with its stamp. Only the two
+ * success outcomes count as extracted; a failed or validator-rejected batch
+ * writes no stamp at all, and [UNKNOWN] only exists for rows migrated from v17.
+ */
+enum class ExtractionOutcome {
+    /** The model returned terms that passed validation (possibly all already known). */
+    SUCCESS_TERMS,
+
+    /** The model returned a valid, intentionally empty `terms` array. */
+    SUCCESS_EMPTY,
+
+    /** Pre-v18 stamp or unclassified run; not counted as extracted. */
+    UNKNOWN,
+}
+
+/**
  * Durable repository for glossary terms: manual terms, pack imports and
  * LLM-extracted terms. Statistics never create terms here.
  */
@@ -631,7 +647,8 @@ class GlossaryRepository(
             }
         }
         // `effectiveRank` puts BOOK above global and USER above IMPORT/LLM; a
-        // tie keeps the earlier layer. This is the same ordering anchoring uses.
+        // tie keeps the earlier layer. This is the same ordering glossary
+        // matching uses.
         val merged = LinkedHashMap<String, EffectiveGlossaryEntry>(candidates.size)
         for ((key, list) in candidates) {
             if (key in ignoredByBook) continue
@@ -660,8 +677,9 @@ class GlossaryRepository(
     // --- extraction stamps ---------------------------------------------------
 
     /**
-     * A stamp with no terms is not a completed extraction: a zero count comes
-     * from a failed or empty batch, so the chapter stays retryable.
+     * A chapter counts as extracted only under the current contract and a
+     * successful outcome; [ExtractionOutcome.UNKNOWN] (a migrated zero-term
+     * stamp) and other contracts stay retryable.
      */
     suspend fun isExtracted(
         chapterId: Long,
@@ -673,14 +691,15 @@ class GlossaryRepository(
         if (bodySha256.isBlank()) return false
         val target = normalizeLanguageTag(targetLang)
         if (target.isEmpty()) return false
-        return (glossaryDao.extracted(
+        val outcome = glossaryDao.extractedOutcome(
             chapterId,
             bodySha256,
             provider,
             model,
             target,
             EXTRACTION_CONTRACT_VERSION,
-        ) ?: 0) > 0
+        ) ?: return false
+        return outcome in SUCCESSFUL_EXTRACTION_OUTCOMES
     }
 
     suspend fun markExtracted(
@@ -690,6 +709,7 @@ class GlossaryRepository(
         model: String,
         targetLang: String,
         termsCount: Int,
+        outcome: ExtractionOutcome,
     ) {
         if (bodySha256.isBlank()) return
         val target = normalizeLanguageTag(targetLang)
@@ -702,8 +722,9 @@ class GlossaryRepository(
                 model = model,
                 targetLang = target,
                 termsCount = termsCount,
-                contractVersion = EXTRACTION_CONTRACT_VERSION,
                 extractedAt = now(),
+                contractVersion = EXTRACTION_CONTRACT_VERSION,
+                outcome = outcome.name,
             ),
         )
     }
@@ -935,6 +956,11 @@ class GlossaryRepository(
 
     private companion object {
         const val MAX_EXTRACTED_VARIANTS = 3
+
+        val SUCCESSFUL_EXTRACTION_OUTCOMES = setOf(
+            ExtractionOutcome.SUCCESS_TERMS.name,
+            ExtractionOutcome.SUCCESS_EMPTY.name,
+        )
 
         fun parseCategory(raw: String?): TermCategory? =
             raw?.let { name -> TermCategory.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } }

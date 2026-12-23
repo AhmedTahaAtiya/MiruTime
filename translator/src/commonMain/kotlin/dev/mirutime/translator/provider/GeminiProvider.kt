@@ -229,7 +229,7 @@ internal class GeminiProvider(
                                 put(
                                     "description",
                                     "Term exactly as written in the source text, without " +
-                                        "brackets or anchor markers.",
+                                        "brackets or markup.",
                                 )
                             }
                             putJsonObject("t") {

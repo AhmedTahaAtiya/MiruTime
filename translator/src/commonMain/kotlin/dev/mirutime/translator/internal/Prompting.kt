@@ -72,7 +72,11 @@ internal fun stableHash(text: String): String {
     return hash.toString(16)
 }
 
-/** One parsed LLM response: translations plus an optional raw `terms` array. */
+/**
+ * One parsed LLM response: translations plus an optional raw `terms` array.
+ * `termsJson` is `null` when the provider omitted or malformed `terms`, and
+ * `"[]"` when it returned an intentionally empty array.
+ */
 internal data class ParsedResponse(
     val translations: Map<String, String>,
     val termsJson: String? = null,
@@ -110,19 +114,26 @@ private fun parseTermsJson(root: kotlinx.serialization.json.JsonElement): String
     return terms.toString()
 }
 
-/** Concatenates the `terms` arrays of several request groups; null when none came back. */
+/**
+ * Concatenates the `terms` arrays of several request groups. Returns null when
+ * any group came back without a usable `terms` array, so a missing or malformed
+ * answer is never mistaken for a successful empty extraction; an empty array
+ * from every group is preserved as `"[]"`.
+ */
 internal fun aggregateTerms(parts: Iterable<String?>): String? {
     val items = ArrayList<kotlinx.serialization.json.JsonElement>()
+    var seen = false
     for (part in parts) {
-        if (part.isNullOrBlank()) continue
+        if (part.isNullOrBlank()) return null
         val array = try {
             Json.parseToJsonElement(part) as? JsonArray
         } catch (_: Throwable) {
             null
-        }
-        if (array != null) items.addAll(array)
+        } ?: return null
+        seen = true
+        items.addAll(array)
     }
-    return if (items.isEmpty()) null else JsonArray(items).toString()
+    return if (seen) JsonArray(items).toString() else null
 }
 
 private fun parseJsonTranslations(

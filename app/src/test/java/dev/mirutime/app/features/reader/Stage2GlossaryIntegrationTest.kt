@@ -195,6 +195,52 @@ class Stage2GlossaryIntegrationTest {
     }
 
     @Test
+    fun `soft termSpans empty still underlines translation and keeps TTS plain text marker-free`() {
+        val snapshot = EffectiveGlossarySnapshot(
+            bookId = 1L,
+            sourceLanguage = "en",
+            targetLanguage = "ru",
+            revision = 1L,
+            entries = listOf(
+                EffectiveGlossaryEntry(
+                    termUid = "u1",
+                    glossaryUid = "g1",
+                    scope = GlossaryScope.BOOK,
+                    layerPriority = 0,
+                    canonicalOriginal = "Jade Palace",
+                    variants = emptyList(),
+                    caseSensitive = false,
+                    category = null,
+                    translation = "Нефритовый Дворец",
+                    origin = TranslationOrigin.USER,
+                ),
+            ),
+        )
+        val raw = "Воин вошёл в Нефритовый Дворец вечером."
+        val rendered = resolveAndCleanChapterBlocks(
+            bookUrl = "https://example.com/soft-book",
+            translations = mapOf(0 to raw),
+            termSpans = emptyMap(),
+            snapshot = snapshot,
+            showOriginalMode = ShowOriginalMode.FIRST_IN_CHAPTER,
+            targetLang = "ru",
+            rules = emptyList(),
+        )
+
+        val block = rendered.renderedBlocks[0]!!
+        // TTS reads plainText: no ShowOriginal suffix and no protocol markers.
+        assertEquals(raw, rendered.plainTranslations[0])
+        assertEquals(raw, block.plainText)
+        assertFalse(block.plainText.contains('⟦') || block.plainText.contains('⟧'))
+        // The resolver still underlines the term from the translated text.
+        assertEquals(
+            listOf("u1"),
+            block.clickableSpans.filterNot { it.isOriginalSuffix }.map { it.termUid },
+        )
+        assertTrue(block.renderedText.contains("Нефритовый Дворец (Jade Palace)"))
+    }
+
+    @Test
     fun `resolveAndCleanChapterBlocks underlines stored text even without persisted spans`() {
         val bookSnap = EffectiveGlossarySnapshot(
             bookId = 1L,

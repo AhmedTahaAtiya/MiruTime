@@ -82,7 +82,7 @@ object CandidateExtractor {
 
     /**
      * Evaluates whether accumulated evidence across all stored original chapters
-     * warrants promoting a `CANDIDATE` into `OBSERVING` (eligible for anchors).
+     * warrants promoting a `CANDIDATE` into `OBSERVING` (eligible for the glossary).
      */
     fun shouldPromoteToObserving(
         totalOccurrences: Int,

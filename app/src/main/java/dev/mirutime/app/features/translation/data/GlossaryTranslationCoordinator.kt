@@ -9,24 +9,21 @@ import dev.mirutime.app.features.translation.domain.TranslationEngine
 import dev.mirutime.app.features.translation.domain.TranslationRequest
 import dev.mirutime.core.api.Outcome
 import dev.mirutime.core.log.MiruLog
+import dev.mirutime.data.library.ExtractionOutcome
 import dev.mirutime.data.library.GlossaryRepository
 import dev.mirutime.data.library.LibraryRepository
-import dev.mirutime.glossary.AnchorCodec
-import dev.mirutime.glossary.AnchorInner
-import dev.mirutime.glossary.AnchoredChapterRequest
 import dev.mirutime.glossary.CjkTermFilter
+import dev.mirutime.glossary.EffectiveGlossaryEntry
 import dev.mirutime.glossary.GlossaryAutomatonCache
 import dev.mirutime.glossary.GlossaryPackTerm
+import dev.mirutime.glossary.SoftGlossaryPrompt
 import dev.mirutime.glossary.TermCategory
 import dev.mirutime.glossary.normalizePhrase
 import dev.mirutime.glossary.sanitizeTermText
 import dev.mirutime.translator.PromptSpec
 import dev.mirutime.translator.ProviderId
-import dev.mirutime.translator.TranslationUnit
 import dev.mirutime.translator.isLlm
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -35,10 +32,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /**
- * Decorates a [TranslationEngine] with Glossary terminology anchoring (`⟦N:Term⟧`),
- * ephemeral LLM prompt appendices, single batched un-anchored retry on validation
- * failure, a per-(provider, model) circuit breaker, and LLM term extraction
- * piggybacked on the translation request.
+ * Decorates a [TranslationEngine] with a soft glossary appendix for LLM
+ * providers — the chapter's relevant terms are hinted, not prescribed — and
+ * LLM term extraction piggybacked on the translation request. Non-LLM
+ * providers pass straight through.
  */
 class GlossaryTranslationCoordinator(
     private val delegate: TranslationEngine,
@@ -48,41 +45,13 @@ class GlossaryTranslationCoordinator(
     private val isEnabled: () -> Boolean = { AppSettings.glossaryEnabled },
     private val isLearningEnabled: () -> Boolean = { AppSettings.llmGlossaryLearning },
     private val modelForProvider: (ProviderId) -> String? = ::defaultModelNameForProvider,
-    private val maxAnchorsPerBlock: Int = AnchorCodec.DEFAULT_MAX_ANCHORS_PER_BLOCK,
-    private val now: () -> Long = System::currentTimeMillis,
-    /** Cap for the single un-anchored retry; it must fit inside the chapter budget. */
-    private val retryTimeoutMs: Long = RETRY_TIMEOUT_MS,
-    /** When the primary call already used this much, the retry is skipped. */
-    private val retrySkipAfterMs: Long = RETRY_SKIP_AFTER_MS,
 ) : TranslationEngine {
-
-    private data class BreakerState(val failures: Int, val lastFailureAt: Long)
-
-    private val breakerStates = ConcurrentHashMap<String, BreakerState>()
-
-    /**
-     * Open only while failures are recent: a provider that broke an hour ago is
-     * worth retrying, otherwise one bad book disables anchoring for the rest of
-     * the process.
-     */
-    private fun isBreakerOpen(key: String): Boolean {
-        val state = breakerStates[key] ?: return false
-        if (now() - state.lastFailureAt >= CIRCUIT_BREAKER_WINDOW_MS) {
-            breakerStates.remove(key, state)
-            return false
-        }
-        return state.failures >= CIRCUIT_BREAKER_THRESHOLD
-    }
-
-    private fun recordBreakerFailure(key: String) {
-        breakerStates.compute(key) { _, old -> BreakerState((old?.failures ?: 0) + 1, now()) }
-    }
 
     override suspend fun translateChapter(
         request: TranslationRequest,
     ): Outcome<ChapterTranslationResult> {
         if (!isEnabled()) return delegate.translateChapter(request)
-        val startedAt = now()
+        if (!request.provider.isLlm) return delegate.translateChapter(request)
 
         val bookId = request.canonicalBookId ?: library.bookIdByUrlUnique(request.bookUrl)
             ?: return delegate.translateChapter(request)
@@ -91,63 +60,59 @@ class GlossaryTranslationCoordinator(
         }
 
         val sourceBlocksByIndex = LinkedHashMap<Int, String>(request.units.size)
-        val unitOrder = ArrayList<Pair<Int?, TranslationUnit>>(request.units.size)
         for (unit in request.units) {
             val idx = unit.id.toIntOrNull()
             if (idx != null) sourceBlocksByIndex[idx] = unit.text
-            unitOrder += idx to unit
         }
         if (sourceBlocksByIndex.isEmpty()) return delegate.translateChapter(request)
 
-        val isLlm = request.provider.isLlm
-        // Extraction needs no known terms or anchors: chapter 1 must work too.
-        val extractionOn = isLlm && isLearningEnabled()
+        val learningOn = isLearningEnabled()
+        // Pre-check before building the appendix: an already-stamped chapter
+        // must not pay for extraction instructions or `terms` again. The
+        // configured model is best-effort (the stamp itself is written under
+        // the model the provider actually reports); a mismatch or an empty
+        // setting can cost one extra extraction request, and the post-check
+        // below still guards the write against the reported model.
+        val chapterId = if (learningOn) {
+            library.chapterByUrl(bookId, request.chapterUrl)?.chapterId
+        } else {
+            null
+        }
+        val bodySha256 = request.revision.sourceHash
+        val configuredModel = modelForProvider(request.provider)?.takeIf { it.isNotBlank() }
+        val alreadyExtracted = learningOn && chapterId != null &&
+            configuredModel != null && bodySha256.isNotBlank() &&
+            glossaryRepository.isExtracted(
+                chapterId,
+                bodySha256,
+                request.provider.name,
+                configuredModel,
+                request.target.value,
+            )
+        if (alreadyExtracted) {
+            MiruLog.event(
+                "glossary",
+                "glossary-llm-extract",
+                "bookId" to bookId,
+                "provider" to request.provider.name,
+                "skipped" to "already-extracted",
+            )
+        }
+        val extractionOn = learningOn && !alreadyExtracted
 
         val snapshot = glossaryRepository.buildEffectiveSnapshot(bookId, request.target.value)
         val matcher = automatonCache.getOrCompile(snapshot)
-        val anchored = AnchorCodec.injectAnchors(
-            blocks = sourceBlocksByIndex,
-            matcher = matcher,
-            snapshot = snapshot,
-            maxAnchorsPerBlock = maxAnchorsPerBlock,
-            inner = AnchorInner.TARGET,
+        val glossaryEntries = SoftGlossaryPrompt.relevantEntries(sourceBlocksByIndex.values, matcher)
+        val softAppendix = SoftGlossaryPrompt.build(glossaryEntries)
+        MiruLog.event(
+            "glossary",
+            "glossary-soft",
+            "bookId" to bookId,
+            "provider" to request.provider.name,
+            "terms" to glossaryEntries.size,
         )
-
-        val breakerKey = circuitBreakerKey(request.provider)
-        val breakerOpen = isBreakerOpen(breakerKey)
-        if (breakerOpen) {
-            MiruLog.event(
-                "glossary",
-                "anchor-circuit-open",
-                "bookId" to bookId,
-                "provider" to request.provider.name,
-            )
-        }
-        // An open breaker only skips anchoring; extraction needs no anchor protocol.
-        val anchorOn = !breakerOpen && anchored.expectedAnchors.isNotEmpty()
-        if (!anchorOn && !extractionOn) return delegate.translateChapter(request)
-
-        val anchoredUnits = if (anchorOn) {
-            unitOrder.map { (idx, unit) ->
-                if (idx != null && idx in anchored.blocks) {
-                    unit.copy(text = anchored.blocks.getValue(idx))
-                } else {
-                    unit
-                }
-            }
-        } else {
-            request.units
-        }
         val appendix = buildString {
-            if (anchorOn && isLlm) {
-                append(
-                    AnchorCodec.buildLlmPromptAppendix(
-                        basePrompt = "",
-                        request = anchored,
-                        inner = AnchorInner.TARGET,
-                    ),
-                )
-            }
+            if (softAppendix.isNotEmpty()) append(softAppendix)
             if (extractionOn) {
                 if (isNotEmpty()) append("\n\n")
                 append(EXTRACTION_APPENDIX)
@@ -161,100 +126,25 @@ class GlossaryTranslationCoordinator(
         } else {
             request.prompt
         }
-        val ephemeralRequest = request.copy(units = anchoredUnits, prompt = ephemeralPrompt)
+        val ephemeralRequest = if (ephemeralPrompt !== request.prompt) {
+            request.copy(prompt = ephemeralPrompt)
+        } else {
+            request
+        }
 
         val primary = delegate.translateChapter(ephemeralRequest)
         if (primary is Outcome.Err) return primary
         val primaryResult = (primary as Outcome.Ok).value
 
-        val validation = if (anchorOn) {
-            AnchorCodec.extractAndValidate(
-                translatedBlocks = primaryResult.translations,
-                request = anchored,
-                targetLang = request.target.value,
-            )
-        } else {
-            null
-        }
-
-        if (validation != null &&
-            anchored.anchoredBlockIndices.size >= MIN_ANCHORED_BLOCKS_FOR_BREAKER
-        ) {
-            // Only a broken protocol means the provider is failing; a model that
-            // wrote a non-term surface is a content fallback and must not open it.
-            if (validation.structuralFailedBlockIndices.size == anchored.anchoredBlockIndices.size) {
-                recordBreakerFailure(breakerKey)
-            } else {
-                breakerStates.remove(breakerKey)
-            }
-        }
-
-        val finalTranslations = LinkedHashMap(validation?.cleanedBlocks ?: primaryResult.translations)
-        if (validation != null && validation.failedBlockIndices.isNotEmpty()) {
-            val failedUnits = unitOrder.mapNotNull { (idx, unit) ->
-                if (idx != null && idx in validation.failedBlockIndices) unit else null
-            }
-            if (failedUnits.isNotEmpty()) {
-                // Sent without the extraction appendix: one chapter extracts once.
-                val retryRequest = request.copy(units = failedUnits)
-                val elapsed = now() - startedAt
-                val retryOutcome = if (retryTimeoutMs > 0 && elapsed <= retrySkipAfterMs) {
-                    try {
-                        withTimeoutOrNull(retryTimeoutMs) {
-                            delegate.translateChapter(retryRequest)
-                        }
-                    } catch (c: CancellationException) {
-                        throw c
-                    } catch (e: Exception) {
-                        MiruLog.w(
-                            "glossary",
-                            "event=anchor-retry-error provider=${request.provider.name} " +
-                                "blocks=${failedUnits.size} error=${e.javaClass.simpleName}",
-                        )
-                        null
-                    }
-                } else {
-                    // No time left in the chapter budget: keep the sanitized
-                    // primary text instead of letting the retry time the chapter out.
-                    MiruLog.w(
-                        "glossary",
-                        "event=anchor-retry-skipped provider=${request.provider.name} " +
-                            "blocks=${failedUnits.size} elapsedMs=$elapsed",
-                    )
-                    null
-                }
-                if (retryOutcome is Outcome.Ok) {
-                    for ((idx, text) in retryOutcome.value.translations) {
-                        if (idx in validation.failedBlockIndices) {
-                            finalTranslations[idx] = if (idx in anchored.skippedLiteralBlockIndices) {
-                                text
-                            } else {
-                                AnchorCodec.sanitizeResidualAnchors(text)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if (validation != null) {
-            MiruLog.event(
-                "glossary",
-                "anchor-translate",
-                "bookId" to bookId,
-                "provider" to request.provider.name,
-                "anchoredBlocks" to anchored.anchoredBlockIndices.size,
-                "failedBlocks" to validation.failedBlockIndices.size,
-            )
-        }
-
         val extraction = if (extractionOn) {
             extractTerms(
                 request = request,
                 bookId = bookId,
-                anchored = anchored,
+                chapterId = chapterId,
+                bodySha256 = bodySha256,
+                glossaryEntries = glossaryEntries,
                 sourceBlocks = sourceBlocksByIndex,
-                translatedBlocks = finalTranslations,
+                translatedBlocks = primaryResult.translations,
                 termsJson = primaryResult.termsJson,
                 model = primaryResult.model,
             )
@@ -264,10 +154,10 @@ class GlossaryTranslationCoordinator(
 
         return Outcome.Ok(
             ChapterTranslationResult(
-                translations = finalTranslations,
+                translations = primaryResult.translations,
                 provider = primaryResult.provider,
                 model = primaryResult.model,
-                termSpans = validation?.spansByBlock.orEmpty(),
+                termSpans = emptyMap(),
                 extraction = extraction,
             ),
         )
@@ -281,16 +171,23 @@ class GlossaryTranslationCoordinator(
      * Validates the LLM's `terms` against this chapter and records them. Never
      * fails the chapter and never retries; a missing or unusable `terms` is a log
      * line, not an error. Returns null when this run did not reach the write.
+     *
+     * Only a valid answer — a non-empty list that passed validation, or an
+     * intentionally empty `terms: []` — is stamped as an extraction. Missing,
+     * malformed and validator-rejected batches stay retryable.
      */
     private suspend fun extractTerms(
         request: TranslationRequest,
         bookId: Long,
-        anchored: AnchoredChapterRequest,
+        chapterId: Long?,
+        bodySha256: String,
+        glossaryEntries: List<EffectiveGlossaryEntry>,
         sourceBlocks: Map<Int, String>,
         translatedBlocks: Map<Int, String>,
         termsJson: String?,
         model: String?,
     ): ExtractionStats? {
+        val provider = request.provider.name
         try {
             val raw = termsJson?.takeIf { it.isNotBlank() }
             if (raw == null) {
@@ -298,31 +195,41 @@ class GlossaryTranslationCoordinator(
                     "glossary",
                     "glossary-llm-extract-failed",
                     "bookId" to bookId,
-                    "provider" to request.provider.name,
+                    "provider" to provider,
                     "reason" to "no-terms",
                 )
                 return null
             }
 
-            val candidates = parseExtractedTerms(raw)
-            if (candidates == null) {
+            val parsed = parseExtractedTerms(raw)
+            if (parsed == null) {
                 MiruLog.event(
                     "glossary",
                     "glossary-llm-extract-failed",
                     "bookId" to bookId,
-                    "provider" to request.provider.name,
+                    "provider" to provider,
                     "reason" to "bad-terms-json",
                 )
                 return null
             }
+            if (parsed.count > 0 && parsed.items.isEmpty()) {
+                MiruLog.event(
+                    "glossary",
+                    "glossary-llm-extract-failed",
+                    "bookId" to bookId,
+                    "provider" to provider,
+                    "reason" to "bad-terms-items",
+                )
+                return null
+            }
 
-            // With the target term inside the anchor the model reports `s` as
-            // the target form; map it back to the source surface it stands for.
+            // The prompt hints map terms as `source=translation`; a model may
+            // copy the target form into `s`, so map it back to the source.
             val sourceByTranslation = HashMap<String, String>()
-            for (anchor in anchored.expectedAnchors) {
-                val translation = anchor.entry.translation?.trim()?.lowercase().orEmpty()
+            for (entry in glossaryEntries) {
+                val translation = entry.translation?.trim()?.lowercase().orEmpty()
                 if (translation.isNotEmpty()) {
-                    sourceByTranslation.putIfAbsent(translation, anchor.matchedSurface)
+                    sourceByTranslation.putIfAbsent(translation, entry.canonicalOriginal)
                 }
             }
             val sourceLang = request.source?.value
@@ -337,10 +244,10 @@ class GlossaryTranslationCoordinator(
             // Accepted because the model left the source form in the chapter
             // untranslated; the glossary is what supplies its translation.
             var leftUntranslated = 0
-            for (candidate in candidates) {
+            for (candidate in parsed.items) {
                 if (accepted.size >= MAX_EXTRACTED_TERMS) break
-                // The model sees anchored text and routinely copies the marker
-                // back in `s`/`t`; unwrap it before any containment check.
+                // The model routinely copies `s` with the target form; map it
+                // back to the source before any containment check.
                 val rawSource = sourceByTranslation[candidate.source.trim().lowercase()]
                     ?: candidate.source
                 val source = normalizeExtractedTerm(rawSource)
@@ -363,6 +270,7 @@ class GlossaryTranslationCoordinator(
                     reject("source-not-in-blocks")
                     continue
                 }
+                var leftUntranslatedHere = false
                 if (translatedBlocks.values.none { containsTerm(it, translation) }) {
                     // The model left the name in its source form inside the
                     // translation (`Gotei 13` in a Russian block); the resolver
@@ -371,7 +279,7 @@ class GlossaryTranslationCoordinator(
                         reject("translation-not-in-blocks")
                         continue
                     }
-                    leftUntranslated++
+                    leftUntranslatedHere = true
                 }
                 if (CjkTermFilter.isGenericNoun(source, sourceLang)) {
                     reject("generic-noun")
@@ -385,6 +293,7 @@ class GlossaryTranslationCoordinator(
                     reject("duplicate")
                     continue
                 }
+                if (leftUntranslatedHere) leftUntranslated++
                 val category = categoryOf(candidate.category)
                 accepted += GlossaryPackTerm(
                     source = source,
@@ -397,9 +306,33 @@ class GlossaryTranslationCoordinator(
                 )
             }
 
-            val chapterId = library.chapterByUrl(bookId, request.chapterUrl)?.chapterId
-            val bodySha256 = request.revision.sourceHash
-            val provider = request.provider.name
+            val outcome = when {
+                parsed.count == 0 -> ExtractionOutcome.SUCCESS_EMPTY
+                accepted.isEmpty() -> null
+                else -> ExtractionOutcome.SUCCESS_TERMS
+            }
+            if (outcome == null) {
+                // The model answered but the validator dropped every term: the
+                // same failure as a missing answer, so the chapter stays retryable.
+                MiruLog.event(
+                    "glossary",
+                    "glossary-llm-extract",
+                    "bookId" to bookId,
+                    "provider" to provider,
+                    "outcome" to "validation-empty",
+                    "candidates" to parsed.items.size,
+                    "accepted" to 0,
+                    "stamped" to false,
+                    "rejected" to rejected.entries.joinToString(",") { "${it.key}=${it.value}" },
+                )
+                return ExtractionStats(
+                    newTerms = 0,
+                    updatedTerms = 0,
+                    accepted = 0,
+                    leftUntranslated = leftUntranslated,
+                )
+            }
+
             val resolvedModel = model?.takeIf { it.isNotBlank() }
                 ?: modelForProvider(request.provider)
             if (chapterId != null && resolvedModel != null && bodySha256.isNotBlank() &&
@@ -426,29 +359,31 @@ class GlossaryTranslationCoordinator(
                 targetLang = request.target.value,
                 terms = accepted,
             )
-            // A run that recorded nothing is exactly what a validation bug looks
-            // like; stamping it would make the chapter unretryable.
-            val stamped = writes.total > 0 &&
-                chapterId != null && resolvedModel != null && bodySha256.isNotBlank()
-            if (chapterId != null && resolvedModel != null && bodySha256.isNotBlank()) {
+            val stampChapterId = chapterId
+            val stampModel = resolvedModel
+            var stamped = false
+            if (stampChapterId != null && stampModel != null && bodySha256.isNotBlank()) {
                 glossaryRepository.markExtracted(
-                    chapterId = chapterId,
+                    chapterId = stampChapterId,
                     bodySha256 = bodySha256,
                     provider = provider,
-                    model = resolvedModel,
+                    model = stampModel,
                     targetLang = request.target.value,
-                    termsCount = writes.total,
+                    termsCount = accepted.size,
+                    outcome = outcome,
                 )
+                stamped = true
             }
             MiruLog.event(
                 "glossary",
                 "glossary-llm-extract",
                 "bookId" to bookId,
                 "provider" to provider,
-                "candidates" to candidates.size,
+                "outcome" to outcome.name,
+                "candidates" to parsed.items.size,
                 "accepted" to accepted.size,
-                "variants" to candidates.sumOf { it.variants.size },
-                "variantChars" to (candidates.flatMap { it.variants }.maxOfOrNull { it.length } ?: 0),
+                "variants" to parsed.items.sumOf { it.variants.size },
+                "variantChars" to (parsed.items.flatMap { it.variants }.maxOfOrNull { it.length } ?: 0),
                 "leftUntranslated" to leftUntranslated,
                 "newTerms" to writes.newTerms,
                 "updatedTerms" to writes.updatedTerms,
@@ -467,24 +402,16 @@ class GlossaryTranslationCoordinator(
             MiruLog.w(
                 "glossary",
                 "event=glossary-llm-extract-failed bookId=$bookId " +
-                    "provider=${request.provider.name} error=${e.javaClass.simpleName}",
+                    "provider=$provider error=${e.javaClass.simpleName}",
             )
         }
         return null
     }
 
-    /**
-     * Removes leftover anchors and the model's `_` word separators (`Gotei_13`),
-     * which are formatting, not content.
-     */
+    /** The model's `_` word separators (`Gotei_13`) are formatting, not content. */
     private fun normalizeExtractedTerm(raw: String): String =
-        sanitizeTermText(AnchorCodec.sanitizeResidualAnchors(raw).replace('_', ' '))
+        sanitizeTermText(raw.replace('_', ' '))
 
-    /**
-     * A model returns the dictionary form while the chapter inflects it
-     * (`Айзен` vs `Айзена`), so a short word must also match by its stem. The
-     * four-letter floor keeps an unrelated word from passing on a coincidence.
-     */
     /**
      * A model returns the dictionary form while the chapter inflects it
      * (`Айзен` vs `Айзена`), so a longer word may also match by its stem. CJK
@@ -511,13 +438,19 @@ class GlossaryTranslationCoordinator(
         return stem.containsMatchIn(block)
     }
 
-    private fun parseExtractedTerms(raw: String): List<ExtractedTerm>? {
+    private data class ExtractedTerms(
+        val items: List<ExtractedTerm>,
+        /** Number of raw array elements, so `[]` differs from all-invalid items. */
+        val count: Int,
+    )
+
+    private fun parseExtractedTerms(raw: String): ExtractedTerms? {
         val array = try {
             Json.parseToJsonElement(raw) as? JsonArray
         } catch (_: Throwable) {
             null
         } ?: return null
-        return array.mapNotNull { item ->
+        val items = array.mapNotNull { item ->
             val obj = item as? JsonObject ?: return@mapNotNull null
             val source = (obj["s"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
             val translation = (obj["t"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
@@ -530,6 +463,7 @@ class GlossaryTranslationCoordinator(
                 variants = parseVariants(obj["v"], source, translation),
             )
         }
+        return ExtractedTerms(items = items, count = array.size)
     }
 
     /** Only the documented tags are kept; a junk tag is dropped, never guessed. */
@@ -537,7 +471,7 @@ class GlossaryTranslationCoordinator(
         raw?.trim()?.lowercase()?.takeIf { it == "m" || it == "f" || it == "n" }
 
     /**
-     * Observed surfaces, ready to become variants: no anchors or `_` separators,
+     * Observed surfaces, ready to become variants: no `_` separators,
      * bounded in count, length and words, never the source or the dictionary
      * form, and deduplicated by case because the DB key is case-sensitive.
      */
@@ -568,9 +502,6 @@ class GlossaryTranslationCoordinator(
         else -> null
     }
 
-    private fun circuitBreakerKey(provider: ProviderId): String =
-        "${provider.name}:${modelForProvider(provider).orEmpty()}"
-
     private data class ExtractedTerm(
         val source: String,
         val translation: String,
@@ -581,14 +512,6 @@ class GlossaryTranslationCoordinator(
     )
 
     private companion object {
-        const val CIRCUIT_BREAKER_THRESHOLD = 3
-        /** Failures older than this no longer open the breaker. */
-        const val CIRCUIT_BREAKER_WINDOW_MS = 30 * 60 * 1000L
-        const val MIN_ANCHORED_BLOCKS_FOR_BREAKER = 3
-        /** Cap for the un-anchored retry; must fit inside `DefaultChapterTimeout`. */
-        const val RETRY_TIMEOUT_MS = 60_000L
-        /** Primary calls slower than this leave too little budget for a retry. */
-        const val RETRY_SKIP_AFTER_MS = 240_000L
         const val MAX_EXTRACTED_TERMS = 20
         const val MIN_SOURCE_CHARS = 2
         const val MAX_SOURCE_CHARS = 40
@@ -612,8 +535,8 @@ class GlossaryTranslationCoordinator(
 /**
  * Extraction contract appended to the prompt of one chapter.
  *
- * `t` carries the dictionary form so an anchor never bakes a case ending into
- * the next prompt; `v` carries the surfaces the model actually wrote, which is
+ * `t` carries the dictionary form so a stored term never bakes a case ending
+ * into the next prompt; `v` carries the surfaces the model actually wrote, which is
  * the only reliable way to underline a case or plural form in languages whose
  * declension this app does not model (pl, cs, el, ar, hi, bn).
  */
@@ -624,7 +547,7 @@ internal const val EXTRACTION_APPENDIX: String =
         "words. Each item is " +
         "{\"s\":\"<source term>\",\"t\":\"<dictionary form>\",\"c\":\"<category>\"," +
         "\"g\":\"<gender>\",\"v\":[\"<form as written>\"]}: " +
-        "\"s\" copied verbatim from the source text, without brackets or anchor markers; " +
+        "\"s\" copied verbatim from the source text, without brackets or markup; " +
         "\"t\" the dictionary form of that term in the target language — nominative singular for " +
         "a noun, masculine singular for an adjective, the name itself for a character — never a " +
         "plural, case or possessive form that only fits one sentence; " +
@@ -632,7 +555,9 @@ internal const val EXTRACTION_APPENDIX: String =
         "the case, plural or article the sentence needed, with no extra words, or an empty array " +
         "when only the dictionary form was used; \"c\" one of " +
         "char|place|org|rank|item|skill|concept|other; \"g\" optional, " +
-        "only for a character whose gender is clear from the text: m|f|n. " +
+        "only for a character whose gender is clearly supported by the source: m|f|n; " +
+        "omit it (or null) when uncertain, never invent a gender, and keep it distinct from " +
+        "the grammatical gender of the source-language word. " +
         "Replace every <...> placeholder with the real value — never output angle brackets. " +
         "Good: [{\"s\":\"<name from the source>\",\"t\":\"<that name in the target language, " +
         "nominative>\",\"v\":[\"<the name as this sentence wrote it>\"],\"c\":\"char\",\"g\":\"m\"}," +

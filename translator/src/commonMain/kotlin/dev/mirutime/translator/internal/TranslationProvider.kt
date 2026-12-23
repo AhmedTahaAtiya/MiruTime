@@ -16,7 +16,11 @@ internal data class ProviderResult(
     val translations: Map<String, String>,
     val model: String?,
     val detectedSource: LanguageCode? = null,
-    /** Raw JSON array of LLM-extracted glossary terms, aggregated over all groups. */
+    /**
+     * Raw JSON array of LLM-extracted glossary terms, aggregated over all
+     * groups; null when any group omitted or malformed `terms`, `"[]"` for a
+     * successful empty extraction.
+     */
     val termsJson: String? = null,
 )
 

@@ -224,7 +224,7 @@ class GlossaryAutomatonCache(
                 existing
             }
         }?.let { return it }
-        val compiled = AhoCorasickMatcher.compile(snapshot.anchorableEntries())
+        val compiled = AhoCorasickMatcher.compile(snapshot.translatedEntries())
         return lock.withLock {
             entries[key]?.let { raced ->
                 entries.remove(key)

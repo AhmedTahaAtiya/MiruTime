@@ -111,6 +111,15 @@ object LibraryMigrations {
         migrateV16ToV17(connection)
     }
 
+    /**
+     * Schema v18: the extraction stamp records its outcome. Existing stamps
+     * with a positive `termsCount` become `SUCCESS_TERMS`; zero-term rows stay
+     * `UNKNOWN` so those chapters are learned once more.
+     */
+    val MIGRATION_17_18: Migration = Migration(17, 18) { connection ->
+        migrateV17To18(connection)
+    }
+
     val ALL: Array<Migration> =
         arrayOf(
             MIGRATION_6_7,
@@ -124,6 +133,7 @@ object LibraryMigrations {
             MIGRATION_14_15,
             MIGRATION_15_16,
             MIGRATION_16_17,
+            MIGRATION_17_18,
         )
 }
 
@@ -215,6 +225,7 @@ private fun migrateBackupSteps(connection: SQLiteConnection, fromVersion: Int) {
     if (fromVersion < 15) migrateV14ToV15(connection)
     if (fromVersion < 16) migrateV15ToV16(connection)
     if (fromVersion < 17) migrateV16ToV17(connection)
+    if (fromVersion < 18) migrateV17To18(connection)
 }
 
 private fun migrateV6ToV7(connection: SQLiteConnection) {
@@ -612,6 +623,25 @@ private fun migrateV16ToV17(connection: SQLiteConnection) {
 }
 
 /**
+ * Live and backup v17 -> v18: add the extraction `outcome`. Rows that recorded
+ * terms are a successful extraction; zero-term rows stay `UNKNOWN` so the
+ * chapter is re-learned once under the outcome-aware contract.
+ */
+private fun migrateV17To18(connection: SQLiteConnection) {
+    if (!connection.tableExists("glossary_extractions")) return
+    if ("outcome" !in connection.columns("glossary_extractions")) {
+        connection.exec(
+            "ALTER TABLE `glossary_extractions` ADD COLUMN `outcome` TEXT NOT NULL " +
+                "DEFAULT 'UNKNOWN'",
+        )
+    }
+    connection.exec(
+        "UPDATE `glossary_extractions` SET `outcome` = 'SUCCESS_TERMS' " +
+            "WHERE `termsCount` > 0 AND `outcome` = 'UNKNOWN'",
+    )
+}
+
+/**
  * Room refuses to open a migrated file whose `room_master_table` still carries
  * an older hash. The live import opens the staged database through Room, so the
  * migrator publishes the current identity itself. `16.json` is the source of
@@ -621,7 +651,7 @@ private fun updateRoomIdentity(connection: SQLiteConnection) {
     if (!connection.tableExists("room_master_table")) return
     connection.exec(
         "INSERT OR REPLACE INTO room_master_table (id, identity_hash) " +
-            "VALUES (42, '$V17_IDENTITY_HASH')",
+            "VALUES (42, '$V18_IDENTITY_HASH')",
     )
 }
 
@@ -752,6 +782,14 @@ internal fun verifyRestoredDatabase(connection: SQLiteConnection, expectedVersio
             }
         }
     }
+    REQUIRED_V18_COLUMNS.forEach { (table, columns) ->
+        val actual = connection.columns(table)
+        columns.forEach { column ->
+            if (column !in actual) {
+                error("Migrated database is missing column $table.$column")
+            }
+        }
+    }
 }
 
 private const val V9_IDENTITY_HASH = "117dd4519b1602322a7e187aa9956185"
@@ -759,8 +797,7 @@ private const val V10_IDENTITY_HASH = "5290005f22d81a551a46b9dd80932d07"
 private const val V11_IDENTITY_HASH = "a2fd3b84ea24a48d3ef9e35e589a2271"
 private const val V12_IDENTITY_HASH = "0eb1c3b620a09fa57dfa6c2adfb95bb0"
 private const val V15_IDENTITY_HASH = "eda5efe50696938c4593af4313d3ee3e"
-private const val V16_IDENTITY_HASH = "12f575259e1774dd79844f6fc8eddf55"
-private const val V17_IDENTITY_HASH = "47566497aed11e64e2a3a9f69cbbd1ee"
+private const val V18_IDENTITY_HASH = "5a35d69b80ab472db287ac14fe62a682"
 
 private val REQUIRED_V7_TABLES = listOf(
     "books",
@@ -869,11 +906,15 @@ private val REQUIRED_V17_COLUMNS = mapOf(
     "glossary_extractions" to listOf("targetLang"),
 )
 
+private val REQUIRED_V18_COLUMNS = mapOf(
+    "glossary_extractions" to listOf("outcome"),
+)
+
 /**
- * Last schema version ever released to users; the only restore source that is
- * not the current version.
+ * Previous accepted backup schema (also still produced by dev builds before
+ * v18); the only restore source that is not the current version.
  */
-private const val BackupSourceSchemaVersion = 16
+private const val BackupSourceSchemaVersion = 17
 
 private fun SQLiteConnection.exec(sql: String) {
     prepare(sql).use { it.step() }

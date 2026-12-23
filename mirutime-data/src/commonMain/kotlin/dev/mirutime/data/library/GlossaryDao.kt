@@ -175,21 +175,21 @@ interface GlossaryDao {
 
     // --- extraction stamps ---------------------------------------------------
 
-    /** `termsCount` of the stamp, `null` when the chapter was never extracted for this target. */
+    /** `outcome` of the stamp, `null` when the chapter was never extracted for this target. */
     @Query(
-        "SELECT termsCount FROM glossary_extractions " +
+        "SELECT outcome FROM glossary_extractions " +
             "WHERE chapterId = :chapterId AND bodySha256 = :bodySha256 " +
             "AND provider = :provider AND model = :model AND targetLang = :targetLang " +
             "AND contractVersion = :contractVersion LIMIT 1",
     )
-    suspend fun extracted(
+    suspend fun extractedOutcome(
         chapterId: Long,
         bodySha256: String,
         provider: String,
         model: String,
         targetLang: String,
         contractVersion: Int,
-    ): Int?
+    ): String?
 
     @Upsert
     suspend fun markExtracted(extraction: GlossaryExtractionEntity)

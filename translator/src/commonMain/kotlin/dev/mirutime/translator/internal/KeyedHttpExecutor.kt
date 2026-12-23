@@ -9,6 +9,12 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
@@ -37,6 +43,7 @@ internal class KeyedHttpExecutor(
         var attempt = 0
 
         while (attempt < maxAttempts.coerceAtLeast(1)) {
+            var serverRetryAfter: Duration? = null
             val key = keys.next()
             if (key == null) {
                 lastError = lastError ?: TranslationError.Auth(provider, "no usable API key")
@@ -138,6 +145,11 @@ internal class KeyedHttpExecutor(
                 }
 
                 in 500..599 -> {
+                    val headerRetryAfter = response.headers[HttpHeaders.RetryAfter]
+                        ?.toLongOrNull()
+                        ?.seconds
+                    serverRetryAfter = (headerRetryAfter ?: geminiRetryDelay(rawBody))
+                        ?.coerceAtMost(MAX_RETRY_DELAY)
                     lastError = TranslationError.Server(provider, response.status.value, body)
                 }
 
@@ -157,7 +169,14 @@ internal class KeyedHttpExecutor(
             attempt++
             if (attempt >= maxAttempts) break
             if (retryImmediately) continue
-            delay(retryDelay(lastError, attempt))
+            val hintedDelay = serverRetryAfter
+            delay(
+                if (hintedDelay != null) {
+                    hintedDelay.coerceIn(backoff(attempt), MAX_RETRY_DELAY)
+                } else {
+                    retryDelay(lastError, attempt)
+                },
+            )
         }
 
         throw TranslationFailure(lastError ?: TranslationError.Auth(provider, "no usable API key"))
@@ -173,12 +192,31 @@ internal class KeyedHttpExecutor(
     private fun isInvalidKey(body: String): Boolean =
         INVALID_KEY_MARKERS.any { body.contains(it, ignoreCase = true) }
 
+    private fun geminiRetryDelay(rawBody: String): Duration? = runCatching {
+        val root = Json.parseToJsonElement(rawBody.trim()).jsonObject
+        val error = root["error"] as? JsonObject ?: return@runCatching null
+        val details = error["details"] as? JsonArray ?: return@runCatching null
+        details.asSequence()
+            .mapNotNull { it as? JsonObject }
+            .mapNotNull { (it["retryDelay"] as? JsonPrimitive)?.contentOrNull }
+            .firstNotNullOfOrNull(::parseRetryDelay)
+    }.getOrNull()
+
+    private fun parseRetryDelay(value: String): Duration? =
+        RETRY_DELAY_PATTERN.matchEntire(value.trim())
+            ?.groupValues?.get(1)
+            ?.toDoubleOrNull()
+            ?.let { (it * 1000).toLong().milliseconds }
+
     private fun backoff(attempt: Int): Duration =
-        (250L * (1 shl (attempt.coerceIn(1, 4) - 1))).milliseconds
+        (500L * (1 shl (attempt.coerceIn(1, 6) - 1))).milliseconds
+            .coerceAtMost(MAX_BACKOFF)
 
     private companion object {
         val AUTH_COOLDOWN = 1.hours
+        val MAX_BACKOFF = 15.seconds
         val MAX_RETRY_DELAY = 30.seconds
+        val RETRY_DELAY_PATTERN = Regex("""^(\d+(?:\.\d+)?)s$""")
         val INVALID_KEY_MARKERS = listOf(
             "api_key_invalid",
             "api key not valid",

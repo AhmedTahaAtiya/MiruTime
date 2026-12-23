@@ -2,43 +2,35 @@ package dev.mirutime.translator.internal
 
 import dev.mirutime.translator.LanguageCode
 import dev.mirutime.translator.PromptSpec
-import dev.mirutime.translator.ProviderId
-import dev.mirutime.translator.TranslationUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class ChunkingAnchorTest {
+class PromptingTest {
     @Test
-    fun splitToBudgetNeverTearsAnchorOnWhitespaceOrSentence() {
-        val text = "He walked slowly along the road while holding the ⟦1:Immortal Spirit Core⟧ tightly."
-        val plan = splitToBudget(
-            units = listOf(TranslationUnit("0", text)),
-            maxChars = 58, // lands directly inside `⟦1:Immortal Spirit Core⟧`
-            provider = ProviderId.OPENAI,
-        )
-        assertTrue(plan.units.size >= 2)
-        plan.units.forEach { unit ->
-            val opens = unit.text.count { it == '⟦' }
-            val closes = unit.text.count { it == '⟧' }
-            assertTrue(opens == closes, "Torn anchor in part: ${unit.text}")
-            assertFalse(unit.text.contains("⟦1:Immortal\n"), "Split inside anchor")
-        }
+    fun `an empty terms array from every group stays an empty array`() {
+        assertEquals("[]", aggregateTerms(listOf("[]")))
+        assertEquals("[]", aggregateTerms(listOf("[]", "[]")))
     }
 
     @Test
-    fun hardSplitMovesCutOutsideAnchor() {
-        val text = "abcdefghij⟦12:VeryLongCultivationTechniqueWithoutSpaces⟧klmnopqrstuvwxyz"
-        val plan = splitToBudget(
-            units = listOf(TranslationUnit("0", text)),
-            maxChars = 25,
-            provider = ProviderId.GEMINI,
+    fun `a missing or malformed group never reads as a successful empty extraction`() {
+        assertNull(aggregateTerms(listOf("[]", null)))
+        assertNull(aggregateTerms(listOf("[]", "not-json")))
+        assertNull(aggregateTerms(listOf("[]", "{}")))
+        assertNull(aggregateTerms(emptyList()))
+    }
+
+    @Test
+    fun `terms from every group are concatenated in order`() {
+        assertEquals(
+            """[{"s":"A","t":"А"},{"s":"B","t":"Б"}]""",
+            aggregateTerms(listOf("""[{"s":"A","t":"А"}]""", """[{"s":"B","t":"Б"}]""")),
         )
-        assertTrue(plan.units.size >= 2)
-        assertTrue(
-            plan.units.any { it.text.contains("⟦12:VeryLongCultivationTechniqueWithoutSpaces⟧") },
-            "Anchor must stay intact in one part: ${plan.units.map { it.text }}",
+        assertEquals(
+            """[{"s":"A","t":"А"}]""",
+            aggregateTerms(listOf("""[{"s":"A","t":"А"}]""", "[]")),
         )
     }
 

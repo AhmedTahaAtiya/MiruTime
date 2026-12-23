@@ -25,7 +25,7 @@ import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** Hard cap for one chapter (primary call + one un-anchored retry); a hung request must never leave Loading forever. */
+/** Hard cap for one chapter translation call; a hung request must never leave Loading forever. */
 internal val DefaultChapterTimeout = 300.seconds
 
 enum class ChapterTranslationStatus { Loading, Ready, Failed }

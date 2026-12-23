@@ -602,7 +602,7 @@ class GlossaryRepositoryTest {
     }
 
     @Test
-    fun aZeroTermStampIsNotAnExtraction() = runTest {
+    fun aStampIsAnExtractionOnlyForASuccessfulOutcome() = runTest {
         val (file, db) = tempDb()
         try {
             val locks = BookWriteLocks()
@@ -612,10 +612,28 @@ class GlossaryRepositoryTest {
             val chapterId = 7L
 
             assertTrue(!repo.isExtracted(chapterId, "sha-zero", "GEMINI", "gemini-test", "ru"))
-            repo.markExtracted(chapterId, "sha-zero", "GEMINI", "gemini-test", "ru", termsCount = 0)
+            // An unclassified row (migrated zero-term stamp) stays retryable.
+            repo.markExtracted(
+                chapterId, "sha-zero", "GEMINI", "gemini-test", "ru",
+                termsCount = 0, outcome = ExtractionOutcome.UNKNOWN,
+            )
             assertTrue(!repo.isExtracted(chapterId, "sha-zero", "GEMINI", "gemini-test", "ru"))
 
-            repo.markExtracted(chapterId, "sha-zero", "GEMINI", "gemini-test", "ru", termsCount = 4)
+            // An intentionally empty extraction is done and must not repeat.
+            repo.markExtracted(
+                chapterId, "sha-zero", "GEMINI", "gemini-test", "ru",
+                termsCount = 0, outcome = ExtractionOutcome.SUCCESS_EMPTY,
+            )
+            assertTrue(repo.isExtracted(chapterId, "sha-zero", "GEMINI", "gemini-test", "ru"))
+
+            // A successful extraction whose terms were all already known also counts.
+            repo.markExtracted(
+                chapterId, "sha-zero", "GEMINI", "gemini-test", "ru",
+                termsCount = 0, outcome = ExtractionOutcome.SUCCESS_TERMS,
+            )
+            assertTrue(repo.isExtracted(chapterId, "sha-zero", "GEMINI", "gemini-test", "ru"))
+
+            repo.markExtracted(chapterId, "sha-zero", "GEMINI", "gemini-test", "ru", termsCount = 4, outcome = ExtractionOutcome.SUCCESS_TERMS)
             assertTrue(repo.isExtracted(chapterId, "sha-zero", "GEMINI", "gemini-test", "ru"))
             // Another model, body or target is a different stamp.
             assertTrue(!repo.isExtracted(chapterId, "sha-zero", "GEMINI", "other-model", "ru"))
@@ -961,7 +979,7 @@ class GlossaryRepositoryTest {
             // The terms were learned under another prompt and must be re-learned.
             assertFalse(repo.isExtracted(chapterId, "sha-old", "GEMINI", "model", "ru"))
 
-            repo.markExtracted(chapterId, "sha-new", "GEMINI", "model", "ru", termsCount = 3)
+            repo.markExtracted(chapterId, "sha-new", "GEMINI", "model", "ru", termsCount = 3, outcome = ExtractionOutcome.SUCCESS_TERMS)
             assertTrue(repo.isExtracted(chapterId, "sha-new", "GEMINI", "model", "ru"))
         } finally {
             db.close()
@@ -981,7 +999,7 @@ class GlossaryRepositoryTest {
                 listOf(ChapterSeed(1, "https://ex.test/stamps/1", "1")),
                 at = 1L,
             ).single().chapterId
-            repo.markExtracted(chapterId, "sha-stamp", "GEMINI", "model", "ru", termsCount = 2)
+            repo.markExtracted(chapterId, "sha-stamp", "GEMINI", "model", "ru", termsCount = 2, outcome = ExtractionOutcome.SUCCESS_TERMS)
             assertTrue(repo.isExtracted(chapterId, "sha-stamp", "GEMINI", "model", "ru"))
 
             lib.deleteBook(bookId)

@@ -111,11 +111,15 @@ class GlossaryTranslationCoordinatorTest {
         original: String,
         translation: String,
         caseSensitive: Boolean = false,
+        category: TermCategory? = null,
+        gender: String? = null,
     ): String {
         val glossaryRow = glossary.ensureBookGlossary(bookId, "en")
         val uid = glossary.upsertTerm(
             glossaryId = glossaryRow.glossaryId,
             source = original,
+            category = category,
+            gender = gender,
             caseSensitive = caseSensitive,
             origin = TranslationOrigin.USER,
         )
@@ -163,7 +167,7 @@ class GlossaryTranslationCoordinatorTest {
     }
 
     @Test
-    fun `disabled flag acts as pure passthrough without anchors or appendix`() = runTest {
+    fun `disabled flag acts as pure passthrough without glossary or appendix`() = runTest {
         val (bookId, _, bookKey) = seedBookWithChapter()
         seedTerm(bookId, "Lin Dong", "Линь Дун")
 
@@ -196,7 +200,7 @@ class GlossaryTranslationCoordinatorTest {
     }
 
     @Test
-    fun `enabled LLM translation injects anchors sets ephemeralAppendix without mutating caller promptHash`() = runTest {
+    fun `enabled LLM translation adds the soft glossary without mutating caller promptHash`() = runTest {
         val (bookId, _, bookKey) = seedBookWithChapter()
         seedTerm(bookId, "Azure Dragon", "Лазурный Дракон")
         seedTerm(bookId, "Star Lotus", "Звёздный Лотос")
@@ -206,10 +210,9 @@ class GlossaryTranslationCoordinatorTest {
                 ChapterTranslationResult(
                     translations = req.units.associate { unit ->
                         val text = unit.text
-                            .replace("Azure Dragon", "Лазурного Дракона")
-                            .replace("Лазурный Дракон", "Лазурного Дракона")
+                            .replace("Azure Dragon", "Лазурный Дракон")
                             .replace("Star Lotus", "Звёздный Лотос")
-                        unit.id.toInt() to "Впереди: $text."
+                        unit.id.toInt() to text
                     },
                     provider = req.provider,
                     model = "gemini-3.5-flash-lite",
@@ -221,6 +224,7 @@ class GlossaryTranslationCoordinatorTest {
             library = library,
             glossaryRepository = glossary,
             isEnabled = { true },
+            isLearningEnabled = { false },
             modelForProvider = { "gemini-3.5-flash-lite" },
         )
 
@@ -238,21 +242,108 @@ class GlossaryTranslationCoordinatorTest {
         assertNull(request.prompt?.ephemeralAppendix)
 
         val sent = engine.requests.single()
-        // The anchor inner surface is the glossary translation in the shipped
-        // mode; the test only pins the anchor protocol, not which side is inside.
-        assertTrue(sent.units.single().text.contains("⟦1:"))
-        assertTrue(sent.units.single().text.contains("⟦2:"))
+        assertEquals("Azure Dragon holds Star Lotus", sent.units.single().text)
         val appendix = sent.prompt?.ephemeralAppendix
         assertNotNull(appendix)
-        assertTrue(appendix!!.contains("Лазурный Дракон"))
+        assertTrue(
+            appendix!!.startsWith("The glossary below lists preferred target-language renderings"),
+        )
+        assertTrue(appendix.contains("Glossary: Azure Dragon=Лазурный Дракон; Star Lotus=Звёздный Лотос"))
+        assertFalse(appendix.contains('⟦') || appendix.contains('⟧'))
+        assertFalse(sent.prompt.extractTerms)
 
-        assertEquals("Впереди: Лазурного Дракона holds Звёздный Лотос.", result.translations[1])
-        assertFalse(result.translations.values.any { '⟦' in it || '⟧' in it })
-        assertEquals(2, result.termSpans[1]?.size)
+        assertEquals("Лазурный Дракон holds Звёздный Лотос", result.translations[1])
+        assertTrue(result.termSpans.isEmpty())
+        assertTrue(result.extraction == null)
     }
 
     @Test
-    fun `non-LLM provider injects anchors without appendix`() = runTest {
+    fun `soft glossary hints only terms that occur and adds gender badges`() = runTest {
+        val (bookId, _, bookKey) = seedBookWithChapter()
+        seedTerm(bookId, "Azure Dragon", "Лазурный Дракон", gender = " F ")
+        seedTerm(bookId, "Star Lotus", "Звёздный Лотос")
+        seedTerm(bookId, "Unused Blade", "Неиспользованный Клинок")
+
+        val engine = RecordingEngine { req ->
+            Outcome.Ok(
+                ChapterTranslationResult(
+                    translations = req.units.associate { it.id.toInt() to "out:${it.text}" },
+                    provider = req.provider,
+                    model = "gemini-test",
+                ),
+            )
+        }
+        val coordinator = GlossaryTranslationCoordinator(
+            delegate = engine,
+            library = library,
+            glossaryRepository = glossary,
+            isEnabled = { true },
+            isLearningEnabled = { false },
+        )
+        coordinator.translateChapter(
+            baseRequest(
+                bookKey = bookKey,
+                bookId = bookId,
+                units = listOf(
+                    TranslationUnit("1", "Star Lotus bloomed."),
+                    TranslationUnit("2", "Azure Dragon arrived. Star Lotus left."),
+                ),
+            ),
+        )
+
+        val sent = engine.requests.single()
+        assertEquals("Star Lotus bloomed.", sent.units[0].text)
+        assertEquals("Azure Dragon arrived. Star Lotus left.", sent.units[1].text)
+        val appendix = sent.prompt?.ephemeralAppendix
+        assertNotNull(appendix)
+        assertTrue(appendix!!.contains("Glossary: Star Lotus=Звёздный Лотос; Azure Dragon=Лазурный Дракон (f)"))
+        assertFalse(appendix.contains("Unused Blade"))
+        assertFalse(appendix.contains('⟦') || appendix.contains('⟧'))
+        assertFalse(sent.units.any { '⟦' in it.text || '⟧' in it.text })
+        assertFalse(sent.prompt.extractTerms)
+    }
+
+    @Test
+    fun `soft glossary caps hints at 32 terms`() = runTest {
+        val (bookId, _, bookKey) = seedBookWithChapter()
+        repeat(33) { i -> seedTerm(bookId, "Term $i", "Термин $i") }
+        val engine = RecordingEngine { req ->
+            Outcome.Ok(
+                ChapterTranslationResult(
+                    translations = req.units.associate { it.id.toInt() to "out:${it.text}" },
+                    provider = req.provider,
+                    model = "gemini-test",
+                ),
+            )
+        }
+        val coordinator = GlossaryTranslationCoordinator(
+            delegate = engine,
+            library = library,
+            glossaryRepository = glossary,
+            isEnabled = { true },
+            isLearningEnabled = { false },
+        )
+        coordinator.translateChapter(
+            baseRequest(
+                bookKey = bookKey,
+                bookId = bookId,
+                units = listOf(
+                    TranslationUnit("1", (0 until 33).joinToString(" ") { "Term $it" }),
+                ),
+            ),
+        )
+
+        val appendix = engine.requests.single().prompt?.ephemeralAppendix
+        assertNotNull(appendix)
+        val listed = appendix!!.substringAfter("Glossary: ").split("; ")
+        assertEquals(32, listed.size)
+        assertTrue(listed.first() == "Term 0=Термин 0")
+        assertTrue(listed.last() == "Term 31=Термин 31")
+        assertFalse("Term 32=Термин 32" in appendix)
+    }
+
+    @Test
+    fun `non-LLM provider passes the request through untouched`() = runTest {
         val (bookId, _, bookKey) = seedBookWithChapter()
         seedTerm(bookId, "Jade Palace", "Нефритовый Дворец")
 
@@ -285,82 +376,27 @@ class GlossaryTranslationCoordinatorTest {
             ) as Outcome.Ok
         ).value
 
-        assertNull(engine.requests.single().prompt)
+        val sent = engine.requests.single()
+        assertNull(sent.prompt)
+        assertEquals("Enter Jade Palace", sent.units.single().text)
         assertEquals("Enter Нефритовый Дворец", result.translations[1])
-        assertEquals(1, result.termSpans[1]?.size)
+        assertTrue(result.termSpans.isEmpty())
+        assertNull(result.extraction)
     }
 
     @Test
-    fun `partial anchor bijection failure runs ONE batched unanchored retry for failed blocks only`() = runTest {
-        val (bookId, _, bookKey) = seedBookWithChapter()
-        seedTerm(bookId, "Sword Sect", "Секта Меча")
-
-        val engine = RecordingEngine { req ->
-            if (req.units.any { '⟦' in it.text }) {
-                // Block 1 keeps valid anchor; block 2 corrupts/drops closing bracket.
-                Outcome.Ok(
-                    ChapterTranslationResult(
-                        translations = mapOf(
-                            1 to "Мастер из ⟦1:Секты Меча⟧.",
-                            2 to "Он покинул ⟦2:Секту Меча без скобки.",
-                        ),
-                        provider = req.provider,
-                        model = "gpt-4o-mini",
-                    ),
-                )
-            } else {
-                Outcome.Ok(
-                    ChapterTranslationResult(
-                        translations = req.units.associate {
-                            it.id.toInt() to "Чистый повтор: ${it.text}"
-                        },
-                        provider = req.provider,
-                        model = "gpt-4o-mini",
-                    ),
-                )
-            }
-        }
-        val coordinator = GlossaryTranslationCoordinator(
-            delegate = engine,
-            library = library,
-            glossaryRepository = glossary,
-            isEnabled = { true },
-        )
-
-        val result = (
-            coordinator.translateChapter(
-                baseRequest(
-                    bookKey = bookKey,
-                    bookId = bookId,
-                    provider = ProviderId.OPENAI,
-                    units = listOf(
-                        TranslationUnit("1", "Master from Sword Sect."),
-                        TranslationUnit("2", "He left Sword Sect yesterday."),
-                    ),
-                ),
-            ) as Outcome.Ok
-        ).value
-
-        assertEquals(2, engine.requests.size)
-        val retryUnits = engine.requests[1].units
-        assertEquals(listOf("2"), retryUnits.map { it.id })
-        assertFalse(retryUnits.single().text.contains("⟦"))
-        assertEquals("Мастер из Секты Меча.", result.translations[1])
-        assertEquals("Чистый повтор: He left Sword Sect yesterday.", result.translations[2])
-        assertFalse(result.translations.values.any { '⟦' in it || '⟧' in it })
-    }
-
-    @Test
-    fun `literal double-square bracket block is skipped from anchoring and preserved verbatim`() = runTest {
+    fun `literal double-square bracket source text is preserved verbatim`() = runTest {
         val (bookId, _, bookKey) = seedBookWithChapter()
         seedTerm(bookId, "Status", "Статус")
 
         val engine = RecordingEngine { req ->
             Outcome.Ok(
                 ChapterTranslationResult(
-                    translations = mapOf(1 to req.units.single().text),
+                    translations = mapOf(
+                        1 to req.units.single().text.replace("Status", "Статус"),
+                    ),
                     provider = req.provider,
-                    model = null,
+                    model = "gemini-test",
                 ),
             )
         }
@@ -369,6 +405,7 @@ class GlossaryTranslationCoordinatorTest {
             library = library,
             glossaryRepository = glossary,
             isEnabled = { true },
+            isLearningEnabled = { false },
         )
 
         val result = (
@@ -376,120 +413,22 @@ class GlossaryTranslationCoordinatorTest {
                 baseRequest(
                     bookKey = bookKey,
                     bookId = bookId,
-                    provider = ProviderId.DEEPL,
+                    provider = ProviderId.GEMINI,
                     units = listOf(TranslationUnit("1", "⟦Status⟧: Level 5")),
                 ),
             ) as Outcome.Ok
         ).value
 
-        // Skipped completely from anchoring -> straight passthrough
-        assertEquals("⟦Status⟧: Level 5", engine.requests.single().units.single().text)
-        assertEquals("⟦Status⟧: Level 5", result.translations[1])
-    }
-
-    @Test
-    fun `circuit breaker trips per provider and model after 3 consecutive full-failure chapters`() = runTest {
-        val (bookId, _, bookKey) = seedBookWithChapter()
-        seedTerm(bookId, "Qi", "Ци")
-
-        var currentGeminiModel = "gemini-broken"
-        val engine = RecordingEngine { req ->
-            // Drop all anchors on anchored batches to force full failure on all 3 blocks
-            Outcome.Ok(
-                ChapterTranslationResult(
-                    translations = req.units.associate {
-                        it.id.toInt() to it.text.replace(Regex("[⟦⟧]"), "")
-                    },
-                    provider = req.provider,
-                    model = currentGeminiModel,
-                ),
-            )
-        }
-        val coordinator = GlossaryTranslationCoordinator(
-            delegate = engine,
-            library = library,
-            glossaryRepository = glossary,
-            isEnabled = { true },
-            modelForProvider = { if (it == ProviderId.GEMINI) currentGeminiModel else "gpt-4o" },
-        )
-
-        val threeBlocks = listOf(
-            TranslationUnit("1", "Qi flows."),
-            TranslationUnit("2", "Qi gathers."),
-            TranslationUnit("3", "Qi strikes."),
-        )
-
-        // 3 consecutive full-failure chapters (each has primary + retry = 2 calls)
-        repeat(3) { i ->
-            coordinator.translateChapter(
-                baseRequest(bookKey, bookId, units = threeBlocks, hash = "sha-$i"),
-            )
-        }
-        val callsBeforeOpen = engine.requests.size
-        assertEquals(6, callsBeforeOpen)
-
-        // 4th chapter for same (GEMINI, gemini-broken): breaker open -> 1 un-anchored call only
-        coordinator.translateChapter(
-            baseRequest(bookKey, bookId, units = threeBlocks, hash = "sha-open"),
-        )
-        assertEquals(callsBeforeOpen + 1, engine.requests.size)
-        assertFalse(engine.requests.last().units.any { '⟦' in it.text })
-
-        // Different model on GEMINI -> still anchors!
-        currentGeminiModel = "gemini-healthy"
-        coordinator.translateChapter(
-            baseRequest(bookKey, bookId, units = threeBlocks, hash = "sha-other-model"),
-        )
-        assertTrue(engine.requests[callsBeforeOpen + 1].units.any { '⟦' in it.text })
-    }
-
-    @Test
-    fun `an open circuit breaker closes again after its window`() = runTest {
-        val (bookId, _, bookKey) = seedBookWithChapter()
-        seedTerm(bookId, "Qi", "Ци")
-        var clock = 1_000_000L
-        val engine = RecordingEngine { req ->
-            Outcome.Ok(
-                ChapterTranslationResult(
-                    translations = req.units.associate {
-                        it.id.toInt() to it.text.replace(Regex("[⟦⟧]"), "")
-                    },
-                    provider = req.provider,
-                    model = "gemini-broken",
-                ),
-            )
-        }
-        val coordinator = GlossaryTranslationCoordinator(
-            delegate = engine,
-            library = library,
-            glossaryRepository = glossary,
-            isEnabled = { true },
-            modelForProvider = { if (it == ProviderId.GEMINI) "gemini-broken" else "gpt-4o" },
-            now = { clock },
-        )
-        val threeBlocks = listOf(
-            TranslationUnit("1", "Qi flows."),
-            TranslationUnit("2", "Qi gathers."),
-            TranslationUnit("3", "Qi strikes."),
-        )
-
-        repeat(3) { i ->
-            coordinator.translateChapter(
-                baseRequest(bookKey, bookId, units = threeBlocks, hash = "sha-$i"),
-            )
-        }
-        // Open: the next chapter goes out without anchors in a single call.
-        val beforeOpen = engine.requests.size
-        coordinator.translateChapter(baseRequest(bookKey, bookId, units = threeBlocks, hash = "sha-open"))
-        assertEquals(beforeOpen + 1, engine.requests.size)
-        assertFalse(engine.requests.last().units.any { '⟦' in it.text })
-
-        // Past the window the breaker forgets the failures and anchors again.
-        clock += 31 * 60 * 1000L
-        val beforeWindow = engine.requests.size
-        coordinator.translateChapter(baseRequest(bookKey, bookId, units = threeBlocks, hash = "sha-retry"))
-        // The first call carries anchors; the retry that follows does not.
-        assertTrue(engine.requests[beforeWindow].units.any { '⟦' in it.text })
+        val sent = engine.requests.single()
+        // LLM path: literal author brackets in the unit survive untouched.
+        assertEquals("⟦Status⟧: Level 5", sent.units.single().text)
+        assertEquals("⟦Статус⟧: Level 5", result.translations[1])
+        val appendix = sent.prompt?.ephemeralAppendix
+        assertNotNull(appendix)
+        assertTrue(appendix!!.contains("Glossary: Status=Статус"))
+        assertFalse(appendix.contains('⟦') || appendix.contains('⟧'))
+        assertFalse(appendix.contains("anchor"))
+        assertTrue(result.termSpans.isEmpty())
     }
 
     @Test
@@ -655,16 +594,18 @@ class GlossaryTranslationCoordinatorTest {
     private fun llmCoordinator(
         engine: TranslationEngine,
         learning: Boolean = true,
+        modelForProvider: (ProviderId) -> String? = ::defaultModelNameForProvider,
     ) = GlossaryTranslationCoordinator(
         delegate = engine,
         library = library,
         glossaryRepository = glossary,
         isEnabled = { true },
         isLearningEnabled = { learning },
+        modelForProvider = modelForProvider,
     )
 
     @Test
-    fun `LLM extraction works on chapter one with an empty glossary and zero anchors`() = runTest {
+    fun `LLM extraction works on chapter one with an empty glossary`() = runTest {
         val (bookId, chapterId, bookKey) = seedBookWithChapter()
         val engine = termsEngine(
             termsJson = """[{"s":"Xiao Yan","t":"Сяо Янь","c":"char"}]""",
@@ -801,6 +742,33 @@ class GlossaryTranslationCoordinatorTest {
     }
 
     @Test
+    fun `a rejected untranslated duplicate is not counted as left untranslated`() = runTest {
+        val (bookId, _, bookKey) = seedBookWithChapter()
+        val engine = termsEngine(
+            translated = mapOf("1" to "Отряд Gotei 13 вышел в патруль."),
+            termsJson = """[
+                {"s":"Gotei 13","t":"Готей 13","c":"org"},
+                {"s":"Gotei 13","t":"Готей 14","c":"org"}
+            ]""",
+        )
+
+        val result = (
+            llmCoordinator(engine).translateChapter(
+                baseRequest(
+                    bookKey = bookKey,
+                    bookId = bookId,
+                    units = listOf(TranslationUnit("1", "Gotei 13 patrols tonight.")),
+                ),
+            ) as Outcome.Ok
+        ).value
+
+        assertEquals(1, result.extraction?.accepted)
+        assertEquals(1, result.extraction?.leftUntranslated)
+        val entry = glossary.buildEffectiveSnapshot(bookId, "ru").entries.single()
+        assertEquals("Готей 13", entry.translation)
+    }
+
+    @Test
     fun `a term neither translated nor left untranslated is still rejected`() = runTest {
         val (bookId, _, bookKey) = seedBookWithChapter()
         val engine = termsEngine(
@@ -898,7 +866,7 @@ class GlossaryTranslationCoordinatorTest {
         )
 
         val appendix = engine.requests.single().prompt?.ephemeralAppendix
-        // No anchors, CURRENT strictness: the appendix is exactly the extraction block.
+        // No glossary terms and no anchors: the appendix is exactly the extraction block.
         assertEquals(EXTRACTION_APPENDIX, appendix)
         assertTrue(appendix!!.contains("\"g\""))
         assertTrue(appendix.contains("char|place|org|rank|item|skill|concept|other"))
@@ -913,6 +881,7 @@ class GlossaryTranslationCoordinatorTest {
         assertTrue(appendix.contains("<source term>"))
         assertFalse(appendix.contains("Айзен"))
         assertTrue(appendix.contains("CJK"))
+        assertTrue(appendix.contains("never invent a gender"))
         assertFalse(appendix.contains("mandatory"))
     }
 
@@ -921,7 +890,7 @@ class GlossaryTranslationCoordinatorTest {
         val (bookId, _, bookKey) = seedBookWithChapter()
         seedTerm(bookId, "Aizen", "Айзен")
         val engine = termsEngine(
-            translated = mapOf("1" to "⟦1:Айзен⟧ обнажил клинок."),
+            translated = mapOf("1" to "Айзен обнажил клинок."),
             termsJson = null,
         )
         val callerPrompt = PromptSpec(text = "Custom {source_language} to {target_language}", version = "v1")
@@ -942,9 +911,11 @@ class GlossaryTranslationCoordinatorTest {
         assertEquals(beforeHash, ChapterTranslationPlanner.promptHash(sent.prompt))
         assertNull(callerPrompt.ephemeralAppendix)
         val appendix = sent.prompt?.ephemeralAppendix!!
-        assertTrue(appendix.startsWith("The bracketed segments"))
-        assertTrue(appendix.contains("Aizen=Айзен"))
+        assertTrue(appendix.startsWith("The glossary below lists preferred target-language renderings"))
+        assertTrue(appendix.contains("Glossary: Aizen=Айзен"))
+        assertTrue(appendix.contains("\n\n$EXTRACTION_APPENDIX"))
         assertTrue(appendix.endsWith(EXTRACTION_APPENDIX))
+        assertFalse(appendix.contains('⟦') || appendix.contains('⟧'))
     }
 
     @Test
@@ -983,57 +954,211 @@ class GlossaryTranslationCoordinatorTest {
     }
 
     @Test
-    fun `the un-anchored anchor retry carries no extraction instruction`() = runTest {
-        val (bookId, _, bookKey) = seedBookWithChapter()
-        seedTerm(bookId, "Sword Sect", "Секта Меча", caseSensitive = true)
-        val engine = RecordingEngine { req ->
-            if (req.units.any { '⟦' in it.text }) {
-                Outcome.Ok(
-                    ChapterTranslationResult(
-                        translations = mapOf(
-                            1 to "Мастер из ⟦1:Секта Меча⟧.",
-                            2 to "Он покинул ⟦2:Секту Меча без скобки.",
-                        ),
-                        provider = req.provider,
-                        model = "gemini-test",
-                        termsJson = """[{"s":"Sword Sect","t":"Секта Меча","c":"org"}]""",
-                    ),
-                )
-            } else {
-                Outcome.Ok(
-                    ChapterTranslationResult(
-                        translations = req.units.associate {
-                            it.id.toInt() to "Чистый повтор: ${it.text}"
-                        },
-                        provider = req.provider,
-                        model = "gemini-test",
-                        // Would become a variant of the same term if extraction re-ran.
-                        termsJson = """[{"s":"Sword Sect","t":"He left","c":"org"}]""",
-                    ),
-                )
-            }
-        }
-
-        llmCoordinator(engine).translateChapter(
-            baseRequest(
-                bookKey = bookKey,
-                bookId = bookId,
-                units = listOf(
-                    TranslationUnit("1", "Master from Sword Sect."),
-                    TranslationUnit("2", "He left Sword Sect yesterday."),
-                ),
-            ),
+    fun `empty terms stamp a successful extraction and skip the next request`() = runTest {
+        val (bookId, chapterId, bookKey) = seedBookWithChapter()
+        val engine = termsEngine(termsJson = "[]")
+        val coordinator = llmCoordinator(engine, modelForProvider = { "gemini-test" })
+        val request = baseRequest(
+            bookKey = bookKey,
+            bookId = bookId,
+            units = listOf(TranslationUnit("1", "The hall was empty.")),
         )
 
+        val first = (coordinator.translateChapter(request) as Outcome.Ok).value
+        assertEquals(0, first.extraction?.accepted)
+        assertEquals(EXTRACTION_APPENDIX, engine.requests.single().prompt?.ephemeralAppendix)
+        assertTrue(
+            glossary.isExtracted(chapterId, "sha-ch1", ProviderId.GEMINI.name, "gemini-test", "ru"),
+        )
+
+        val second = (coordinator.translateChapter(request) as Outcome.Ok).value
+        assertNull(second.extraction)
         assertEquals(2, engine.requests.size)
-        val primaryAppendix = engine.requests[0].prompt?.ephemeralAppendix
-        assertNotNull(primaryAppendix)
-        assertTrue(primaryAppendix!!.contains("terms"))
-        assertNull(engine.requests[1].prompt?.ephemeralAppendix)
-        // One chapter extracts once, from the primary answer.
-        val entry = glossary.buildEffectiveSnapshot(bookId, "ru").entries
-            .single { it.canonicalOriginal == "Sword Sect" }
-        assertEquals("Секта Меча", entry.translation)
-        assertTrue(entry.targetVariants.isEmpty())
+        // No glossary terms and no extraction left: a plain passthrough.
+        assertNull(engine.requests[1].prompt)
+    }
+
+    @Test
+    fun `missing or malformed terms do not stamp so extraction repeats`() = runTest {
+        val badAnswers = listOf(
+            null,
+            "not-json",
+            """{"s":"Xiao Yan","t":"Сяо Янь"}""",
+            """[{"x":1}]""",
+        )
+        for ((index, terms) in badAnswers.withIndex()) {
+            val (bookId, chapterId, bookKey) = seedBookWithChapter(
+                url = "https://ex.test/missing-$index",
+            )
+            val engine = termsEngine(termsJson = terms)
+            val coordinator = llmCoordinator(engine, modelForProvider = { "gemini-test" })
+            val request = baseRequest(
+                bookKey = bookKey,
+                bookId = bookId,
+                units = listOf(TranslationUnit("1", "The hall was empty.")),
+            )
+
+            val first = (coordinator.translateChapter(request) as Outcome.Ok).value
+            assertNull("terms=$terms", first.extraction)
+            assertFalse(
+                "terms=$terms must not stamp",
+                glossary.isExtracted(chapterId, "sha-ch1", ProviderId.GEMINI.name, "gemini-test", "ru"),
+            )
+
+            coordinator.translateChapter(request)
+            assertEquals(
+                "terms=$terms must be asked again",
+                EXTRACTION_APPENDIX,
+                engine.requests[1].prompt?.ephemeralAppendix,
+            )
+            assertEquals("terms=$terms", true, engine.requests[1].prompt?.extractTerms)
+        }
+    }
+
+    @Test
+    fun `validator dropping every term does not stamp the chapter`() = runTest {
+        val (bookId, chapterId, bookKey) = seedBookWithChapter()
+        val engine = termsEngine(
+            translated = mapOf("1" to "Сяо Янь вошёл в зал."),
+            termsJson = """[{"s":"Ghost Name","t":"Призрак","c":"char"}]""",
+        )
+        val coordinator = llmCoordinator(engine, modelForProvider = { "gemini-test" })
+        val request = baseRequest(
+            bookKey = bookKey,
+            bookId = bookId,
+            units = listOf(TranslationUnit("1", "Xiao Yan entered the hall.")),
+        )
+
+        val first = (coordinator.translateChapter(request) as Outcome.Ok).value
+        assertEquals(0, first.extraction?.accepted)
+        assertFalse(
+            glossary.isExtracted(chapterId, "sha-ch1", ProviderId.GEMINI.name, "gemini-test", "ru"),
+        )
+
+        coordinator.translateChapter(request)
+        assertEquals(EXTRACTION_APPENDIX, engine.requests[1].prompt?.ephemeralAppendix)
+        assertEquals(true, engine.requests[1].prompt?.extractTerms)
+    }
+
+    @Test
+    fun `an accepted extraction that changes nothing still stamps the chapter`() = runTest {
+        val (bookId, chapterId, bookKey) = seedBookWithChapter()
+        seedTerm(
+            bookId,
+            "Xiao Yan",
+            "Сяо Янь",
+            caseSensitive = true,
+            category = TermCategory.CHARACTER,
+        )
+        val engine = termsEngine(
+            translated = mapOf("1" to "Сяо Янь вошёл в зал."),
+            termsJson = """[{"s":"Xiao Yan","t":"Сяо Янь","c":"char"}]""",
+        )
+        val coordinator = llmCoordinator(engine, modelForProvider = { "gemini-test" })
+        val request = baseRequest(
+            bookKey = bookKey,
+            bookId = bookId,
+            units = listOf(TranslationUnit("1", "Xiao Yan entered the hall.")),
+        )
+
+        val first = (coordinator.translateChapter(request) as Outcome.Ok).value
+        assertEquals(1, first.extraction?.accepted)
+        assertEquals(0, first.extraction?.newTerms)
+        assertEquals(0, first.extraction?.updatedTerms)
+        assertTrue(
+            glossary.isExtracted(chapterId, "sha-ch1", ProviderId.GEMINI.name, "gemini-test", "ru"),
+        )
+
+        val second = (coordinator.translateChapter(request) as Outcome.Ok).value
+        assertNull(second.extraction)
+        assertEquals(2, engine.requests.size)
+        val secondPrompt = engine.requests[1].prompt
+        assertNotNull(secondPrompt)
+        assertTrue(secondPrompt!!.ephemeralAppendix.orEmpty().contains("Xiao Yan=Сяо Янь"))
+        assertFalse(secondPrompt.ephemeralAppendix.orEmpty().contains(EXTRACTION_APPENDIX))
+        assertFalse(secondPrompt.extractTerms)
+    }
+
+    @Test
+    fun `pre-check keeps the soft glossary but drops extraction from a stamped chapter`() = runTest {
+        val (bookId, chapterId, bookKey) = seedBookWithChapter()
+        seedTerm(bookId, "Aizen", "Айзен")
+        val engine = termsEngine(
+            translated = mapOf("1" to "Айзен обнажил клинок."),
+            termsJson = """[{"s":"Aizen","t":"Айзен","c":"char"}]""",
+        )
+        val coordinator = llmCoordinator(engine, modelForProvider = { "gemini-test" })
+        val request = baseRequest(
+            bookKey = bookKey,
+            bookId = bookId,
+            units = listOf(TranslationUnit("1", "Aizen drew his blade.")),
+        )
+
+        val first = (coordinator.translateChapter(request) as Outcome.Ok).value
+        assertEquals(1, first.extraction?.accepted)
+        assertTrue(
+            glossary.isExtracted(chapterId, "sha-ch1", ProviderId.GEMINI.name, "gemini-test", "ru"),
+        )
+        val firstPrompt = engine.requests.single().prompt!!
+        assertTrue(firstPrompt.ephemeralAppendix.orEmpty().contains("Aizen=Айзен"))
+        assertTrue(firstPrompt.ephemeralAppendix.orEmpty().contains(EXTRACTION_APPENDIX))
+        assertTrue(firstPrompt.extractTerms)
+
+        val second = (coordinator.translateChapter(request) as Outcome.Ok).value
+        assertNull(second.extraction)
+        val secondPrompt = engine.requests[1].prompt!!
+        assertTrue(secondPrompt.ephemeralAppendix.orEmpty().contains("Aizen=Айзен"))
+        assertFalse(secondPrompt.ephemeralAppendix.orEmpty().contains(EXTRACTION_APPENDIX))
+        assertFalse(secondPrompt.extractTerms)
+        assertEquals("Aizen drew his blade.", engine.requests[1].units.single().text)
+        assertTrue(second.termSpans.isEmpty())
+    }
+
+    @Test
+    fun `unknown configured model runs extraction and stamps the reported model`() = runTest {
+        val (bookId, chapterId, bookKey) = seedBookWithChapter()
+        val engine = termsEngine(
+            termsJson = """[{"s":"Xiao Yan","t":"Сяо Янь","c":"char"}]""",
+        )
+        val coordinator = llmCoordinator(engine, modelForProvider = { null })
+        val request = baseRequest(
+            bookKey = bookKey,
+            bookId = bookId,
+            units = listOf(TranslationUnit("1", "Xiao Yan entered the hall.")),
+        )
+
+        (coordinator.translateChapter(request) as Outcome.Ok)
+
+        assertEquals(EXTRACTION_APPENDIX, engine.requests.single().prompt?.ephemeralAppendix)
+        assertTrue(
+            glossary.isExtracted(chapterId, "sha-ch1", ProviderId.GEMINI.name, "gemini-test", "ru"),
+        )
+    }
+
+    @Test
+    fun `a mismatched configured model still checks the reported model before a repeat write`() = runTest {
+        val (bookId, chapterId, bookKey) = seedBookWithChapter()
+        val engine = termsEngine(
+            termsJson = """[{"s":"Xiao Yan","t":"Сяо Янь","c":"char"}]""",
+        )
+        val coordinator = llmCoordinator(engine, modelForProvider = { "configured-model" })
+        val request = baseRequest(
+            bookKey = bookKey,
+            bookId = bookId,
+            units = listOf(TranslationUnit("1", "Xiao Yan entered the hall.")),
+        )
+
+        (coordinator.translateChapter(request) as Outcome.Ok)
+        assertTrue(
+            glossary.isExtracted(chapterId, "sha-ch1", ProviderId.GEMINI.name, "gemini-test", "ru"),
+        )
+
+        val second = (coordinator.translateChapter(request) as Outcome.Ok).value
+        // The pre-check trusted the configured name, so extraction instructions
+        // go out once more; the post-check on the reported model prevents a
+        // second write or stamp.
+        val secondAppendix = engine.requests[1].prompt?.ephemeralAppendix
+        assertTrue(secondAppendix.orEmpty().contains(EXTRACTION_APPENDIX))
+        assertNull(second.extraction)
     }
 }

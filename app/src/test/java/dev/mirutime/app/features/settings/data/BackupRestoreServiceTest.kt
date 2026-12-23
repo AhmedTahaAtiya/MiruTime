@@ -1,7 +1,10 @@
 package dev.mirutime.app.features.settings.data
 
+import androidx.room3.Room
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import dev.mirutime.data.library.LibraryDatabase
+import dev.mirutime.data.library.LibraryDatabaseConstructor
 import dev.mirutime.data.library.LibraryImportReport
 import dev.mirutime.data.library.LibrarySchemaVersion
 import dev.mirutime.data.library.MinimumRestorableBackupSchemaVersion
@@ -120,6 +123,74 @@ class BackupRestoreServiceTest {
         assertEquals(LibrarySchemaVersion, importedVersion)
         assertEquals(1, importedBooks)
         assertEquals(1, importedTranslations)
+        assertNoStagingLeft(env)
+    }
+
+    @Test
+    fun `v17 backup is migrated to the current schema before import`() {
+        val env = environment()
+        val v17 = File(env.root, "v17-outcome.db")
+        val db = Room.databaseBuilder<LibraryDatabase>(
+            name = v17.absolutePath,
+            factory = LibraryDatabaseConstructor::initialize,
+        )
+            .setDriver(BundledSQLiteDriver())
+            .build()
+        try {
+            runBlocking { db.libraryDao().shelfCount() }
+        } finally {
+            db.close()
+        }
+        BundledSQLiteDriver().open(v17.absolutePath).use { connection ->
+            connection.exec("ALTER TABLE glossary_extractions DROP COLUMN outcome")
+            connection.exec("PRAGMA user_version = 17")
+            connection.exec(
+                "INSERT INTO glossary_extractions " +
+                    "(chapterId, bodySha256, provider, model, targetLang, termsCount, " +
+                    "extractedAt, contractVersion) " +
+                    "VALUES (1, 'sha-terms', 'GEMINI', 'model', 'ru', 4, 1, 1), " +
+                    "(2, 'sha-empty', 'GEMINI', 'model', 'ru', 0, 1, 1)",
+            )
+            connection.exec(
+                "UPDATE room_master_table SET identity_hash = " +
+                    "'47566497aed11e64e2a3a9f69cbbd1ee' WHERE id = 42",
+            )
+        }
+        var importedVersion = -1
+        var successTerms = -1
+        var unknownEmpty = -1
+        env.service = env.serviceWithImport(
+            importDatabase = { source, _, _, _, _ ->
+                BundledSQLiteDriver().open(source.absolutePath).use { connection ->
+                    importedVersion = connection.int("PRAGMA user_version")
+                    successTerms = connection.int(
+                        "SELECT COUNT(*) FROM glossary_extractions " +
+                            "WHERE bodySha256 = 'sha-terms' AND outcome = 'SUCCESS_TERMS'",
+                    )
+                    unknownEmpty = connection.int(
+                        "SELECT COUNT(*) FROM glossary_extractions " +
+                            "WHERE bodySha256 = 'sha-empty' AND outcome = 'UNKNOWN'",
+                    )
+                }
+                LibraryImportReport(bookIdMap = mapOf(1L to 1L))
+            },
+            verifyDatabase = { verifyDatabaseSnapshot(it.absolutePath) },
+            inspectDatabase = { inspectBackupDatabase(it.absolutePath) },
+            migrateDatabase = { file, from ->
+                migrateBackupDatabase(file.absolutePath, from, LibrarySchemaVersion)
+            },
+            maxEntryBytes = 4L * 1024 * 1024,
+            maxTotalBytes = 16L * 1024 * 1024,
+        )
+
+        val result = env.service.restoreNow(
+            archive(database = v17.readBytes(), schemaVersion = 17).inputStream(),
+        )
+
+        assertTrue(result.error, result.applied)
+        assertEquals(LibrarySchemaVersion, importedVersion)
+        assertEquals(1, successTerms)
+        assertEquals(1, unknownEmpty)
         assertNoStagingLeft(env)
     }
 

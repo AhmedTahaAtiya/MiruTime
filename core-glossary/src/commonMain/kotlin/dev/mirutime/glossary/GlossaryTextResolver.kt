@@ -172,7 +172,7 @@ object GlossaryTextResolver {
     ): AhoCorasickMatcher? {
         val lang = normalizeLanguageTag(targetLang).substringBefore('-')
         if (lang !in InflectedTargets) return null
-        val entries = snapshot.anchorableEntries().mapNotNull { entry ->
+        val entries = snapshot.translatedEntries().mapNotNull { entry ->
             val translated = entry.translation?.let(::sanitizeTermText).orEmpty()
             if (translated.length < 5) return@mapNotNull null
             val stem = if (lang == "ru" || lang == "uk") {
@@ -221,7 +221,7 @@ object GlossaryTextResolver {
      * replaced by the stored translation, never inflected.
      */
     private fun compileSourceMatcher(snapshot: EffectiveGlossarySnapshot): AhoCorasickMatcher? {
-        val entries = snapshot.anchorableEntries().mapNotNull { entry ->
+        val entries = snapshot.translatedEntries().mapNotNull { entry ->
             val translated = entry.translation?.let(::sanitizeTermText).orEmpty()
             val source = sanitizeTermText(entry.canonicalOriginal)
             // Nothing to fix when the original is already the shown term, and a
@@ -297,7 +297,7 @@ object GlossaryTextResolver {
      * persisted spans).
      */
     fun compileTranslationMatcher(snapshot: EffectiveGlossarySnapshot): AhoCorasickMatcher? {
-        val translationEntries = snapshot.anchorableEntries().mapNotNull { entry ->
+        val translationEntries = snapshot.translatedEntries().mapNotNull { entry ->
             val translated = entry.translation?.let(::sanitizeTermText).orEmpty()
             if (translated.length < 2) return@mapNotNull null
             // Observed spellings (`Чен Мо` next to `Чэнь Мо`, `Юн-юн` next to

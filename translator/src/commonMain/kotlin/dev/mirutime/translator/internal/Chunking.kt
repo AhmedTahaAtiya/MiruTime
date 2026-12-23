@@ -179,7 +179,6 @@ private fun paragraphBoundary(text: String, limit: Int, min: Int): SplitPoint? {
         val end = newlines.last + 1
         if (end - start < 2) continue
         if (start == 0 || end >= text.length) continue
-        if (anchorRangeContaining(text, start) != null) continue
         return SplitPoint(start, end, text.substring(start, end))
     }
     return null
@@ -193,7 +192,6 @@ private fun lineBoundary(text: String, limit: Int, min: Int): SplitPoint? {
         val end = newlines.last + 1
         if (end - start != 1) continue
         if (start == 0 || end >= text.length) continue
-        if (anchorRangeContaining(text, start) != null) continue
         return SplitPoint(start, end, text.substring(start, end))
     }
     return null
@@ -224,7 +222,6 @@ private fun sentenceBoundary(text: String, limit: Int, min: Int): SplitPoint? {
 
         val cjk = char == '。' || char == '！' || char == '？'
         if (!cjk && next == end) continue
-        if (anchorRangeContaining(text, end) != null) continue
         return SplitPoint(end, next, text.substring(end, next))
     }
     return null
@@ -241,7 +238,6 @@ private fun whitespaceBoundary(text: String, limit: Int, min: Int): SplitPoint? 
         var end = index + 1
         while (end < text.length && text[end].isWhitespace()) end++
         if (end >= text.length) continue
-        if (anchorRangeContaining(text, start) != null) continue
         return SplitPoint(start, end, text.substring(start, end))
     }
     return null
@@ -249,13 +245,6 @@ private fun whitespaceBoundary(text: String, limit: Int, min: Int): SplitPoint? 
 
 private fun hardSplit(text: String, limit: Int): SplitPoint {
     var end = limit.coerceAtLeast(1)
-    anchorRangeContaining(text, end)?.let { anchor ->
-        end = if (anchor.first > 0) {
-            anchor.first
-        } else {
-            (anchor.last + 1).coerceAtMost(text.length)
-        }
-    }
     if (
         end < text.length &&
         text[end - 1].isHighSurrogate() &&
@@ -265,22 +254,6 @@ private fun hardSplit(text: String, limit: Int): SplitPoint {
         if (end == 0) end = 2
     }
     return SplitPoint(end, end, "")
-}
-
-/**
- * Returns the inclusive range `open..close` if [pos] lies strictly inside an
- * anchor `⟦...⟧` (`open < pos <= close`), so chunk splitting never tears a
- * glossary anchor token mid-phrase.
- */
-private fun anchorRangeContaining(text: String, pos: Int): IntRange? {
-    if (pos <= 0 || pos >= text.length) return null
-    val open = text.lastIndexOf('\u27E6', startIndex = pos - 1)
-    if (open < 0) return null
-    val prevClose = text.lastIndexOf('\u27E7', startIndex = pos - 1)
-    if (prevClose > open) return null
-    val close = text.indexOf('\u27E7', startIndex = open + 1)
-    if (close < 0 || pos > close) return null
-    return open..close
 }
 
 private const val SENTENCE_ENDS = ".!?…。！？"

@@ -111,15 +111,15 @@ class GlossaryTextResolverTest {
         )
         assertEquals(raw, resolved.plainText)
         assertTrue(resolved.clickableSpans.isEmpty())
-        assertTrue(snap.anchorableEntries().isEmpty())
+        assertTrue(snap.translatedEntries().isEmpty())
     }
 
     @Test
-    fun anchorableEntriesRequireATranslation() {
+    fun translatedEntriesRequireATranslation() {
         val translated = entry("u1", "Spirit Core", "Ядро Духа")
         val missing = entry("u2", "Jade Seal", "").copy(translation = null)
         val snapshot = EffectiveGlossarySnapshot(1L, "en", "ru", 1L, listOf(translated, missing))
-        assertEquals(listOf("u1"), snapshot.anchorableEntries().map { it.termUid })
+        assertEquals(listOf("u1"), snapshot.translatedEntries().map { it.termUid })
     }
 
     @Test

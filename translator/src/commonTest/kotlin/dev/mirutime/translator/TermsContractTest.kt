@@ -87,6 +87,50 @@ class TermsContractTest {
     }
 
     @Test
+    fun anEmptyTermsArraySurvivesEveryLlmProvider() = networkTest {
+        for (provider in listOf(
+            ProviderId.GEMINI,
+            ProviderId.OPENAI,
+            ProviderId.OPENAI_COMPATIBLE,
+            ProviderId.ANTHROPIC,
+        )) {
+            val manager = manager(provider) { request ->
+                when (provider) {
+                    ProviderId.GEMINI -> {
+                        val units = Json.parseToJsonElement(geminiInput(request)).jsonArray
+                        geminiBody(responseJson(units, "[]"))
+                    }
+                    ProviderId.OPENAI -> {
+                        val units = Json.parseToJsonElement(openAiInput(request)).jsonArray
+                        """{"output_text":${JsonPrimitive(responseJson(units, "[]"))}}"""
+                    }
+                    ProviderId.OPENAI_COMPATIBLE -> {
+                        val units = Json.parseToJsonElement(
+                            chatInput(request, systemFirst = true),
+                        ).jsonArray
+                        compatibleBody(responseJson(units, "[]"))
+                    }
+                    else -> {
+                        val units = Json.parseToJsonElement(
+                            chatInput(request, systemFirst = false),
+                        ).jsonArray
+                        anthropicBody(responseJson(units, "[]"))
+                    }
+                }
+            }
+
+            val result = manager.translateBatch(request(provider, "Hello")).requireOk()
+
+            assertEquals("T:Hello", result.translations["1"], "translations lost for $provider")
+            assertEquals(
+                "[]",
+                result.termsJson,
+                "an empty terms array must stay distinguishable from missing terms ($provider)",
+            )
+        }
+    }
+
+    @Test
     fun legacyTopLevelArrayStillTranslatesWithoutTerms() = networkTest {
         val manager = manager(ProviderId.GEMINI) { request ->
             val units = Json.parseToJsonElement(geminiInput(request)).jsonArray
@@ -330,6 +374,25 @@ class TermsContractTest {
         ).jsonObject
         return root.getValue("input").jsonPrimitive.content
     }
+
+    /** User text of an OpenAI-compatible (system first) or Anthropic request. */
+    private suspend fun chatInput(
+        request: io.ktor.client.request.HttpRequestData,
+        systemFirst: Boolean,
+    ): String {
+        val root = Json.parseToJsonElement(
+            request.body.toByteArray().decodeToString(),
+        ).jsonObject
+        val messages = root.getValue("messages").jsonArray
+        val index = if (systemFirst) 1 else 0
+        return messages[index].jsonObject.getValue("content").jsonPrimitive.content
+    }
+
+    private fun compatibleBody(inner: String): String =
+        """{"choices":[{"message":{"content":${JsonPrimitive(inner)}}}]}"""
+
+    private fun anthropicBody(inner: String): String =
+        """{"content":[{"type":"text","text":${JsonPrimitive(inner)}}]}"""
 
     private fun <T> dev.mirutime.core.api.Outcome<T>.requireOk(): T = when (this) {
         is dev.mirutime.core.api.Outcome.Ok -> value

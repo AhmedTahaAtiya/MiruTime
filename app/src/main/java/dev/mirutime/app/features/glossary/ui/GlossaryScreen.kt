@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Link
@@ -467,6 +468,7 @@ internal fun GlossaryScreen(
                                     selected = false,
                                     onClick = { analyzeOpen = true },
                                     label = stringResource(R.string.gl_analyze),
+                                    leadingIcon = Icons.Filled.AutoAwesome,
                                     enabled = analysis != null && !scanBusy,
                                     touchTarget = CompactChipTouch,
                                 )

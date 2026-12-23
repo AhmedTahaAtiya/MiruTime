@@ -34,7 +34,10 @@ data class ChapterTranslationResult(
     val provider: ProviderId,
     val model: String?,
     val termSpans: Map<Int, List<TranslatedTermSpan>> = emptyMap(),
-    /** Raw JSON array of LLM-extracted glossary terms; null when the provider found none. */
+    /**
+     * Raw JSON array of LLM-extracted glossary terms; null when the provider
+     * omitted or malformed `terms`, `"[]"` when it returned an empty array.
+     */
     val termsJson: String? = null,
     /**
      * What this request wrote to the glossary; null when the request never ran

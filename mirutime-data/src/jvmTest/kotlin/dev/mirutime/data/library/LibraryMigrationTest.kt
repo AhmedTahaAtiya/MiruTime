@@ -889,7 +889,7 @@ class LibraryMigrationTest {
             val glossary = GlossaryRepository(migrated)
             // The v16 row carried no target, so it must not count as extracted.
             assertFalse(glossary.isExtracted(chapterId, "sha-v16", "GEMINI", "model", "ru"))
-            glossary.markExtracted(chapterId, "sha-v16", "GEMINI", "model", "ru", termsCount = 3)
+            glossary.markExtracted(chapterId, "sha-v16", "GEMINI", "model", "ru", termsCount = 3, outcome = ExtractionOutcome.SUCCESS_TERMS)
             assertTrue(glossary.isExtracted(chapterId, "sha-v16", "GEMINI", "model", "ru"))
             // A second target is its own stamp.
             assertFalse(glossary.isExtracted(chapterId, "sha-v16", "GEMINI", "model", "de"))
@@ -900,11 +900,158 @@ class LibraryMigrationTest {
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
             assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertTrue("targetLang" in connection.columns("glossary_extractions"))
+            assertTrue("outcome" in connection.columns("glossary_extractions"))
+            assertEquals(
+                1,
+                connection.long(
+                    "SELECT COUNT(*) FROM glossary_extractions WHERE targetLang = '' " +
+                        "AND outcome = 'SUCCESS_TERMS'",
+                ).toInt(),
+            )
             // The old row is preserved with an empty target, plus the new one.
             assertEquals(2, connection.long("SELECT COUNT(*) FROM glossary_extractions").toInt())
             assertEquals(
                 1,
                 connection.long("SELECT COUNT(*) FROM glossary_extractions WHERE targetLang = ''").toInt(),
+            )
+        }
+    }
+
+    @Test
+    fun `migration 17 to 18 adds the extraction outcome and backfills old stamps`() = runTest {
+        val file = File(tempDir(), "migrate-v17-outcome.db")
+        var withTerms: Long
+        var withoutTerms: Long
+
+        val created = buildLibraryDatabase(libraryDatabaseBuilder(file))
+        try {
+            val repository = LibraryRepository(created.libraryDao())
+            val bookId = repository.saveBook(book("https://v17-outcome.test/book"))
+            val chapters = repository.replaceChapters(
+                bookId,
+                listOf(
+                    ChapterSeed(1, "https://v17-outcome.test/book/1", "Ch1"),
+                    ChapterSeed(2, "https://v17-outcome.test/book/2", "Ch2"),
+                ),
+                at = 1L,
+            )
+            withTerms = chapters[0].chapterId
+            withoutTerms = chapters[1].chapterId
+            val glossary = GlossaryRepository(created)
+            glossary.markExtracted(
+                withTerms, "sha-terms", "GEMINI", "model", "ru",
+                termsCount = 4, outcome = ExtractionOutcome.SUCCESS_TERMS,
+            )
+            glossary.markExtracted(
+                withoutTerms, "sha-empty", "GEMINI", "model", "ru",
+                termsCount = 0, outcome = ExtractionOutcome.SUCCESS_EMPTY,
+            )
+        } finally {
+            created.close()
+        }
+
+        downgradeToV17(file)
+
+        val migrated = buildLibraryDatabase(libraryDatabaseBuilder(file))
+        try {
+            val glossary = GlossaryRepository(migrated)
+            // Positive terms were a real extraction and stay done.
+            assertTrue(glossary.isExtracted(withTerms, "sha-terms", "GEMINI", "model", "ru"))
+            // A zero-term row cannot be trusted as a success and is retried once.
+            assertFalse(glossary.isExtracted(withoutTerms, "sha-empty", "GEMINI", "model", "ru"))
+            glossary.markExtracted(
+                withoutTerms, "sha-empty", "GEMINI", "model", "ru",
+                termsCount = 0, outcome = ExtractionOutcome.SUCCESS_EMPTY,
+            )
+            assertTrue(glossary.isExtracted(withoutTerms, "sha-empty", "GEMINI", "model", "ru"))
+        } finally {
+            migrated.close()
+        }
+
+        BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
+            assertTrue("outcome" in connection.columns("glossary_extractions"))
+            assertEquals(
+                1,
+                connection.long(
+                    "SELECT COUNT(*) FROM glossary_extractions " +
+                        "WHERE bodySha256 = 'sha-terms' AND outcome = 'SUCCESS_TERMS'",
+                ).toInt(),
+            )
+            assertEquals(
+                1,
+                connection.long(
+                    "SELECT COUNT(*) FROM glossary_extractions " +
+                        "WHERE bodySha256 = 'sha-empty' AND outcome = 'SUCCESS_EMPTY'",
+                ).toInt(),
+            )
+        }
+    }
+
+    @Test
+    fun `backup migrator upgrades a real v17 snapshot and backfills outcomes`() = runTest {
+        val file = File(tempDir(), "backup-v17-outcome.db")
+        var withTerms: Long
+        var withoutTerms: Long
+
+        val created = buildLibraryDatabase(libraryDatabaseBuilder(file))
+        try {
+            val repository = LibraryRepository(created.libraryDao())
+            val bookId = repository.saveBook(book("https://backup-v17.test/book"))
+            val chapters = repository.replaceChapters(
+                bookId,
+                listOf(
+                    ChapterSeed(1, "https://backup-v17.test/book/1", "Ch1"),
+                    ChapterSeed(2, "https://backup-v17.test/book/2", "Ch2"),
+                ),
+                at = 1L,
+            )
+            withTerms = chapters[0].chapterId
+            withoutTerms = chapters[1].chapterId
+            val glossary = GlossaryRepository(created)
+            glossary.markExtracted(
+                withTerms, "sha-terms", "GEMINI", "model", "ru",
+                termsCount = 4, outcome = ExtractionOutcome.SUCCESS_TERMS,
+            )
+            glossary.markExtracted(
+                withoutTerms, "sha-empty", "GEMINI", "model", "ru",
+                termsCount = 0, outcome = ExtractionOutcome.SUCCESS_EMPTY,
+            )
+        } finally {
+            created.close()
+        }
+
+        downgradeToV17(file)
+        migrateBackupDatabase(file.absolutePath, fromVersion = 17)
+
+        val migrated = buildLibraryDatabase(libraryDatabaseBuilder(file))
+        try {
+            val glossary = GlossaryRepository(migrated)
+            assertTrue(glossary.isExtracted(withTerms, "sha-terms", "GEMINI", "model", "ru"))
+            assertFalse(glossary.isExtracted(withoutTerms, "sha-empty", "GEMINI", "model", "ru"))
+        } finally {
+            migrated.close()
+        }
+
+        BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
+            assertEquals(
+                2,
+                connection.long("SELECT COUNT(*) FROM glossary_extractions").toInt(),
+            )
+            assertEquals(
+                1,
+                connection.long(
+                    "SELECT COUNT(*) FROM glossary_extractions " +
+                        "WHERE bodySha256 = 'sha-terms' AND outcome = 'SUCCESS_TERMS'",
+                ).toInt(),
+            )
+            assertEquals(
+                1,
+                connection.long(
+                    "SELECT COUNT(*) FROM glossary_extractions " +
+                        "WHERE bodySha256 = 'sha-empty' AND outcome = 'UNKNOWN'",
+                ).toInt(),
             )
         }
     }
@@ -1111,6 +1258,18 @@ class LibraryMigrationTest {
             connection.exec(
                 "UPDATE room_master_table SET identity_hash = " +
                     "'12f575259e1774dd79844f6fc8eddf55' WHERE id = 42",
+            )
+        }
+    }
+
+    /** Rebuilds the v17 extraction table (no outcome) so Room runs 17 -> 18. */
+    private fun downgradeToV17(file: File) {
+        BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            connection.exec("ALTER TABLE glossary_extractions DROP COLUMN outcome")
+            connection.exec("PRAGMA user_version = 17")
+            connection.exec(
+                "UPDATE room_master_table SET identity_hash = " +
+                    "'47566497aed11e64e2a3a9f69cbbd1ee' WHERE id = 42",
             )
         }
     }

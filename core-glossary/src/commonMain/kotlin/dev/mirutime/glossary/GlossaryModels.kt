@@ -31,7 +31,7 @@ enum class TranslationOrigin {
 }
 
 /**
- * Anchored span persisted alongside a clean [translatedText] block in Room.
+ * Term occurrence span persisted alongside a clean [translatedText] block in Room.
  * Offsets `[start, end)` address characters in the raw persisted `translatedText`.
  */
 @Serializable
@@ -78,7 +78,7 @@ data class EffectiveGlossaryEntry(
 
 /**
  * Immutable snapshot frozen before translating a chapter so concurrent glossary
- * edits in the reader cannot tear anchor mapping mid-flight.
+ * edits in the reader cannot tear term matching mid-flight.
  */
 data class EffectiveGlossarySnapshot(
     val bookId: Long,
@@ -90,7 +90,7 @@ data class EffectiveGlossarySnapshot(
     val byUid: Map<String, EffectiveGlossaryEntry> = entries.associateBy { it.termUid }
 
     /** Entries with a translation for the requested target. */
-    fun anchorableEntries(): List<EffectiveGlossaryEntry> =
+    fun translatedEntries(): List<EffectiveGlossaryEntry> =
         entries.filter { !it.translation.isNullOrBlank() }
 }
 

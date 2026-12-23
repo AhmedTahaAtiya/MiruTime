@@ -52,7 +52,7 @@ internal fun translationsJsonSchema(includeTerms: Boolean): JsonObject = buildJs
                             put(
                                 "description",
                                 "Term exactly as written in the source text, without brackets " +
-                                    "or anchor markers.",
+                                    "or markup.",
                             )
                         }
                         putJsonObject("t") {

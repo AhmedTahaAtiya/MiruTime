@@ -9,6 +9,9 @@ import dev.mirutime.app.features.translation.data.defaultModelNameForProvider
 import dev.mirutime.core.log.MiruLog
 import dev.mirutime.data.library.GlossaryRepository
 import dev.mirutime.data.library.LibraryRepository
+import dev.mirutime.glossary.EffectiveGlossarySnapshot
+import dev.mirutime.glossary.GlossaryTextResolver
+import dev.mirutime.glossary.ShowOriginalMode
 import dev.mirutime.glossary.normalizeLanguageTag
 import dev.mirutime.translator.ProviderId
 import java.io.File
@@ -52,22 +55,59 @@ internal data class AnalysisTotals(
 
 /**
  * Sums what the settled chapters learned, and how many term occurrences the
- * text produced by *this* run carries. Term spans live only on a fresh
- * translation, so a chapter served from cache contributes neither extraction
- * stats (they belong to the run that wrote the row) nor matches.
+ * text shown after this run carries; failed chapters are excluded. A cached
+ * chapter keeps its text's occurrences but contributes no extraction stats or
+ * learned terms (they belong to the run that wrote the row).
  */
-internal fun analysisTotals(chapters: Collection<ChapterTranslation>): AnalysisTotals {
+internal fun analysisTotals(
+    chapters: Collection<ChapterTranslation>,
+    snapshot: EffectiveGlossarySnapshot?,
+    targetLang: String,
+): AnalysisTotals {
     var newTerms = 0
     var updatedTerms = 0
-    var replaced = 0
     for (chapter in chapters) {
         chapter.extraction?.let {
             newTerms += it.newTerms
             updatedTerms += it.updatedTerms
         }
-        replaced += chapter.termSpans.values.sumOf { spans -> spans.size }
     }
-    return AnalysisTotals(newTerms = newTerms, updatedTerms = updatedTerms, replaced = replaced)
+    return AnalysisTotals(
+        newTerms = newTerms,
+        updatedTerms = updatedTerms,
+        replaced = resolvedTermOccurrences(chapters, snapshot, targetLang),
+    )
+}
+
+/**
+ * Counts the term occurrences the reader/TTS resolver finds in ready chapter
+ * translations. Soft-glossary translations carry no persisted spans, so the
+ * resolver re-matches the translated text against the snapshot.
+ */
+internal fun resolvedTermOccurrences(
+    chapters: Collection<ChapterTranslation>,
+    snapshot: EffectiveGlossarySnapshot?,
+    targetLang: String,
+): Int {
+    if (snapshot == null || snapshot.entries.isEmpty() || targetLang.isBlank()) return 0
+    var replaced = 0
+    for (chapter in chapters) {
+        if (chapter.status != ChapterTranslationStatus.Ready) continue
+        if (chapter.translations.isEmpty()) continue
+        val blocks = chapter.translations.mapValues { (index, text) ->
+            text to chapter.termSpans[index].orEmpty()
+        }
+        val resolved = GlossaryTextResolver.resolveChapter(
+            blocks = blocks,
+            snapshot = snapshot,
+            showOriginalMode = ShowOriginalMode.OFF,
+            targetLang = targetLang,
+        )
+        replaced += resolved.values.sumOf { block ->
+            block.clickableSpans.count { !it.isOriginalSuffix }
+        }
+    }
+    return replaced
 }
 
 /**
@@ -207,7 +247,16 @@ class GlossaryAnalysis(
             )
             throw cancelled
         }
-        val totals = analysisTotals(settled.mapNotNull { finalState[it] })
+        val settledChapters = settled.mapNotNull { finalState[it] }
+        val targetLang = activeTranslationMode(bookUrl)?.target
+            ?.let(::normalizeLanguageTag)
+            ?.takeIf { it.isNotEmpty() }
+        val snapshot = if (settledChapters.isEmpty() || targetLang == null) {
+            null
+        } else {
+            glossary.buildEffectiveSnapshot(bookId, targetLang)
+        }
+        val totals = analysisTotals(settledChapters, snapshot, targetLang.orEmpty())
         MiruLog.event(
             "glossary",
             "glossary-analysis-done",

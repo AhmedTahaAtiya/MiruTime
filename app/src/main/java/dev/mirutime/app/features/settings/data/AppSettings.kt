@@ -218,7 +218,7 @@ object AppSettings {
     // TRANSLATION_PARALLEL_ENABLED / _ORDER (TRANSLATION_FIRST | ORIGINAL_FIRST)
     var parallelEnabled by mutableStateOf(false)
     var parallelOrder by mutableStateOf("TRANSLATION_FIRST")
-    // GLOSSARY_ENABLED: term glossary anchoring & self-learning. On by default.
+    // GLOSSARY_ENABLED: term glossary hints & self-learning. On by default.
     var glossaryEnabled by mutableStateOf(true)
         private set
     // LLM_GLOSSARY_LEARNING: extract terms from chapters translated by an LLM.

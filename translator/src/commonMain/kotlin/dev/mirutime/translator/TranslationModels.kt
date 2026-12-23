@@ -128,7 +128,10 @@ data class BatchTranslationResult(
     val model: String?,
     val promptHash: String,
     val detectedSource: LanguageCode?,
-    /** Raw JSON array of LLM-extracted glossary terms; null when the provider found none. */
+    /**
+     * Raw JSON array of LLM-extracted glossary terms; null when the provider
+     * omitted or malformed `terms`, `"[]"` when it returned an empty array.
+     */
     val termsJson: String? = null,
 )
 
