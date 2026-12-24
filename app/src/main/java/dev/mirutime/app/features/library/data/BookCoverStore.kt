@@ -416,21 +416,43 @@ class BookCoverStore(
 // Pure image validation shared by the store and its tests: magic bytes only
 // (decoding is Coil's job) plus a non-empty body.
 object CoverBytes {
-    fun isValidImage(bytes: ByteArray?): Boolean {
-        if (bytes == null || bytes.isEmpty()) return false
+    fun mimeType(bytes: ByteArray?): String? {
+        if (bytes == null || bytes.isEmpty()) return null
         return when {
-            startsWith(bytes, 0xFF, 0xD8, 0xFF) -> true
-            startsWith(bytes, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) -> true
-            asciiAt(bytes, 0, "GIF87a") || asciiAt(bytes, 0, "GIF89a") -> true
-            asciiAt(bytes, 0, "RIFF") && asciiAt(bytes, 8, "WEBP") -> true
-            else -> false
+            startsWith(bytes, 0xFF, 0xD8, 0xFF) -> "image/jpeg"
+            startsWith(bytes, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) -> "image/png"
+            asciiAt(bytes, 0, "GIF87a") || asciiAt(bytes, 0, "GIF89a") -> "image/gif"
+            asciiAt(bytes, 0, "RIFF") && asciiAt(bytes, 8, "WEBP") -> "image/webp"
+            isValidBmp(bytes) -> "image/bmp"
+            else -> null
         }
     }
+
+    fun isValidImage(bytes: ByteArray?): Boolean = mimeType(bytes) != null
 
     fun sha256Hex(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256")
             .digest(bytes)
             .joinToString("") { "%02x".format(it) }
+
+    // Strict 14-byte BITMAPFILEHEADER check so plain ASCII "BM..." never passes.
+    private fun isValidBmp(bytes: ByteArray): Boolean {
+        if (bytes.size < 14 || !startsWith(bytes, 0x42, 0x4D)) return false
+        if (bytes[6] != 0.toByte() || bytes[7] != 0.toByte() ||
+            bytes[8] != 0.toByte() || bytes[9] != 0.toByte()
+        ) {
+            return false
+        }
+        val fileSize = littleEndianUInt32(bytes, 2)
+        val pixelOffset = littleEndianUInt32(bytes, 10)
+        return fileSize >= 26L && pixelOffset in 26L..fileSize
+    }
+
+    private fun littleEndianUInt32(bytes: ByteArray, offset: Int): Long =
+        (bytes[offset].toLong() and 0xFFL) or
+            ((bytes[offset + 1].toLong() and 0xFFL) shl 8) or
+            ((bytes[offset + 2].toLong() and 0xFFL) shl 16) or
+            ((bytes[offset + 3].toLong() and 0xFFL) shl 24)
 
     private fun startsWith(bytes: ByteArray, vararg prefix: Int): Boolean {
         if (bytes.size < prefix.size) return false
@@ -453,7 +475,7 @@ internal fun isDeadCoverError(lastError: String?): Boolean = when (lastError) {
 
 private const val COVER_NAME = "cover"
 private const val SHA_PREFIX = 8
-private const val MAGIC_BYTES = 12
+private const val MAGIC_BYTES = 14
 private const val HTTP_NOT_MODIFIED = 304
 private const val NOT_FOUND_COOLDOWN_MS = 24 * 60 * 60 * 1000L
 private const val TRANSIENT_COOLDOWN_MS = 15 * 60 * 1000L

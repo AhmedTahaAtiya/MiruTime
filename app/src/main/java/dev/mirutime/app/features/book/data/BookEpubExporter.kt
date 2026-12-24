@@ -1,5 +1,6 @@
 package dev.mirutime.app.features.book.data
 
+import dev.mirutime.app.features.library.data.CoverBytes
 import dev.mirutime.app.features.reader.data.bookShowOriginalMode
 import dev.mirutime.app.features.reader.data.resolveUniqueBookId
 import dev.mirutime.app.features.reader.document.BlockKind
@@ -58,6 +59,7 @@ class BookEpubExporter(
     private val chapterBodyLoader: suspend (bookUrl: String, chapterIndex: Int) -> String? =
         { _, _ -> null },
     private val coverLoader: suspend (bookUrl: String) -> ByteArray? = { null },
+    private val localImageLoader: suspend (bookUrl: String, url: String) -> ByteArray? = { _, _ -> null },
     private val fetchImage: suspend (sourceId: String, url: String) -> ByteArray? = { _, _ -> null },
     private val translationsFor:
         suspend (bookUrl: String, chapterUrl: String, html: String) -> Map<Int, String>? =
@@ -216,13 +218,18 @@ class BookEpubExporter(
                     try {
                         when {
                             src.startsWith("file:") -> readFileUrlBytes(src)
-                            src.startsWith("http://") || src.startsWith("https://") ->
-                                if (System.currentTimeMillis() > remoteImageDeadline) {
+                            src.startsWith("http://") || src.startsWith("https://") -> {
+                                val local = localImageLoader(bookUrl, src)
+                                    ?.takeIf { it.size <= MAX_EXPORT_IMAGE_BYTES && CoverBytes.isValidImage(it) }
+                                if (local != null) {
+                                    local
+                                } else if (System.currentTimeMillis() > remoteImageDeadline) {
                                     null
                                 } else {
                                     fetchImage(sourceId, src)
-                                        ?.takeIf { it.size <= MAX_EXPORT_IMAGE_BYTES }
+                                        ?.takeIf { it.size <= MAX_EXPORT_IMAGE_BYTES && CoverBytes.isValidImage(it) }
                                 }
+                            }
                             else -> null
                         }
                     } catch (e: CancellationException) {

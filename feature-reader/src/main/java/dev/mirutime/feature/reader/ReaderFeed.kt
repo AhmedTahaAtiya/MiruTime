@@ -188,6 +188,7 @@ data class MangaFeedPage(
     val chapterTitle: String,
     val chapterStart: Boolean,
     val chapterPageCount: Int,
+    val documentRevision: Long = 0L,
 )
 
 /**
@@ -234,6 +235,7 @@ object MangaFeedPlanner {
                 chapterTitle = resolvedTitle,
                 chapterStart = pageIndex == 0,
                 chapterPageCount = pages.size,
+                documentRevision = document.revision,
             )
         }
     }

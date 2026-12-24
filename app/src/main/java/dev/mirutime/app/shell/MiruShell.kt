@@ -285,6 +285,7 @@ fun MiruShell(
             coverStore = app.coverStore,
             importer = app.localBookImporter,
             localFiles = app.localBookProvider,
+            onBookFilesRemoved = { files -> files.forEach { app.deleteDownloadBookFiles(it.bookId) } },
             onBooksDeleted = { bookUrls -> app.removeVideoDownloads(bookUrls) },
             coverRefresh = { bookUrl, force -> pluginBookProvider.refreshCover(bookUrl, force = force) },
             sourceName = { id ->

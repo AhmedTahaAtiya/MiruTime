@@ -1,6 +1,7 @@
 package dev.mirutime.app.features.settings.data
 
 import dev.mirutime.app.core.jsonStringArray
+import dev.mirutime.app.features.downloads.data.novelChapterImagesDirForBodyPath
 import dev.mirutime.data.library.ChapterPageFiles
 import dev.mirutime.data.library.LibraryRepository
 import dev.mirutime.data.library.LibraryStorageUsage
@@ -86,10 +87,20 @@ internal object StorageUsageAggregator {
         orphanBookDirCount: Int = 0,
         orphanBookBytes: Long = 0,
         sizeOf: (String) -> Long?,
+        dirSizeOf: (File?) -> Long = ::directoryBytes,
+        filesDir: File? = null,
     ): StorageUsage {
         val coverBytes = fileBytes(library.coverFiles, library.coverBytes, sizeOf)
         val iconBytes = fileBytes(library.sourceIconFiles, library.sourceIconBytes, sizeOf)
-        val bodyBytes = fileBytes(library.chapterBodyFiles, library.chapterBodyBytes, sizeOf)
+        val bodyBytes = fileBytes(library.chapterBodyFiles, library.chapterBodyBytes, sizeOf) +
+            library.chapterBodyFiles.sumOf { file ->
+                val resolved = if (filesDir != null && !File(file.path).isAbsolute) {
+                    File(filesDir, file.path).absolutePath
+                } else {
+                    file.path
+                }
+                dirSizeOf(novelChapterImagesDirForBodyPath(resolved))
+            }
         val pageBytes = pageBytes(library.chapterPageFiles, library.chapterPageBytes, sizeOf)
         val localNovelBytes = fileBytes(library.localNovelFiles, library.localNovelBytes, sizeOf)
         val localMangaBytes = fileBytes(library.localMangaFiles, library.localMangaBytes, sizeOf)
@@ -168,6 +179,9 @@ class StorageUsageService(
     private val mangaTxDir: File? = null,
     private val onClearMangaTranslations: suspend () -> Unit = {},
     private val onClearNovelTranslations: suspend () -> Unit = {},
+    private val onClearNovelCache: () -> Unit = {},
+    private val deleteDir: (File) -> Unit = { dir -> runCatching { dir.deleteRecursively() } },
+    private val dirSizeOf: (File?) -> Long = ::directoryBytes,
 ) {
     private suspend fun localBookNames(): Map<String, Set<String>> =
         localValidNames(
@@ -175,6 +189,23 @@ class StorageUsageService(
                 repository.localBookBodyPaths() +
                 repository.localBookPagePaths().flatMap(::pagePaths),
         )
+
+    private fun validBodyNames(library: LibraryStorageUsage): Set<String> = buildSet {
+        library.chapterBodyFiles.forEach { stored ->
+            val file = File(stored.path)
+            add(file.name)
+            if (file.extension.equals("html", ignoreCase = true)) {
+                add("${file.nameWithoutExtension}_images")
+            }
+        }
+    }
+
+    private fun containedUnderFilesDir(file: File): File? {
+        val root = filesDir ?: return file
+        val rootCanonical = runCatching { root.canonicalFile }.getOrNull() ?: return null
+        val candidate = runCatching { file.canonicalFile }.getOrNull() ?: return null
+        return candidate.takeIf { it.path.startsWith(rootCanonical.path + File.separator) }
+    }
 
     suspend fun refresh(): StorageUsage = withContext(Dispatchers.IO) {
         val library = repository.storageUsage()
@@ -184,6 +215,7 @@ class StorageUsageService(
                 validBookIds = repository.bookIds().toSet(),
                 validCoverIds = repository.bookCoverIds().toSet(),
                 validLocalNames = localBookNames(),
+                validBodyNames = validBodyNames(library),
             )
         } ?: OrphanBookData.Empty
         StorageUsageAggregator.aggregate(
@@ -198,6 +230,8 @@ class StorageUsageService(
             orphanBookDirCount = orphans.dirCount,
             orphanBookBytes = orphans.bytes,
             sizeOf = sizeOf,
+            dirSizeOf = dirSizeOf,
+            filesDir = filesDir,
         )
     }
 
@@ -206,11 +240,13 @@ class StorageUsageService(
         purgeOutOfLibraryAction()
         val dir = filesDir
         if (dir != null) {
+            val library = repository.storageUsage()
             sweepOrphanBookData(
                 filesDir = dir,
                 validBookIds = repository.bookIds().toSet(),
                 validCoverIds = repository.bookCoverIds().toSet(),
                 validLocalNames = localBookNames(),
+                validBodyNames = validBodyNames(library),
             )
         }
     }
@@ -226,7 +262,19 @@ class StorageUsageService(
                 repository.clearImageCache().forEach(deleteFile)
             },
             clearNovelCache = {
-                repository.clearRemovableChapterBodies().forEach(deleteFile)
+                onClearNovelCache()
+                repository.clearRemovableChapterBodies().forEach { path ->
+                    deleteFile(path)
+                    val resolved = if (filesDir != null && !File(path).isAbsolute) {
+                        File(filesDir, path).absolutePath
+                    } else {
+                        path
+                    }
+                    novelChapterImagesDirForBodyPath(resolved)
+                        ?.let(::containedUnderFilesDir)
+                        ?.let(deleteDir)
+                }
+                onClearNovelCache()
             },
             clearNovelTranslations = {
                 onClearNovelTranslations()

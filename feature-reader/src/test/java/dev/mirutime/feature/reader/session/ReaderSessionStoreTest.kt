@@ -1557,4 +1557,109 @@ class ReaderSessionStoreTest {
         assertTrue(store.state.value.documents.containsKey(3))
         assertEquals(listOf(2), trackerStarts)
     }
+
+    @Test
+    fun `retry on an already loaded chapter bumps document revision`() = runTest {
+        val repository = TestRepository(chapters, docs)
+        val store = ReaderSessionStore(
+            content = repository,
+            positions = InMemoryPositionStore(),
+            config = FakeConfigStore(),
+            readTracker = ReadTracker(repository),
+            scope = this,
+        )
+
+        store.open("book", 2, restoreSaved = false)
+        advanceUntilIdle()
+        val initialRevision = store.state.value.documents.getValue(2).revision
+
+        store.retry(2)
+        advanceUntilIdle()
+        assertEquals(initialRevision + 1L, store.state.value.documents.getValue(2).revision)
+
+        store.retry(2)
+        advanceUntilIdle()
+        assertEquals(initialRevision + 2L, store.state.value.documents.getValue(2).revision)
+    }
+
+    @Test
+    fun `retry on a loaded chapter keeps higher incoming revision`() = runTest {
+        val base = docs.getValue(2)
+        var retryDoc = base.copy(revision = 10L)
+        val repository = object : ReaderContentSource by TestRepository(chapters, docs) {
+            override suspend fun documentForRetry(bookUrl: String, chapterIndex: Int): ReaderDocument? = retryDoc
+        }
+        val store = ReaderSessionStore(
+            content = repository,
+            positions = InMemoryPositionStore(),
+            config = FakeConfigStore(),
+            readTracker = ReadTracker(repository),
+            scope = this,
+        )
+
+        store.open("book", 2, restoreSaved = false)
+        advanceUntilIdle()
+        store.retry(2)
+        advanceUntilIdle()
+        assertEquals(10L, store.state.value.documents.getValue(2).revision)
+    }
+
+    @Test
+    fun `failed retry on an already loaded chapter keeps Ready status and does not auto-retry`() = runTest {
+        val delegate = TestRepository(chapters, docs)
+        var retryCalls = 0
+        val repository = object : ReaderContentSource by delegate {
+            override suspend fun documentForRetry(bookUrl: String, chapterIndex: Int): ReaderDocument? {
+                retryCalls++
+                throw dev.mirutime.feature.reader.ReaderLoadFailure(
+                    title = "Offline",
+                    message = "No network",
+                    retryable = true,
+                )
+            }
+        }
+        val store = ReaderSessionStore(
+            content = repository,
+            positions = InMemoryPositionStore(),
+            config = FakeConfigStore(),
+            readTracker = ReadTracker(delegate),
+            scope = this,
+        )
+
+        store.open("book", 2, restoreSaved = false)
+        advanceUntilIdle()
+        assertEquals(ChapterLoadStatus.Ready, store.state.value.statuses[2])
+
+        store.retry(2)
+        advanceUntilIdle()
+        assertEquals(1, retryCalls)
+        assertEquals(ChapterLoadStatus.Ready, store.state.value.statuses[2])
+    }
+
+    @Test
+    fun `retry on a loaded original chapter rejects translationOnly fallback`() = runTest {
+        val delegate = TestRepository(chapters, docs)
+        val original = docs.getValue(2)
+        val repository = object : ReaderContentSource by delegate {
+            override suspend fun documentForRetry(bookUrl: String, chapterIndex: Int): ReaderDocument? =
+                original.copy(translationOnly = true, blocks = emptyList(), revision = 99L)
+        }
+        val store = ReaderSessionStore(
+            content = repository,
+            positions = InMemoryPositionStore(),
+            config = FakeConfigStore(),
+            readTracker = ReadTracker(delegate),
+            scope = this,
+        )
+
+        store.open("book", 2, restoreSaved = false)
+        advanceUntilIdle()
+        store.retry(2)
+        advanceUntilIdle()
+        val after = store.state.value.documents.getValue(2)
+        assertEquals(false, after.translationOnly)
+        assertEquals(original.blocks.size, after.blocks.size)
+        assertEquals(original.revision, after.revision)
+        assertEquals(ChapterLoadStatus.Ready, store.state.value.statuses[2])
+    }
 }

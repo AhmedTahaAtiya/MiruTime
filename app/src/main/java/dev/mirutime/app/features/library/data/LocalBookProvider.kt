@@ -5,6 +5,7 @@ import dev.mirutime.core.api.Chapter
 import dev.mirutime.core.api.ChapterContent as CoreChapterContent
 import dev.mirutime.core.api.ContentType
 import dev.mirutime.core.api.getOrNull
+import dev.mirutime.app.features.downloads.data.novelChapterImagesDirForBodyPath
 import dev.mirutime.core.host.FileSystem
 import dev.mirutime.core.log.MiruLog
 import dev.mirutime.core.text.localTextToParagraphHtml
@@ -274,7 +275,10 @@ internal suspend fun removeLibraryFiles(
                 deleteFileTree(fileSystem, copy.substringBeforeLast('.'))
             }
         }
-        book.bodyPaths.forEach { fileSystem.delete(it) }
+        book.bodyPaths.forEach { path ->
+            fileSystem.delete(path)
+            novelChapterImagesDirForBodyPath(path)?.let { deleteFileTree(fileSystem, it.absolutePath) }
+        }
         book.pagePathsJson.flatMap(::jsonStringArray)
             .filter { it.isNotBlank() }
             .forEach(fileSystem::delete)
