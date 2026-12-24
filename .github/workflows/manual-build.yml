@@ -113,9 +113,35 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-artifacts
-          cp app/build/outputs/apk/plain/release/app-plain-release.apk \
-            "release-artifacts/MiruTime-${SHORT_SHA}-universal.apk"
-          cp app/build/outputs/apk/manga/release/app-manga-release.apk \
+
+          find_universal_apk() {
+            local directory=$1
+            local expected_abis="arm64-v8a armeabi-v7a x86 x86_64"
+            local apk native_abis match=""
+            while IFS= read -r apk; do
+              native_abis=$(unzip -Z1 "$apk" \
+                | sed -n 's|^lib/\([^/]*\)/.*|\1|p' \
+                | sort -u | paste -sd ' ')
+              if [ "$native_abis" = "$expected_abis" ]; then
+                if [ -n "$match" ]; then
+                  echo "::error::Multiple universal APKs found in $directory"
+                  return 1
+                fi
+                match=$apk
+              fi
+            done < <(find "$directory" -maxdepth 1 -type f -name '*.apk' -print)
+            if [ -z "$match" ]; then
+              echo "::error::No universal APK with all four ABIs found in $directory"
+              find "$directory" -maxdepth 1 -type f -print >&2
+              return 1
+            fi
+            printf '%s\n' "$match"
+          }
+
+          plain_apk=$(find_universal_apk app/build/outputs/apk/plain/release)
+          manga_apk=$(find_universal_apk app/build/outputs/apk/manga/release)
+          cp "$plain_apk" "release-artifacts/MiruTime-${SHORT_SHA}-universal.apk"
+          cp "$manga_apk" \
             "release-artifacts/MiruTime-${SHORT_SHA}-experimental-manga-universal.apk"
           mapping=app/build/outputs/mapping/plainRelease/mapping.txt
           if [ ! -f "$mapping" ]; then
