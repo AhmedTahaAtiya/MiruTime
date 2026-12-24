@@ -17,15 +17,21 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-internal const val DEFAULT_PROMPT: String =
-    "Translate from {source_language} to {target_language}. " +
-        "The input is a JSON array of objects with an id and a text field. " +
+/**
+ * Technical JSON batch input/output contract shared by [DEFAULT_PROMPT] and
+ * non-raw custom novel prompts so style instructions cannot break JSON parsing.
+ */
+internal const val NOVEL_CONTRACT_SUFFIX_INTERNAL: String =
+    "The input is a JSON array of objects with an id and a text field. " +
         "Translate every item independently. " +
         "When an item has a max field, the translation must not be longer than that many characters; " +
         "shorten the wording instead of dropping meaning. " +
         "Return only JSON with a translations array; each item must contain the exact id " +
         "copied from the input and the translated text. " +
         "Do not merge, drop, renumber, or reorder items."
+
+internal const val DEFAULT_PROMPT: String =
+    "Translate from {source_language} to {target_language}. $NOVEL_CONTRACT_SUFFIX_INTERNAL"
 
 internal fun renderBasePrompt(
     prompt: PromptSpec?,
@@ -88,6 +94,50 @@ internal fun parseTranslations(
     provider: ProviderId,
 ): Map<String, String> = parseResponse(raw, units, provider).translations
 
+private val FENCED_JSON_BLOCK = Regex(
+    """```(?:json)?[ \t]*(?:\r?\n)?(.*?)(?:\r?\n)?[ \t]*```""",
+    setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+)
+
+private fun parseJsonWithFenceFallback(raw: String): kotlinx.serialization.json.JsonElement? {
+    // Always try direct JSON parsing first so valid JSON containing triple
+    // backticks inside a translated block is never corrupted.
+    runCatching { return Json.parseToJsonElement(raw) }
+
+    val candidates = ArrayList<String>()
+    // Prefer explicitly tagged ```json blocks, then any other fenced blocks.
+    val matches = FENCED_JSON_BLOCK.findAll(raw).toList()
+    for (match in matches) {
+        if (match.value.startsWith("```json", ignoreCase = true)) {
+            candidates += match.groupValues[1].trim()
+        }
+    }
+    for (match in matches) {
+        if (!match.value.startsWith("```json", ignoreCase = true)) {
+            candidates += match.groupValues[1].trim()
+        }
+    }
+    // Outer fence fallback when a translated JSON string itself contains ``` lines.
+    val firstFence = raw.indexOf("```")
+    val lastFence = raw.lastIndexOf("```")
+    if (firstFence >= 0 && lastFence > firstFence) {
+        val headerEnd = raw.indexOf('\n', firstFence)
+        if (headerEnd in (firstFence + 1) until lastFence) {
+            candidates += raw.substring(headerEnd + 1, lastFence).trim()
+        }
+    }
+    var firstArray: kotlinx.serialization.json.JsonArray? = null
+    var firstParsed: kotlinx.serialization.json.JsonElement? = null
+    for (candidate in candidates) {
+        if (candidate.isEmpty()) continue
+        val parsed = runCatching { Json.parseToJsonElement(candidate) }.getOrNull() ?: continue
+        if (parsed is JsonObject && parsed.containsKey("translations")) return parsed
+        if (parsed is JsonArray && firstArray == null) firstArray = parsed
+        if (firstParsed == null) firstParsed = parsed
+    }
+    return firstArray ?: firstParsed
+}
+
 /**
  * Parses the provider answer tolerantly: `terms` is optional and never fails the
  * chapter — a missing, malformed or non-array `terms` yields null while the
@@ -98,11 +148,8 @@ internal fun parseResponse(
     units: List<TranslationUnit>,
     provider: ProviderId,
 ): ParsedResponse {
-    val json = try {
-        Json.parseToJsonElement(raw)
-    } catch (_: Throwable) {
-        return ParsedResponse(parseNumberedTranslations(raw, units, provider))
-    }
+    val json = parseJsonWithFenceFallback(raw)
+        ?: return ParsedResponse(parseNumberedTranslations(raw, units, provider))
     return ParsedResponse(
         translations = parseJsonTranslations(json, units, provider),
         termsJson = parseTermsJson(json),

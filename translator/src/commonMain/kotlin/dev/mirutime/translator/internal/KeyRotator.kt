@@ -7,26 +7,34 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
+internal data class RotatedKey(
+    val index: Int,
+    val key: String,
+)
+
 internal class KeyRotator(
     keys: List<String>,
     private val cooldown: Duration = 1.minutes,
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     private class KeyState(
+        val index: Int,
         val key: String,
         var coolingUntil: TimeMark? = null,
     )
 
     private val mutex = Mutex()
-    private val states = keys.filter { it.isNotBlank() }.map(::KeyState)
+    private val states = keys
+        .filter { it.isNotBlank() }
+        .mapIndexed { index, key -> KeyState(index, key) }
     private var nextIndex = 0
 
-    suspend fun next(): String? = mutex.withLock {
+    suspend fun nextKey(): RotatedKey? = mutex.withLock {
         if (states.isEmpty()) return@withLock null
         repeat(states.size) {
             val state = states[nextIndex]
             nextIndex = (nextIndex + 1) % states.size
-            if (!state.isCooling()) return@withLock state.key
+            if (!state.isCooling()) return@withLock RotatedKey(state.index, state.key)
         }
         null
     }

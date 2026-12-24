@@ -19,11 +19,12 @@ data class LibraryPagerState(
     val firstError: Boolean = false,
     val moreError: Boolean = false,
     val pagesLoaded: Int = 0,
+    val silentRefreshing: Boolean = false,
 ) {
     val refreshing: Boolean get() = loadingFirst && books.isNotEmpty()
 
-    /** True while an automatic load-more must wait (first page, in flight, or failed). */
-    val loadMoreBlocked: Boolean get() = loadingFirst || loadingMore || moreError
+    /** True while an automatic load-more must wait (first page, in flight, silent refresh, or failed). */
+    val loadMoreBlocked: Boolean get() = loadingFirst || loadingMore || moreError || silentRefreshing
 
     /** Starts a new first-page load; keeps the current rows for a soft refresh. */
     fun beginFirst(): LibraryPagerState = copy(
@@ -36,6 +37,7 @@ data class LibraryPagerState(
         firstError = false,
         moreError = false,
         pagesLoaded = 0,
+        silentRefreshing = false,
     )
 
     fun applyFirst(generation: Int, page: LibraryPageSlice): LibraryPagerState =
@@ -76,11 +78,79 @@ data class LibraryPagerState(
                 firstError = false,
                 moreError = moreError,
                 pagesLoaded = pagesLoaded.coerceAtLeast(1),
+                silentRefreshing = false,
             )
         }
 
+    /** Marks a silent in-place refresh in flight without touching [loadingFirst]. */
+    fun beginSilent(): LibraryPagerState =
+        if (loadingFirst || loadingMore || silentRefreshing || pagesLoaded <= 0) {
+            this
+        } else {
+            copy(silentRefreshing = true)
+        }
+
+    fun endSilent(generation: Int): LibraryPagerState =
+        if (generation != this.generation || !silentRefreshing) {
+            this
+        } else {
+            copy(silentRefreshing = false)
+        }
+
+    /** Surfaces a non-destructive retry state when a silent refresh fails. */
+    fun failSilent(generation: Int): LibraryPagerState =
+        if (generation != this.generation) {
+            this
+        } else {
+            copy(silentRefreshing = false, firstError = true)
+        }
+
+    /**
+     * In-place silent refresh: updates changed rows/badges without flipping
+     * [loadingFirst] (no skeleton, no progress row, no cover reload flicker).
+     * Never truncates pages appended by a concurrent [applyMore] or clears
+     * [loadingMore]. Returns `this` verbatim when nothing changed.
+     */
+    fun applySilentBatch(
+        generation: Int,
+        books: List<LibraryBook>,
+        cursor: LibraryPageCursor?,
+        hasMore: Boolean,
+        total: Int?,
+        pagesLoaded: Int,
+        moreError: Boolean = false,
+    ): LibraryPagerState {
+        if (generation != this.generation || this.loadingFirst) return this
+        val nextPages = pagesLoaded.coerceAtLeast(1)
+        if (this.loadingMore || this.pagesLoaded > nextPages) {
+            return endSilent(generation)
+        }
+        val unique = books.distinctBy { it.bookKey }
+        if (unique == this.books &&
+            cursor == this.cursor &&
+            hasMore == this.hasMore &&
+            total == this.total &&
+            nextPages == this.pagesLoaded &&
+            moreError == this.moreError &&
+            !this.firstError
+        ) {
+            return endSilent(generation)
+        }
+        return copy(
+            books = unique,
+            cursor = cursor,
+            hasMore = hasMore,
+            total = total,
+            loadingFirst = false,
+            firstError = false,
+            moreError = moreError,
+            pagesLoaded = nextPages,
+            silentRefreshing = false,
+        )
+    }
+
     fun beginMore(): LibraryPagerState =
-        if (!hasMore || cursor == null || loadingFirst || loadingMore || moreError) {
+        if (!hasMore || cursor == null || loadMoreBlocked) {
             this
         } else {
             copy(loadingMore = true, moreError = false)
@@ -105,7 +175,7 @@ data class LibraryPagerState(
         if (generation != this.generation) {
             this
         } else {
-            copy(loadingFirst = false, loadingMore = false, firstError = true)
+            copy(loadingFirst = false, loadingMore = false, firstError = true, silentRefreshing = false)
         }
 
     fun failMore(generation: Int): LibraryPagerState =

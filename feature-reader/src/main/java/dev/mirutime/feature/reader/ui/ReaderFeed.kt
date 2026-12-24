@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.mirutime.feature.reader.R
+import dev.mirutime.app.features.reader.document.BlockKind
 import dev.mirutime.app.features.reader.document.ReadingAnchor
 import dev.mirutime.feature.reader.feedItemKey
 import dev.mirutime.feature.reader.ChapterLoadStatus
@@ -311,6 +312,22 @@ internal fun ReaderFeed(
     val startPadding = contentPadding.calculateLeftPadding(LocalLayoutDirection.current)
     val endPadding = contentPadding.calculateRightPadding(LocalLayoutDirection.current)
     val bottomPadding = contentPadding.calculateBottomPadding()
+    // One retry coordinator per chapter URL so N failed images trigger at
+    // most ONE automatic chapter refresh even after revision bumps.
+    val imageRetryPolicies = remember {
+        java.util.concurrent.ConcurrentHashMap<String, InlineImageRetryPolicy>()
+    }
+    val activeChapterUrls = remember(state.documents, state.feed.chapterEntryRanges) {
+        buildSet {
+            state.documents.values.forEach { add(it.chapterUrl) }
+            state.feed.chapterEntryRanges.keys.forEach { idx ->
+                state.documents[idx]?.chapterUrl?.let(::add)
+            }
+        }
+    }
+    LaunchedEffect(activeChapterUrls) {
+        imageRetryPolicies.keys.retainAll(activeChapterUrls)
+    }
 
     LazyColumn(
         state = listState,
@@ -365,6 +382,15 @@ internal fun ReaderFeed(
                         ?.get(entry.block.id.index)
                         ?.takeIf { it.isNotBlank() }
                     val glossaryBlock = chapterTranslation?.renderedBlocks?.get(entry.block.id.index)
+                    val isImage = entry.block.kind == BlockKind.Image
+                    val chapterDoc = if (isImage) state.documents[entry.chapterIndex] else null
+                    val imageRetryPolicy = if (isImage) {
+                        imageRetryPolicies.computeIfAbsent(entry.block.id.chapterUrl) {
+                            InlineImageRetryPolicy()
+                        }
+                    } else {
+                        null
+                    }
                     ReaderBlockView(
                         block = entry.block,
                         style = style,
@@ -376,6 +402,9 @@ internal fun ReaderFeed(
                         bleed = maxOf(startPadding, endPadding),
                         glossaryBlock = glossaryBlock,
                         bookUrl = state.book?.bookUrl.orEmpty(),
+                        inlineImageRetryPolicy = imageRetryPolicy,
+                        documentRevision = chapterDoc?.revision ?: 0L,
+                        onRefreshChapter = if (isImage) ({ onRetry(entry.chapterIndex) }) else null,
                     )
                 }
                 is FeedEntry.Gap -> {

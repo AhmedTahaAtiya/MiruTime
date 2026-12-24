@@ -271,7 +271,32 @@ interface DownloadFileStore {
     fun pagePaths(pagePathsJson: String): List<String>
     fun encodePagePaths(paths: List<String>): String
     fun deleteChapterFiles(bookId: Long, chapterId: Long)
+    fun deleteChapterFiles(bookId: Long, chapterId: Long, bodyPath: String?) {
+        deleteChapterFiles(bookId, chapterId)
+    }
     fun deleteBookFiles(bookId: Long)
+    fun writeChapterImage(bookId: Long, chapterId: Long, url: String, bytes: ByteArray): String? = null
+    fun writeChapterImageIfRegistered(
+        bookId: Long,
+        chapterId: Long,
+        url: String,
+        bytes: ByteArray,
+    ): String? = null
+    fun readChapterImage(bookId: Long, chapterId: Long, url: String): ByteArray? = null
+    fun hasValidChapterImage(bookId: Long, chapterId: Long, url: String): Boolean = false
+    fun readChapterImageForBook(bookId: Long, url: String): ByteArray? = null
+    fun findChapterImageByUrl(url: String): java.io.File? = null
+    fun chapterTargetForUrl(url: String): Pair<Long, Long>? = null
+    fun registerChapterImages(
+        bookId: Long,
+        chapterId: Long,
+        urls: Collection<String>,
+        bodyPath: String? = null,
+    ) {}
+    fun invalidateChapterImageByUrl(url: String) {}
+    fun deleteChapterImages(bookId: Long, chapterId: Long) {}
+    fun deleteBodyFileAndImages(bodyPath: String) {}
+    fun clearChapterImageIndex() {}
 }
 
 data class StoredText(

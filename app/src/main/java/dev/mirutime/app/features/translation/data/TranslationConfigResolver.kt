@@ -4,6 +4,7 @@ import dev.mirutime.app.features.book.data.PluginBookIndex
 
 import dev.mirutime.app.features.settings.data.TranslationConfig
 import dev.mirutime.app.features.settings.data.TranslationPair
+import dev.mirutime.translator.OpenAiResponseFormat
 import dev.mirutime.translator.ProviderId
 import dev.mirutime.translator.TranslationProviderConfig
 import kotlin.time.Duration.Companion.seconds
@@ -25,6 +26,10 @@ data class TranslationSettingsSnapshot(
     val openAiCompatibleModel: String = "",
     val openAiCompatibleBaseUrl: String = "",
     val openAiCompatibleReasoningEffort: String = "",
+    val openAiCompatibleResponseFormat: String = "",
+    val openAiCompatibleExtraBody: String = "",
+    val openAiCompatibleHeaders: String = "",
+    val openAiCompatibleResponsePath: String = "",
     val anthropicKeys: String = "",
     val anthropicModel: String = "",
     val anthropicReasoningEffort: String = "",
@@ -61,6 +66,10 @@ fun resolveProviderConfigs(
         baseUrl: String? = null,
         folderId: String? = null,
         reasoningEffort: String? = null,
+        responseFormat: OpenAiResponseFormat? = null,
+        extraBodyJson: String? = null,
+        customHeadersRaw: String? = null,
+        responsePath: String? = null,
     ): TranslationProviderConfig {
         val cap = if (provider == ProviderId.YANDEX_PA) 16 else 32
         return TranslationProviderConfig(
@@ -75,6 +84,10 @@ fun resolveProviderConfigs(
             folderId = folderId?.trimmedOrNull(),
             useJsonSchema = false,
             reasoningEffort = reasoningEffort?.trim()?.lowercase()?.takeIf { it.isNotEmpty() },
+            responseFormat = responseFormat,
+            extraBodyJson = extraBodyJson?.trimmedOrNull(),
+            customHeadersRaw = customHeadersRaw?.takeIf { it.isNotBlank() },
+            responsePath = responsePath?.trimmedOrNull(),
             chunkConcurrency = settings.chunkConcurrency.coerceIn(1, cap),
         )
     }
@@ -101,6 +114,10 @@ fun resolveProviderConfigs(
             model = settings.openAiCompatibleModel,
             baseUrl = settings.openAiCompatibleBaseUrl,
             reasoningEffort = settings.openAiCompatibleReasoningEffort,
+            responseFormat = OpenAiResponseFormat.from(settings.openAiCompatibleResponseFormat),
+            extraBodyJson = settings.openAiCompatibleExtraBody,
+            customHeadersRaw = settings.openAiCompatibleHeaders,
+            responsePath = settings.openAiCompatibleResponsePath,
         ),
         config(
             ProviderId.ANTHROPIC,

@@ -76,6 +76,10 @@ data class PersistedSettings(
     val openAiCompatibleModel: String = "",
     val openAiCompatibleBaseUrl: String = "",
     val openAiCompatibleReasoningEffort: String = "",
+    val openAiCompatibleResponseFormat: String = "",
+    val openAiCompatibleExtraBody: String = "",
+    val openAiCompatibleHeaders: String = "",
+    val openAiCompatibleResponsePath: String = "",
     val anthropicKeys: String = "",
     val anthropicModel: String = "claude-sonnet-5-5",
     val anthropicReasoningEffort: String = "",
@@ -86,6 +90,7 @@ data class PersistedSettings(
     val mangaPrompt: String = "",
     val promptPresets: List<Pair<String, String>> = defaultPromptPresets,
     val promptEnglishLocale: Boolean = true,
+    val promptRawMode: Boolean = false,
     val maxOutputTokens: Int = 0,
     val timeoutSeconds: Int = 180,
     val maxAttempts: Int = 6,
@@ -137,7 +142,12 @@ data class PersistedSettings(
             "geminiEffort=${sanitizeReasoningEffortForLog(geminiReasoningEffort)}, " +
             "openAiEffort=${sanitizeReasoningEffortForLog(openAiReasoningEffort)}, " +
             "compatibleEffort=${sanitizeReasoningEffortForLog(openAiCompatibleReasoningEffort)}, " +
+            "compatibleFormat=${sanitizeResponseFormatForLog(openAiCompatibleResponseFormat)}, " +
+            "compatibleExtraBody=${openAiCompatibleExtraBody.isNotBlank()}, " +
+            "compatibleHeaders=${openAiCompatibleHeaders.isNotBlank()}, " +
+            "compatibleResponsePath=${openAiCompatibleResponsePath.isNotBlank()}, " +
             "anthropicEffort=${sanitizeReasoningEffortForLog(anthropicReasoningEffort)}, " +
+            "promptRawMode=$promptRawMode, " +
             "chunkConcurrency=$chunkConcurrency, appLanguage=$appLanguage, " +
             "gridColumns=$gridColumns, listLayout=$listLayout, cardStyle=$cardStyle, " +
             "pinnedSources=${pinnedSources.size}, filterPresets=${filterPresets.size}, " +
@@ -235,6 +245,17 @@ internal fun sanitizeReasoningEffortForLog(raw: String): String {
         norm.isEmpty() -> "default"
         norm in KNOWN_REASONING_EFFORTS -> norm
         norm.toIntOrNull() != null -> "numeric"
+        else -> "custom"
+    }
+}
+
+private val KNOWN_RESPONSE_FORMATS = setOf("json_object", "json_schema", "off")
+
+internal fun sanitizeResponseFormatForLog(raw: String): String {
+    val norm = raw.trim().lowercase()
+    return when {
+        norm.isEmpty() -> "default"
+        norm in KNOWN_RESPONSE_FORMATS -> norm
         else -> "custom"
     }
 }
@@ -344,6 +365,14 @@ class SettingsStore(private val values: KeyValueStore) {
                 ?: defaults.openAiCompatibleBaseUrl,
             openAiCompatibleReasoningEffort = values.getString(KEY_OPENAI_COMPATIBLE_REASONING_EFFORT)
                 ?: defaults.openAiCompatibleReasoningEffort,
+            openAiCompatibleResponseFormat = values.getString(KEY_OPENAI_COMPATIBLE_RESPONSE_FORMAT)
+                ?: defaults.openAiCompatibleResponseFormat,
+            openAiCompatibleExtraBody = values.getString(KEY_OPENAI_COMPATIBLE_EXTRA_BODY)
+                ?: defaults.openAiCompatibleExtraBody,
+            openAiCompatibleHeaders = values.getString(KEY_OPENAI_COMPATIBLE_HEADERS)
+                ?: defaults.openAiCompatibleHeaders,
+            openAiCompatibleResponsePath = values.getString(KEY_OPENAI_COMPATIBLE_RESPONSE_PATH)
+                ?: defaults.openAiCompatibleResponsePath,
             anthropicKeys = values.getString(KEY_ANTHROPIC_KEYS) ?: defaults.anthropicKeys,
             anthropicModel = values.getString(KEY_ANTHROPIC_MODEL) ?: defaults.anthropicModel,
             anthropicReasoningEffort = values.getString(KEY_ANTHROPIC_REASONING_EFFORT)
@@ -360,6 +389,8 @@ class SettingsStore(private val values: KeyValueStore) {
                 ?: defaults.promptPresets,
             promptEnglishLocale = values.getBoolean(KEY_PROMPT_ENGLISH_LOCALE)
                 ?: defaults.promptEnglishLocale,
+            promptRawMode = values.getBoolean(KEY_PROMPT_RAW_MODE)
+                ?: defaults.promptRawMode,
             maxOutputTokens = values.getInt(KEY_MAX_OUTPUT_TOKENS)
                 ?: defaults.maxOutputTokens,
             timeoutSeconds = values.getInt(KEY_TIMEOUT_SECONDS) ?: defaults.timeoutSeconds,
@@ -488,6 +519,10 @@ class SettingsStore(private val values: KeyValueStore) {
                 KEY_OPENAI_COMPATIBLE_MODEL to settings.openAiCompatibleModel,
                 KEY_OPENAI_COMPATIBLE_BASE_URL to settings.openAiCompatibleBaseUrl,
                 KEY_OPENAI_COMPATIBLE_REASONING_EFFORT to settings.openAiCompatibleReasoningEffort,
+                KEY_OPENAI_COMPATIBLE_RESPONSE_FORMAT to settings.openAiCompatibleResponseFormat,
+                KEY_OPENAI_COMPATIBLE_EXTRA_BODY to settings.openAiCompatibleExtraBody,
+                KEY_OPENAI_COMPATIBLE_HEADERS to settings.openAiCompatibleHeaders,
+                KEY_OPENAI_COMPATIBLE_RESPONSE_PATH to settings.openAiCompatibleResponsePath,
                 KEY_ANTHROPIC_KEYS to settings.anthropicKeys,
                 KEY_ANTHROPIC_MODEL to settings.anthropicModel,
                 KEY_ANTHROPIC_REASONING_EFFORT to settings.anthropicReasoningEffort,
@@ -498,6 +533,7 @@ class SettingsStore(private val values: KeyValueStore) {
                 KEY_MANGA_PROMPT to settings.mangaPrompt,
                 KEY_PROMPT_PRESETS to encodePresets(settings.promptPresets),
                 KEY_PROMPT_ENGLISH_LOCALE to settings.promptEnglishLocale,
+                KEY_PROMPT_RAW_MODE to settings.promptRawMode,
                 KEY_MAX_OUTPUT_TOKENS to settings.maxOutputTokens,
                 KEY_TIMEOUT_SECONDS to settings.timeoutSeconds,
                 KEY_MAX_ATTEMPTS to settings.maxAttempts,
@@ -592,6 +628,14 @@ class SettingsStore(private val values: KeyValueStore) {
         private const val KEY_OPENAI_COMPATIBLE_BASE_URL = "TRANSLATION_OPENAI_COMPATIBLE_BASE_URL"
         private const val KEY_OPENAI_COMPATIBLE_REASONING_EFFORT =
             "TRANSLATION_OPENAI_COMPATIBLE_REASONING_EFFORT"
+        private const val KEY_OPENAI_COMPATIBLE_RESPONSE_FORMAT =
+            "TRANSLATION_OPENAI_COMPATIBLE_RESPONSE_FORMAT"
+        private const val KEY_OPENAI_COMPATIBLE_EXTRA_BODY =
+            "TRANSLATION_OPENAI_COMPATIBLE_EXTRA_BODY"
+        private const val KEY_OPENAI_COMPATIBLE_HEADERS =
+            "TRANSLATION_OPENAI_COMPATIBLE_HEADERS"
+        private const val KEY_OPENAI_COMPATIBLE_RESPONSE_PATH =
+            "TRANSLATION_OPENAI_COMPATIBLE_RESPONSE_PATH"
         private const val KEY_ANTHROPIC_KEYS = "TRANSLATION_ANTHROPIC_KEYS"
         private const val KEY_ANTHROPIC_MODEL = "TRANSLATION_ANTHROPIC_MODEL"
         private const val KEY_ANTHROPIC_REASONING_EFFORT = "TRANSLATION_ANTHROPIC_REASONING_EFFORT"
@@ -602,6 +646,7 @@ class SettingsStore(private val values: KeyValueStore) {
         private const val KEY_MANGA_PROMPT = "TRANSLATION_MANGA_SYSTEM_PROMPT"
         private const val KEY_PROMPT_PRESETS = "TRANSLATION_PROMPT_PRESETS"
         private const val KEY_PROMPT_ENGLISH_LOCALE = "TRANSLATION_PROMPT_USE_ENGLISH_LOCALE"
+        private const val KEY_PROMPT_RAW_MODE = "TRANSLATION_PROMPT_RAW_MODE"
         private const val KEY_MAX_OUTPUT_TOKENS = "TRANSLATION_MAX_OUTPUT_TOKENS"
         private const val KEY_TIMEOUT_SECONDS = "TRANSLATION_TIMEOUT_SECONDS"
         private const val KEY_MAX_ATTEMPTS = "TRANSLATION_MAX_ATTEMPTS"

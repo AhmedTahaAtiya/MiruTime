@@ -77,10 +77,13 @@ object ChapterTranslationPlanner {
         val novelPrompt = AppSettings.novelPrompts.firstOrNull {
             it.bookUrl == bookUrl || it.bookUrl == actualUrl
         }
-        val prompt = composePrompt(
-            base = AppSettings.activePrompt,
-            override = novelPrompt?.prompt.orEmpty(),
-            append = novelPrompt?.append == true,
+        val prompt = applyNovelPromptMode(
+            prompt = composePrompt(
+                base = AppSettings.activePrompt,
+                override = novelPrompt?.prompt.orEmpty(),
+                append = novelPrompt?.append == true,
+            ),
+            rawMode = AppSettings.promptRawMode,
         )
         return ChapterTranslationConfig(mode = mode, prompt = prompt)
     }

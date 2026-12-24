@@ -44,6 +44,26 @@ class PageFailureTest {
             runCatching { pageBytesFor(204, null) }.exceptionOrNull()
                 ?.let { (it as ChapterDownloadException).kind },
         )
-        assertEquals(3, pageBytesFor(200, byteArrayOf(1, 2, 3)).size)
+        assertEquals(
+            ChapterFailureKind.NETWORK,
+            runCatching { pageBytesFor(200, "<html>cf</html>".toByteArray()) }.exceptionOrNull()
+                ?.let { (it as ChapterDownloadException).kind },
+        )
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
+        assertEquals(jpeg.size, pageBytesFor(200, jpeg).size)
+        // Strict 14-byte BMP header accepted; plain ASCII "BM..." rejected.
+        val validBmp = byteArrayOf(
+            0x42, 0x4D,
+            0x36, 0x00, 0x00, 0x00, // bfSize = 54
+            0x00, 0x00, 0x00, 0x00, // reserved
+            0x36, 0x00, 0x00, 0x00, // bfOffBits = 54
+        )
+        assertEquals(validBmp.size, pageBytesFor(200, validBmp).size)
+        assertEquals(
+            ChapterFailureKind.NETWORK,
+            runCatching { pageBytesFor(200, "BMhello world, not a bitmap".toByteArray()) }
+                .exceptionOrNull()
+                ?.let { (it as ChapterDownloadException).kind },
+        )
     }
 }

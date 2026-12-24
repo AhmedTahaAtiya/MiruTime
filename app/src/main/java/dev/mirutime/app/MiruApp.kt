@@ -35,6 +35,9 @@ import dev.mirutime.app.features.book.data.PluginBookIndex
 import dev.mirutime.app.features.book.data.pageBytesFor
 import dev.mirutime.app.features.book.data.pageFailureFor
 import dev.mirutime.app.features.book.data.cachedTranslationRequest
+import dev.mirutime.app.features.library.data.CoverBytes
+import dev.mirutime.feature.reader.api.MIRU_BYPASS_LOCAL_IMAGE_HEADER
+import dev.mirutime.imageloader.LocalImageFile
 import dev.mirutime.app.features.downloads.data.DownloadEngine
 import dev.mirutime.app.features.downloads.data.DownloadNotifier
 import dev.mirutime.app.features.downloads.data.DownloadNotifications
@@ -85,6 +88,8 @@ import dev.mirutime.app.features.translation.data.GlossaryTranslationCoordinator
 import dev.mirutime.app.features.translation.data.RoomTranslationCache
 import dev.mirutime.app.features.translation.data.RoomTranslationQueueStore
 import dev.mirutime.app.features.translation.data.WorkManagerTranslationScheduler
+import dev.mirutime.app.features.translation.data.TranslationLogStore
+import dev.mirutime.app.features.translation.data.applyNovelPromptMode
 import dev.mirutime.app.features.translation.data.composePrompt
 import dev.mirutime.app.features.translation.data.pluginIdOf
 import dev.mirutime.app.features.translation.data.translationMode
@@ -216,6 +221,10 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
     // Real download queue: Room is the state source, one unique WorkManager
     // chain per book, bytes under filesDir/downloads. Not a singleton queue.
     private val downloadFiles by lazy { LocalDownloadFileStore(File(filesDir, "downloads")) }
+
+    internal fun deleteDownloadBookFiles(bookId: Long) {
+        downloadFiles.deleteBookFiles(bookId)
+    }
     // One real book provider shared by the book screen and the reader.
     private val bookWriteLocks = BookWriteLocks()
 
@@ -245,6 +254,10 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             // Catalogue add for an entry that is not a library row yet.
             opds = opdsController,
             evictImageCache = ::evictImageCache,
+            prefetchImage = { url ->
+                val loader = SingletonImageLoader.get(this@MiruApp)
+                loader.enqueue(coil3.request.ImageRequest.Builder(this@MiruApp).data(url).build())
+            },
         )
     }
     // One Finder provider shared by the Finder tab and migration search; it
@@ -375,6 +388,10 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             clearHost = pluginGraph::clearOpdsCatalogHost,
         )
     }
+    val translationLogStore: TranslationLogStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        val safeFilesDir = File(applicationInfo.dataDir, "files")
+        TranslationLogStore(File(safeFilesDir, TranslationLogStore.FILE_NAME))
+    }
     val readerGraph: ReaderGraph by lazy {
         ReaderGraph(
             this,
@@ -384,13 +401,16 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             { url, headers ->
                 // Manga pages are larger than covers; the grid timeout would
                 // cut long strips off on slow CDNs.
-                pluginGraph.fetchImage("", url, headers, timeoutMs = MangaPageFetchTimeoutMs).bytes
+                pluginGraph.fetchImage("", url, headers, timeoutMs = MangaPageFetchTimeoutMs)
+                    .takeIf { it.status in 200..299 && CoverBytes.isValidImage(it.bytes) }
+                    ?.bytes
             },
             pluginGraph.cfGate,
             pluginGraph.plainEngine,
             pdfPageRenderer,
             glossaryRepository,
             glossaryAutomatonCache,
+            translationLogStore.listener,
         )
     }
     val downloadEngine: DownloadEngine by lazy {
@@ -532,7 +552,10 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             readerStore = readerBackupStore,
             pluginKvStore = pluginGraph.keyValueStore,
             localSourcesStore = localSourcesBackupStore,
-            clearImageCaches = ::clearImageCaches,
+            clearImageCaches = {
+                clearImageCaches()
+                downloadFiles.clearChapterImageIndex()
+            },
             repair = {
                 libraryRepository.repairKeyUrls(
                     onBookKeyRewritten = copyNovelSettingsForRepair,
@@ -577,6 +600,9 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
                 translationScheduler.cancelAll()
                 readerGraph.translations.clearAll()
                 pluginBookProvider.clearAllChapterStatuses()
+            },
+            onClearNovelCache = {
+                downloadFiles.clearChapterImageIndex()
             },
             clearImageLoader = ::clearImageCaches,
             videoDirs = listOf(File(filesDir, VideoDownloadManager.DIR_NAME)),
@@ -671,13 +697,38 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
                     val direct = File(stored.path)
                     if (direct.isAbsolute) direct else File(filesDir, stored.path)
                 }
-                file?.takeIf { it.isFile }?.readText()
+                val html = file?.takeIf { it.isFile }?.readText()
+                if (html != null && row != null && chapter != null) {
+                    val imageUrls = dev.mirutime.app.features.book.data.extractHtmlImageUrls(
+                        html,
+                        chapter.url.orEmpty(),
+                    )
+                    if (imageUrls.isNotEmpty()) {
+                        downloadFiles.registerChapterImages(
+                            row.bookId,
+                            chapter.chapterId,
+                            imageUrls,
+                            file.absolutePath,
+                        )
+                    }
+                }
+                html
             },
             coverLoader = { bookUrl ->
                 libraryRepository.book(bookUrl)?.bookId?.let { coverStore.localCoverBytes(it) }
             },
+            localImageLoader = { bookUrl, url ->
+                libraryRepository.book(bookUrl)?.bookId?.let { bookId ->
+                    downloadFiles.readChapterImageForBook(bookId, url)
+                }
+            },
             fetchImage = { sourceId, url ->
-                pluginGraph.fetchImage(sourceId, url, pluginGraph.imageHeadersFor(url))
+                pluginGraph.fetchImage(
+                    sourceId,
+                    url,
+                    pluginGraph.imageHeadersFor(url),
+                    timeoutMs = INLINE_IMAGE_FETCH_TIMEOUT_MS,
+                )
                     .takeIf { it.status in 200..299 }
                     ?.bytes
             },
@@ -696,10 +747,13 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
                 val novelPrompt = AppSettings.novelPrompts.firstOrNull {
                     it.bookUrl == bookUrl || it.bookUrl == actualUrl
                 }
-                val prompt = composePrompt(
-                    base = AppSettings.activePrompt,
-                    override = novelPrompt?.prompt.orEmpty(),
-                    append = novelPrompt?.append == true,
+                val prompt = applyNovelPromptMode(
+                    prompt = composePrompt(
+                        base = AppSettings.activePrompt,
+                        override = novelPrompt?.prompt.orEmpty(),
+                        append = novelPrompt?.append == true,
+                    ),
+                    rawMode = AppSettings.promptRawMode,
                 )
                 resolveEpubChapterTranslations(
                     bookUrl = bookUrl,
@@ -723,7 +777,12 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
     // App-level translator for the in-app browser. The reader keeps its own
     // private graph; this one is built only when a web page is opened.
     val translationGraph: TranslationGraph by lazy {
-        TranslationGraph(this, pluginGraph.cfGate, pluginGraph.plainEngine)
+        TranslationGraph(
+            this,
+            pluginGraph.cfGate,
+            pluginGraph.plainEngine,
+            eventListener = translationLogStore.listener,
+        )
     }
 
     // The isolated PDF renderer process instantiates this Application too, so
@@ -1069,23 +1128,81 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
     // cookies and per-host headers apply; the graph is resolved on the first
     // request, never during the first frame.
     override fun newImageLoader(context: Context): ImageLoader =
-        buildImageLoader(context) { url, headers ->
-            // Merge per-host Referer/Origin/Authorization/User-Agent headers so
-            // inline novel illustrations and covers work on hotlink-protected CDNs.
-            val hostHeaders = pluginGraph.imageHeadersFor(url)
-            val merged = if (hostHeaders.isEmpty()) {
-                headers
-            } else {
-                LinkedHashMap<String, String>(hostHeaders.size + headers.size).apply {
-                    putAll(hostHeaders)
-                    headers.forEach { (key, value) ->
-                        keys.removeAll { it.equals(key, ignoreCase = true) }
-                        put(key, value)
+        buildImageLoader(
+            context = context,
+            localImage = { url, headers ->
+                val bypassLocal = headers.keys.any {
+                    it.equals(MIRU_BYPASS_LOCAL_IMAGE_HEADER, ignoreCase = true)
+                }
+                if (bypassLocal) {
+                    downloadFiles.invalidateChapterImageByUrl(url)
+                    MiruLog.d("reader", "event=inline-image-local-invalidate reason=bypass")
+                    return@buildImageLoader null
+                }
+                val localFile = downloadFiles.findChapterImageByUrl(url)
+                    ?: return@buildImageLoader null
+                val mime = runCatching {
+                    val head = ByteArray(14)
+                    val read = localFile.inputStream().use { it.read(head) }
+                    if (read > 0) CoverBytes.mimeType(head.copyOf(read)) else null
+                }.getOrNull()
+                if (mime != null) {
+                    LocalImageFile(localFile, mime)
+                } else {
+                    downloadFiles.invalidateChapterImageByUrl(url)
+                    MiruLog.d("reader", "event=inline-image-local-invalidate reason=corrupt")
+                    null
+                }
+            },
+            fetch = { url, headers ->
+                val cleanHeaders = headers.filterKeys {
+                    !it.equals(MIRU_BYPASS_LOCAL_IMAGE_HEADER, ignoreCase = true)
+                }
+                // Merge per-host Referer/Origin/Authorization/User-Agent headers so
+                // inline novel illustrations and covers work on hotlink-protected CDNs.
+                val hostHeaders = pluginGraph.imageHeadersFor(url)
+                val merged = if (hostHeaders.isEmpty()) {
+                    cleanHeaders
+                } else {
+                    LinkedHashMap<String, String>(hostHeaders.size + cleanHeaders.size).apply {
+                        putAll(hostHeaders)
+                        cleanHeaders.forEach { (key, value) ->
+                            keys.removeAll { it.equals(key, ignoreCase = true) }
+                            put(key, value)
+                        }
                     }
                 }
-            }
-            pluginGraph.fetchImage("", url, merged)
-        }
+                val fetched = pluginGraph.fetchImage(
+                    "",
+                    url,
+                    merged,
+                    timeoutMs = INLINE_IMAGE_FETCH_TIMEOUT_MS,
+                )
+                if (fetched.status in 200..299) {
+                    val bytes = fetched.bytes
+                    if (bytes == null || !CoverBytes.isValidImage(bytes)) {
+                        return@buildImageLoader dev.mirutime.imageloader.FetchedImage(status = 502)
+                    }
+                    val savedPath = downloadFiles.chapterTargetForUrl(url)?.let { (bookId, chapterId) ->
+                        try {
+                            downloadFiles.writeChapterImageIfRegistered(bookId, chapterId, url, bytes)
+                        } catch (e: Exception) {
+                            MiruLog.d("reader", "event=inline-image-writeback-failed error=${e::class.simpleName}")
+                            null
+                        }
+                    }
+                    if (savedPath != null) {
+                        val updatedHeaders = LinkedHashMap<String, String>(fetched.headers.size + 1).apply {
+                            putAll(fetched.headers)
+                            keys.removeAll { it.equals("Cache-Control", ignoreCase = true) }
+                            put("Cache-Control", "no-store")
+                        }
+                        return@buildImageLoader fetched.copy(headers = updatedHeaders)
+                    }
+                }
+                fetched
+            },
+        )
             .also { trimImageLoader = it }
 
     // System memory pressure: shrink the image cache, never touch plugin
@@ -1141,6 +1258,7 @@ private val STRICT_MODE_ALLOWLIST = listOf(
 )
 
 private const val MangaPageFetchTimeoutMs = 30_000L
+private const val INLINE_IMAGE_FETCH_TIMEOUT_MS = 20_000L
 
 // Content version of the book_search index written by this build. Bumped when
 // the indexed text gains a new source; MiruApp backfills older indexes.

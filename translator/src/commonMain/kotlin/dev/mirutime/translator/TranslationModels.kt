@@ -110,6 +110,22 @@ data class TranslationUnit(
     val maxChars: Int = 0,
 )
 
+enum class OpenAiResponseFormat {
+    JSON_OBJECT,
+    JSON_SCHEMA,
+    OFF,
+    ;
+
+    companion object {
+        fun from(raw: String?): OpenAiResponseFormat? = when (raw?.trim()?.lowercase()) {
+            "json_object" -> JSON_OBJECT
+            "json_schema" -> JSON_SCHEMA
+            "off", "none" -> OFF
+            else -> null
+        }
+    }
+}
+
 data class BatchTranslationRequest(
     val bookId: Long,
     val chapterKey: String,
@@ -120,6 +136,7 @@ data class BatchTranslationRequest(
     val prompt: PromptSpec? = null,
     val scope: TranslationScope = TranslationScope.STANDARD,
     val revision: TranslationRevision = TranslationRevision(),
+    val meta: TranslationRequestMeta? = null,
 )
 
 data class BatchTranslationResult(
@@ -148,6 +165,7 @@ data class MetadataTranslationRequest(
     val target: LanguageCode,
     val provider: ProviderId,
     val prompt: PromptSpec? = null,
+    val meta: TranslationRequestMeta? = null,
 )
 
 data class TitleTranslationRequest(
@@ -157,6 +175,7 @@ data class TitleTranslationRequest(
     val target: LanguageCode,
     val provider: ProviderId,
     val prompt: PromptSpec? = null,
+    val meta: TranslationRequestMeta? = null,
 )
 
 data class TranslationProviderConfig(
@@ -176,6 +195,13 @@ data class TranslationProviderConfig(
     val folderId: String? = null,
     val useJsonSchema: Boolean = false,
     val reasoningEffort: String? = null,
+    val responseFormat: OpenAiResponseFormat? = null,
+    val extraBodyJson: String? = null,
+    /** Raw newline-separated `Name: Value` headers; parsed and validated inside OpenAiCompatibleProvider. */
+    val customHeadersRaw: String? = null,
+    val responsePath: String? = null,
+    /** When true, passes per-request `timeoutMs` into [TranslationHttpClient] (used by test probes). */
+    val budgetedHttpTimeout: Boolean = false,
     /**
      * Maximum number of chunks/batches translated concurrently. The app configures
      * this per provider because every operator has its own rate limits. Defaults:
@@ -193,5 +219,8 @@ data class TranslationProviderConfig(
             "maxOutputTokens=$maxOutputTokens, timeout=$timeout, maxAttempts=$maxAttempts, " +
             "maxCharsPerRequest=$maxCharsPerRequest, folderId=$folderId, " +
             "useJsonSchema=$useJsonSchema, reasoningEffort=$reasoningEffort, " +
+            "responseFormat=$responseFormat, hasExtraBody=${!extraBodyJson.isNullOrBlank()}, " +
+            "hasCustomHeaders=${!customHeadersRaw.isNullOrBlank()}, " +
+            "responsePath=$responsePath, budgetedHttpTimeout=$budgetedHttpTimeout, " +
             "chunkConcurrency=$chunkConcurrency)"
 }

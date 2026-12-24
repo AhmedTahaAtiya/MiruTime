@@ -76,7 +76,7 @@ class CoverReactivityContractTest {
         assertTrue(library.contains("coverFixes[book.bookKey] = fresh"))
         assertTrue(library.contains("val fixCover: (LibraryBook) -> LibraryBook"))
         assertTrue(library.contains("book = fixCover(book)"))
-        assertTrue(library.contains("reloadKey = pager.generation"))
+        assertTrue(library.contains("reloadKey = coverReloadTick"))
         // The shared continue block gets the same repair callback; the screen
         // now owns it instead of the deleted private resume card.
         assertTrue(library.contains("onRetry = {"))

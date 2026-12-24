@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -44,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,6 +53,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -59,9 +62,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import android.widget.Toast
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import android.net.Uri
 import android.content.Intent
@@ -123,6 +129,7 @@ import dev.mirutime.app.features.finder.ui.SourceCatalogScreen
 import dev.mirutime.app.features.library.data.LibraryUpdateService
 import dev.mirutime.app.features.library.data.RoomLibraryDataProvider
 import dev.mirutime.app.features.library.ui.LibraryScreen
+import dev.mirutime.app.features.library.ui.LibraryViewCache
 import dev.mirutime.app.features.migration.ui.MigrationRoutes
 import dev.mirutime.app.features.migration.ui.MigrationScreen
 import dev.mirutime.app.features.network.cf.CfSolveActivity
@@ -145,6 +152,7 @@ import dev.mirutime.app.features.settings.ui.ReaderSettingsScreen
 import dev.mirutime.app.features.settings.ui.RegexRulesScreen
 import dev.mirutime.app.features.settings.ui.SettingsRoutes
 import dev.mirutime.app.features.settings.ui.SettingsScreen
+import dev.mirutime.app.features.settings.ui.TranslationLogsScreen
 import dev.mirutime.app.features.settings.ui.TranslationProviderScreen
 import dev.mirutime.app.features.settings.ui.TranslationSettingsScreen
 import dev.mirutime.app.features.settings.ui.UpdatesSettingsScreen
@@ -278,19 +286,21 @@ fun MiruShell(
     // cards right after an install, uninstall or rename too.
     val pluginNames by (context.applicationContext as dev.mirutime.app.MiruApp)
         .pluginGraph.pluginNames.collectAsState()
-    val libraryProvider = remember(context, localBooksName, localMangaName, pluginNames) {
+    val currentPluginNames by rememberUpdatedState(pluginNames)
+    val libraryProvider = remember(context, localBooksName, localMangaName) {
         val app = context.applicationContext as dev.mirutime.app.MiruApp
         RoomLibraryDataProvider(
             library = app.libraryRepository,
             coverStore = app.coverStore,
             importer = app.localBookImporter,
             localFiles = app.localBookProvider,
+            onBookFilesRemoved = { files -> files.forEach { app.deleteDownloadBookFiles(it.bookId) } },
             onBooksDeleted = { bookUrls -> app.removeVideoDownloads(bookUrls) },
             coverRefresh = { bookUrl, force -> pluginBookProvider.refreshCover(bookUrl, force = force) },
             sourceName = { id ->
                 sourceDisplayName(
                     id = id,
-                    pluginName = { pluginId -> pluginNames[pluginId] },
+                    pluginName = { pluginId -> currentPluginNames[pluginId] },
                     localBooks = localBooksName,
                     localManga = localMangaName,
                     opdsCatalogName = { catalogId ->
@@ -417,8 +427,9 @@ fun MiruShell(
                 state.finishedAt > handledRestoreAt
             ) {
                 handledRestoreAt = state.finishedAt
-                // A restored library invalidates cached inLibrary flags.
+                // A restored library invalidates cached inLibrary flags and library view snapshot.
                 FinderSearchCache.clear()
+                LibraryViewCache.clear()
                 dataRevision++
                 restoreRevision++
                 (context.applicationContext as dev.mirutime.app.MiruApp)
@@ -655,6 +666,30 @@ fun MiruShell(
         // focused chapter search can reserve scroll room and keep its results
         // above the keyboard instead of only keeping the field barely visible.
         val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+        // Keep main-tab bottom padding at its high-water mark so shrinking the
+        // bottomBar during exitTransition does not clamp a tab's LazyListState
+        // scroll offset before SaveableStateHolder records it (issue #36).
+        val orientation = LocalConfiguration.current.orientation
+        val layoutDirection = LocalLayoutDirection.current
+        val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val mainTabBottom = remember(orientation, navBarBottom) { MainTabBottomHolder() }
+        val rawBottom = padding.calculateBottomPadding()
+        val effectiveBottom = maxOf(rawBottom, mainTabBottom.value)
+        SideEffect {
+            if (rawBottom > mainTabBottom.value) {
+                val prev = mainTabBottom.value
+                mainTabBottom.value = rawBottom
+                if (prev == 0.dp) {
+                    MiruLog.d("shell", "event=main-tab-bottom-inset dp=${rawBottom.value}")
+                }
+            }
+        }
+        val mainTabPadding = PaddingValues(
+            start = padding.calculateLeftPadding(layoutDirection),
+            top = padding.calculateTopPadding(),
+            end = padding.calculateRightPadding(layoutDirection),
+            bottom = effectiveBottom,
+        )
         CompositionLocalProvider(LocalImeBottom provides imeBottom) {
         NavHost(
             navController = navController,
@@ -676,7 +711,7 @@ fun MiruShell(
         ) {
             composable(MiruDestination.Dashboard.route) {
                 DashboardScreen(
-                    contentPadding = padding,
+                    contentPadding = mainTabPadding,
                     provider = dashboardProvider,
                     metadataTranslations = readerGraph.metadataTranslations,
                     refreshKey = dataRevision,
@@ -693,7 +728,7 @@ fun MiruShell(
             }
             composable(MiruDestination.Library.route) {
                 LibraryScreen(
-                    contentPadding = padding,
+                    contentPadding = mainTabPadding,
                     readerGraph = readerGraph,
                     provider = libraryProvider,
                     refreshKey = dataRevision,
@@ -709,7 +744,7 @@ fun MiruShell(
             }
             composable(MiruDestination.Finder.route) {
                 FinderScreen(
-                    contentPadding = padding,
+                    contentPadding = mainTabPadding,
                     provider = pluginProvider,
                     opdsController = opdsController,
                     refreshKey = dataRevision,
@@ -744,7 +779,7 @@ fun MiruShell(
             }
             composable(MiruDestination.Settings.route) {
                 SettingsScreen(
-                    contentPadding = padding,
+                    contentPadding = mainTabPadding,
                     onOpen = { route -> navController.navigate(route) },
                     readerStyle = readerConfig.style,
                 )
@@ -797,6 +832,9 @@ fun MiruShell(
                     contentPadding = padding,
                     onOpen = { route -> navController.navigate(route) },
                 )
+            }
+            composable(SettingsRoutes.TranslationLogs) {
+                TranslationLogsScreen(contentPadding = padding)
             }
             // One hub, two entries: the settings row lands on Books, the book
             // glossary's Shared chip lands straight on the shared list.
@@ -1447,3 +1485,5 @@ private suspend fun solveCfChallenge(
     )
     return solution != null
 }
+
+private class MainTabBottomHolder(var value: Dp = 0.dp)

@@ -31,6 +31,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,9 +52,12 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import coil3.network.NetworkHeaders
+import coil3.network.httpHeaders
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import dev.mirutime.core.log.MiruLog
+import dev.mirutime.feature.reader.api.MIRU_BYPASS_LOCAL_IMAGE_HEADER
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -94,7 +98,7 @@ import java.io.File
 import kotlin.math.min
 
 @Composable
-fun ReaderBlockView(
+internal fun ReaderBlockView(
     block: ReaderBlock,
     style: ReaderStyle,
     translated: String? = null,
@@ -105,6 +109,9 @@ fun ReaderBlockView(
     bleed: Dp = 0.dp,
     glossaryBlock: ReaderGlossaryBlock? = null,
     bookUrl: String = "",
+    inlineImageRetryPolicy: InlineImageRetryPolicy? = null,
+    documentRevision: Long = 0L,
+    onRefreshChapter: (() -> Unit)? = null,
 ) {
     val searchable = SelectionSearch.isSearchable(block.kind)
     val selectionState = rememberSelectionState()
@@ -143,7 +150,15 @@ fun ReaderBlockView(
                     highlight = translatedHighlight,
                     bleed = bleed,
                 )
-            else -> OriginalText(block, style, ttsHighlight, bleed)
+            else -> OriginalText(
+                block = block,
+                style = style,
+                highlight = ttsHighlight,
+                bleed = bleed,
+                inlineImageRetryPolicy = inlineImageRetryPolicy,
+                documentRevision = documentRevision,
+                onRefreshChapter = onRefreshChapter,
+            )
         }
     }
     // Long press selects everywhere; short taps are handled at the Initial
@@ -238,6 +253,9 @@ private fun OriginalText(
     style: ReaderStyle,
     highlight: TtsHighlight?,
     bleed: Dp,
+    inlineImageRetryPolicy: InlineImageRetryPolicy? = null,
+    documentRevision: Long = 0L,
+    onRefreshChapter: (() -> Unit)? = null,
 ) {
     when (block.kind) {
         BlockKind.Heading -> TtsHighlightedText(
@@ -260,6 +278,9 @@ private fun OriginalText(
                     ref = ref,
                     contentDescription = block.original.ifBlank { null },
                     textColor = style.toTextStyle().color,
+                    retryPolicy = inlineImageRetryPolicy,
+                    documentRevision = documentRevision,
+                    onRefreshChapter = onRefreshChapter,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 120.dp, max = 520.dp)
@@ -356,11 +377,55 @@ internal fun ReaderInlineImage(
     contentDescription: String?,
     textColor: Color,
     modifier: Modifier = Modifier,
+    retryPolicy: InlineImageRetryPolicy? = null,
+    documentRevision: Long = 0L,
+    onRefreshChapter: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var attempt by remember(ref) { mutableIntStateOf(0) }
     var loading by remember(ref, attempt) { mutableStateOf(true) }
     var failed by remember(ref, attempt) { mutableStateOf(false) }
+    var pendingDelayMs by remember(ref) { mutableStateOf<Long?>(null) }
+    var manualAttempt by remember(ref) { mutableStateOf(false) }
+    var awaitingRefresh by remember(ref) { mutableStateOf(false) }
+    var ignoreCallbacksForAttempt by remember(ref) { mutableIntStateOf(-1) }
+    var lastRevision by remember(ref) { mutableLongStateOf(documentRevision) }
+
+    LaunchedEffect(ref, documentRevision) {
+        if (documentRevision != lastRevision) {
+            lastRevision = documentRevision
+            retryPolicy?.clearManualRefresh()
+            if (awaitingRefresh || failed) {
+                awaitingRefresh = false
+                manualAttempt = false
+                pendingDelayMs = null
+                ignoreCallbacksForAttempt = -1
+                loading = true
+                failed = false
+                attempt++
+            }
+        }
+    }
+    LaunchedEffect(ref, pendingDelayMs) {
+        val waitMs = pendingDelayMs ?: return@LaunchedEffect
+        delay(waitMs)
+        pendingDelayMs = null
+        attempt++
+    }
+    LaunchedEffect(ref, awaitingRefresh) {
+        if (!awaitingRefresh) return@LaunchedEffect
+        // If chapter refresh fails or never changes revision, stop spinning and
+        // expose the manual Retry button.
+        delay(10_000L)
+        retryPolicy?.clearManualRefresh()
+        MiruLog.d("reader", "event=inline-image-refresh-timeout attempt=$attempt")
+        awaitingRefresh = false
+        manualAttempt = false
+        ignoreCallbacksForAttempt = attempt
+        loading = false
+        failed = true
+    }
+
     val request = remember(context, ref, attempt) {
         ImageRequest.Builder(context)
             .data(ref)
@@ -368,6 +433,11 @@ internal fun ReaderInlineImage(
                 if (attempt > 0) {
                     memoryCachePolicy(CachePolicy.WRITE_ONLY)
                     diskCachePolicy(CachePolicy.WRITE_ONLY)
+                    httpHeaders(
+                        NetworkHeaders.Builder()
+                            .set(MIRU_BYPASS_LOCAL_IMAGE_HEADER, "1")
+                            .build(),
+                    )
                 }
             }
             .build()
@@ -382,17 +452,62 @@ internal fun ReaderInlineImage(
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Fit,
                 onLoading = {
-                    loading = true
-                    failed = false
+                    if (attempt != ignoreCallbacksForAttempt && !awaitingRefresh) {
+                        loading = true
+                        failed = false
+                    }
                 },
                 onSuccess = {
+                    ignoreCallbacksForAttempt = -1
                     loading = false
                     failed = false
+                    pendingDelayMs = null
+                    manualAttempt = false
+                    awaitingRefresh = false
+                    retryPolicy?.reset(ref)
                 },
-                onError = {
-                    loading = false
-                    failed = true
-                    MiruLog.d("reader", "event=inline-image-error attempt=$attempt")
+                onError = { result ->
+                    if (attempt == ignoreCallbacksForAttempt || awaitingRefresh) {
+                        return@AsyncImage
+                    }
+                    val cause = result.result.throwable::class.simpleName
+                    MiruLog.d("reader", "event=inline-image-error attempt=$attempt error=$cause")
+                    val policy = retryPolicy
+                    val decision = if (policy == null) {
+                        InlineImageRetry.Stop
+                    } else if (manualAttempt) {
+                        manualAttempt = false
+                        if (onRefreshChapter != null) {
+                            policy.onManualError()
+                        } else {
+                            InlineImageRetry.Stop
+                        }
+                    } else {
+                        policy.onAutoError(ref)
+                    }
+                    when (decision) {
+                        is InlineImageRetry.Retry -> {
+                            loading = true
+                            failed = false
+                            pendingDelayMs = decision.delayMs
+                        }
+                        InlineImageRetry.RefreshChapter -> {
+                            if (onRefreshChapter != null) {
+                                MiruLog.event("reader", "inline-image-refresh-chapter")
+                                awaitingRefresh = true
+                                loading = true
+                                failed = false
+                                onRefreshChapter()
+                            } else {
+                                loading = false
+                                failed = true
+                            }
+                        }
+                        InlineImageRetry.Stop -> {
+                            loading = false
+                            failed = true
+                        }
+                    }
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -417,7 +532,18 @@ internal fun ReaderInlineImage(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                TextButton(onClick = { attempt++ }) {
+                TextButton(
+                    onClick = {
+                        pendingDelayMs = null
+                        awaitingRefresh = false
+                        ignoreCallbacksForAttempt = -1
+                        manualAttempt = true
+                        loading = true
+                        failed = false
+                        MiruLog.d("reader", "event=inline-image-manual-retry attempt=${attempt + 1}")
+                        attempt++
+                    },
+                ) {
                     Text(stringResource(R.string.rd_retry), color = textColor)
                 }
             }

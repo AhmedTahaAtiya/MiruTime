@@ -33,10 +33,11 @@ internal fun inspectOrphanBookData(
     validBookIds: Set<Long>,
     validCoverIds: Set<Long>,
     validLocalNames: Map<String, Set<String>> = emptyMap(),
+    validBodyNames: Set<String> = emptySet(),
     now: Long = System.currentTimeMillis(),
 ): OrphanBookData {
     val entries = orphanBookEntries(
-        filesDir, validBookIds, validCoverIds, validLocalNames, now,
+        filesDir, validBookIds, validCoverIds, validLocalNames, validBodyNames, now,
     )
     return OrphanBookData(
         dirCount = entries.size,
@@ -49,10 +50,11 @@ internal fun sweepOrphanBookData(
     validBookIds: Set<Long>,
     validCoverIds: Set<Long>,
     validLocalNames: Map<String, Set<String>> = emptyMap(),
+    validBodyNames: Set<String> = emptySet(),
     now: Long = System.currentTimeMillis(),
 ): OrphanBookData {
     val entries = orphanBookEntries(
-        filesDir, validBookIds, validCoverIds, validLocalNames, now,
+        filesDir, validBookIds, validCoverIds, validLocalNames, validBodyNames, now,
     )
     val data = OrphanBookData(
         dirCount = entries.size,
@@ -67,6 +69,7 @@ private fun orphanBookEntries(
     validBookIds: Set<Long>,
     validCoverIds: Set<Long>,
     validLocalNames: Map<String, Set<String>>,
+    validBodyNames: Set<String>,
     now: Long,
 ): List<File> {
     val entries = mutableListOf<File>()
@@ -85,6 +88,12 @@ private fun orphanBookEntries(
     numericRoot(File(filesDir, "covers"), validCoverIds)
     numericRoot(File(filesDir, "downloads/text"), validBookIds)
     numericRoot(File(filesDir, "downloads/manga"), validBookIds)
+
+    val bodiesRoot = File(filesDir, "downloads/bodies")
+    bodiesRoot.listFiles().orEmpty().forEach { entry ->
+        if (!isOldEnough(entry)) return@forEach
+        if (entry.name !in validBodyNames) entries += entry
+    }
 
     val localRoot = File(filesDir, "local_books")
     for (install in listOf("local-books", "local-manga")) {

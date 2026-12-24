@@ -129,6 +129,7 @@ class PluginBookDataProvider(
     // on purpose: the book layer never sees the finder or the OPDS controller.
     private val opds: OpdsAddPort? = null,
     private val evictImageCache: (String) -> Unit = {},
+    private val prefetchImage: (String) -> Unit = {},
 ) : BookDataProvider {
     private val graph: PluginGraph
         get() = requireNotNull(graphOrNull) { "plugin graph is not configured" }
@@ -1843,12 +1844,36 @@ class PluginBookDataProvider(
         // A manual retry is the exception: it must reach the source, otherwise
         // a stale/empty cached body would be served forever.
         if (!forceRefresh) {
-            downloadedBodyContent(bookUrl, chapterIndex)?.let { content ->
-                val cachedSourceId = PluginBookIndex.sourceForBook(bookUrl)
+            downloadedBodyContent(bookUrl, chapterIndex)?.let { cached ->
+                val content = cached.content
+                val cachedSourceId = PluginBookIndex.sourceForBook(bookUrl) ?: cached.sourceId
                 val cachedUrl = content.chapterUrl
-                if (cachedSourceId != null && !cachedUrl.isNullOrBlank()) {
+                if (!cachedUrl.isNullOrBlank() && !cachedSourceId.isNullOrBlank()) {
                     val cachedSource = pluginSourceFor(cachedSourceId)
-                    registerHtmlImageReferers(cachedSourceId, content.html, cachedUrl, cachedSource?.imageOrigin)
+                    registerHtmlImageReferers(
+                        cachedSourceId,
+                        content.html,
+                        cachedUrl,
+                        cachedSource?.imageOrigin,
+                    )
+                }
+                val urls = extractHtmlImageUrls(content.html, cachedUrl.orEmpty())
+                if (urls.isNotEmpty() && cached.bookId != null && cached.chapterId != null) {
+                    chapterCache?.registerChapterImages(
+                        cached.bookId,
+                        cached.chapterId,
+                        urls,
+                        cached.bodyPath,
+                    )
+                    if (!cachedSourceId.isNullOrBlank()) {
+                        enqueueInlineImageCache(
+                            bookUrl = bookUrl,
+                            chapterIndex = chapterIndex,
+                            imageUrls = urls,
+                            sourceId = cachedSourceId,
+                            forceRefresh = false,
+                        )
+                    }
                 }
                 return content.also { logChapterContent(it, started) }
             }
@@ -1918,6 +1943,22 @@ class PluginBookDataProvider(
                     source = ChapterSource.PLUGIN_NETWORK,
                 )
                 cacheChapterText(bookUrl, chapterIndex, content.html, replace = forceRefresh)
+                val imageUrls = extractHtmlImageUrls(content.html, chapterUrl)
+                if (imageUrls.isNotEmpty()) {
+                    chapterCache?.prepareChapterImages(
+                        bookUrl = bookUrl,
+                        chapterIndex = chapterIndex,
+                        urls = imageUrls,
+                        replaceExisting = forceRefresh,
+                    )
+                    enqueueInlineImageCache(
+                        bookUrl = bookUrl,
+                        chapterIndex = chapterIndex,
+                        imageUrls = imageUrls,
+                        sourceId = sourceId,
+                        forceRefresh = forceRefresh,
+                    )
+                }
                 content.also { logChapterContent(it, started) }
             }
             is CoreChapterContent.Pages -> {
@@ -2058,10 +2099,108 @@ class PluginBookDataProvider(
         }
     }
 
+    private fun enqueueInlineImageCache(
+        bookUrl: String,
+        chapterIndex: Int,
+        imageUrls: List<String>,
+        sourceId: String,
+        forceRefresh: Boolean,
+    ) {
+        val cacheKey = "text:$bookUrl#$chapterIndex"
+        var jobToStart: kotlinx.coroutines.Job? = null
+        pageCacheJobs.compute(cacheKey) { _, running ->
+            if (running?.isActive == true && !forceRefresh) {
+                running
+            } else {
+                running?.cancel()
+                val next = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+                    val self = coroutineContext[kotlinx.coroutines.Job]
+                    try {
+                        cacheChapterInlineImages(
+                            bookUrl = bookUrl,
+                            chapterIndex = chapterIndex,
+                            imageUrls = imageUrls,
+                            sourceId = sourceId,
+                            replaceExisting = false,
+                        )
+                    } finally {
+                        if (self != null) pageCacheJobs.remove(cacheKey, self)
+                    }
+                }
+                jobToStart = next
+                next
+            }
+        }
+        jobToStart?.start()
+    }
+
+    private suspend fun cacheChapterInlineImages(
+        bookUrl: String,
+        chapterIndex: Int,
+        imageUrls: List<String>,
+        sourceId: String,
+        replaceExisting: Boolean,
+    ) {
+        val cache = chapterCache
+        if (cache == null) {
+            imageUrls.distinct().forEach(prefetchImage)
+            return
+        }
+        try {
+            val report = cache.saveChapterImages(bookUrl, chapterIndex, imageUrls, replaceExisting) { url ->
+                fetchInlineImageWithRetry(sourceId, url)
+            }
+            if (!report.chapterFound) {
+                imageUrls.distinct().forEach(prefetchImage)
+            }
+            MiruLog.d(
+                "reader",
+                "event=novel-image-prefetch chapter=$chapterIndex total=${imageUrls.distinct().size} " +
+                    "saved=${report.saved} skipped=${report.skipped} failed=${report.failed} " +
+                    "inLibrary=${report.chapterFound}",
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // non-fatal for reading
+        }
+    }
+
+    private suspend fun fetchInlineImageWithRetry(sourceId: String, url: String): ByteArray? {
+        for (attempt in 0 until NOVEL_IMAGE_PREFETCH_ATTEMPTS) {
+            val fetched = graph.fetchImage(
+                sourceId,
+                url,
+                graph.imageHeadersFor(url),
+                timeoutMs = NOVEL_IMAGE_FETCH_TIMEOUT_MS,
+            )
+            if (fetched.status in 200..299) {
+                val bytes = fetched.bytes
+                if (bytes != null && dev.mirutime.app.features.library.data.CoverBytes.isValidImage(bytes)) {
+                    return bytes
+                }
+            } else if (fetched.status in setOf(401, 403, 404, 410)) {
+                return null
+            }
+            if (attempt < NOVEL_IMAGE_PREFETCH_ATTEMPTS - 1) {
+                kotlinx.coroutines.delay(NOVEL_IMAGE_PREFETCH_RETRY_MS)
+            }
+        }
+        return null
+    }
+
+    private data class CachedBody(
+        val content: ChapterContent,
+        val bookId: Long? = null,
+        val chapterId: Long? = null,
+        val sourceId: String? = null,
+        val bodyPath: String? = null,
+    )
+
     private suspend fun downloadedBodyContent(
         bookUrl: String,
         chapterIndex: Int,
-    ): ChapterContent? {
+    ): CachedBody? {
         val repo = library ?: return null
         val row = repo.book(bookUrl) ?: return null
         val chapter = repo.chapterByIndex(row.bookId, chapterIndex) ?: return null
@@ -2069,14 +2208,20 @@ class PluginBookDataProvider(
         if (body != null) {
             val file = File(body.path).takeIf { it.isFile }
             if (file != null) {
-                return ChapterContent(
-                    bookUrl = bookUrl,
-                    chapterIndex = chapterIndex,
-                    title = chapter.title,
-                    html = withContext(Dispatchers.IO) { file.readText() },
-                    chapterUrl = chapter.url,
-                    source = ChapterSource.IMPORTED_DB_BODY,
+                return CachedBody(
+                    content = ChapterContent(
+                        bookUrl = bookUrl,
+                        chapterIndex = chapterIndex,
+                        title = chapter.title,
+                        html = withContext(Dispatchers.IO) { file.readText() },
+                        chapterUrl = chapter.url,
+                        source = ChapterSource.IMPORTED_DB_BODY,
+                        chapterId = chapter.chapterId,
+                    ),
+                    bookId = row.bookId,
                     chapterId = chapter.chapterId,
+                    sourceId = row.installId,
+                    bodyPath = file.absolutePath,
                 )
             }
         }
@@ -2092,14 +2237,19 @@ class PluginBookDataProvider(
         val html = paths.joinToString("") { path ->
             "<p><img src=\"${File(path).toURI()}\"/></p>"
         }
-        return ChapterContent(
-            bookUrl = bookUrl,
-            chapterIndex = chapterIndex,
-            title = chapter.title,
-            html = html,
-            chapterUrl = chapter.url,
-            source = ChapterSource.IMPORTED_DB_BODY,
+        return CachedBody(
+            content = ChapterContent(
+                bookUrl = bookUrl,
+                chapterIndex = chapterIndex,
+                title = chapter.title,
+                html = html,
+                chapterUrl = chapter.url,
+                source = ChapterSource.IMPORTED_DB_BODY,
+                chapterId = chapter.chapterId,
+            ),
+            bookId = row.bookId,
             chapterId = chapter.chapterId,
+            sourceId = row.installId,
         )
     }
 
@@ -2585,7 +2735,10 @@ class PluginBookDataProvider(
                 // DB commit already happened. File I/O is IO-only and a
                 // failure must not resurrect the row or report remove failed.
                 val cleanup = runCatching {
-                    withContext(Dispatchers.IO) { fileCleanup(deleted.files) }
+                    withContext(Dispatchers.IO) {
+                        fileCleanup(deleted.files)
+                        deleted.files.forEach { chapterFiles?.deleteBookFiles(it.bookId) }
+                    }
                 }
                 cleanupFailed = cleanup.isFailure
                 cleanup.exceptionOrNull()?.let {
@@ -2718,6 +2871,10 @@ class PluginBookDataProvider(
         repo.replaceBookTags(bookId, tags)
     }
 }
+
+private const val NOVEL_IMAGE_FETCH_TIMEOUT_MS = 20_000L
+private const val NOVEL_IMAGE_PREFETCH_ATTEMPTS = 3
+private const val NOVEL_IMAGE_PREFETCH_RETRY_MS = 1_000L
 
 /** OPDS detail CTA: open, add, or state that no readable file exists. */
 internal fun opdsBookAction(

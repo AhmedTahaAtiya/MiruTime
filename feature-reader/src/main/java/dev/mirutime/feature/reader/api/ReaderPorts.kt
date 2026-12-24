@@ -7,6 +7,9 @@ import dev.mirutime.glossary.OffsetMap
 import dev.mirutime.glossary.RenderedTermRange
 import kotlinx.coroutines.flow.StateFlow
 
+/** Internal request header telling Coil's local-image lane to drop any cached copy and refetch. */
+const val MIRU_BYPASS_LOCAL_IMAGE_HEADER = "X-Miru-Bypass-Local"
+
 /** Everything the reader session needs from book storage. */
 interface ReaderContentSource {
     suspend fun book(bookUrl: String): ReaderBook?

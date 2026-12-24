@@ -2,6 +2,7 @@ package dev.mirutime.app.features.settings.data
 
 import android.content.Context
 import dev.mirutime.core.log.MiruLog
+import dev.mirutime.app.features.downloads.data.novelChapterImagesDirForBodyPath
 import dev.mirutime.app.features.library.data.LocalMangaInstallId
 import dev.mirutime.data.library.LibraryRepository
 import dev.mirutime.data.library.LibrarySchemaVersion
@@ -689,7 +690,41 @@ class BackupService(
 
         addPath(book.copyPath, KIND_LOCAL_COPY, required)
         addPath(book.coverLocalPath, KIND_COVER, false)
-        book.bodyPaths.forEach { addPath(it, KIND_CHAPTER_BODY, required, ::bodyEntry) }
+        // Inline novel images are part of the chapter itself (not cover cache),
+        // so they ride along even when includeImages is off and follow the same
+        // id-free `<hash>_images/` layout for plugin books.
+        book.bodyPaths.forEach { path ->
+            addPath(path, KIND_CHAPTER_BODY, required, ::bodyEntry)
+            if (path.isBlank()) return@forEach
+            val bodyFile = resolve(path)
+            if (!bodyFile.isFile) return@forEach
+            val imagesDir = novelChapterImagesDirForBodyPath(bodyFile.absolutePath)
+                ?.takeIf { it.isDirectory }
+                ?: return@forEach
+            val archiveImagesDir = if (book.installId in LOCAL_INSTALL_IDS) {
+                null
+            } else {
+                bodyEntry(bodyFile)
+                    ?.takeIf { it.endsWith(".html", ignoreCase = true) }
+                    ?.dropLast(".html".length)
+                    ?.plus("_images")
+            }
+            imagesDir.listFiles().orEmpty()
+                .sortedBy { it.name }
+                .forEach { child ->
+                    if (!child.isFile || child.length() <= 0L || child.name.endsWith(".part")) {
+                        return@forEach
+                    }
+                    val overridePath = archiveImagesDir?.let { "$it/${child.name}" }
+                    addFile(
+                        file = child,
+                        kind = KIND_CHAPTER_IMAGE,
+                        required = false,
+                        path = child.absolutePath,
+                        override = overridePath,
+                    )
+                }
+        }
         return seen.values.toList()
     }
 
@@ -866,6 +901,7 @@ internal const val DATABASE_ENTRY = "database/mirutime.db"
 private const val KIND_LOCAL_COPY = "local-copy"
 internal const val KIND_COVER = "cover"
 internal const val KIND_CHAPTER_BODY = "chapter-body"
+internal const val KIND_CHAPTER_IMAGE = "chapter-image"
 private const val KIND_CHAPTER_PAGE = "chapter-page"
 private const val CHUNK_BYTES = 64 * 1024
 

@@ -1138,6 +1138,38 @@ class DownloadEngineTest {
         assertEquals(2, outcome.completed)
         assertEquals(listOf(1L, 1L), woken)
     }
+
+    @Test
+    fun `processText caches valid inline images and completes when one image fails`() = runTest {
+        val goodUrl = "https://cdn.example/good.jpg"
+        val badUrl = "https://cdn.example/bad.jpg"
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0x00, 0x10)
+        provider.contents[1] = FakeProvider.Update(
+            "<p>intro</p><p><img src=\"$goodUrl\"/><img src=\"$badUrl\"/></p>",
+        )
+        val attempts = mutableMapOf<String, Int>()
+        val engine = engine(
+            pageFetcher = { _, url ->
+                val count = (attempts[url] ?: 0) + 1
+                attempts[url] = count
+                when (url) {
+                    goodUrl -> if (count == 1) null else jpeg
+                    else -> "<html>404</html>".toByteArray()
+                }
+            },
+        )
+        engine.enqueueNow(bookUrl, listOf(1))
+
+        val outcome = engine.run(1)
+
+        assertEquals(1, outcome.completed)
+        assertEquals(0, outcome.failed)
+        assertEquals(2, attempts[goodUrl])
+        assertEquals(3, attempts[badUrl])
+        val chapterId = store.chapterRows.first { it.idx == 1 }.chapterId
+        assertEquals(jpeg.size, files.readChapterImage(1L, chapterId, goodUrl)?.size)
+        assertEquals(null, files.readChapterImage(1L, chapterId, badUrl))
+    }
 }
 
 /** Blocks the first chapter-file delete so a delete/download race is testable. */
@@ -1162,5 +1194,13 @@ private class GatedFileStore(
             allowDelete.await(5, TimeUnit.SECONDS)
         }
         delegate.deleteChapterFiles(bookId, chapterId)
+    }
+
+    override fun deleteChapterFiles(bookId: Long, chapterId: Long, bodyPath: String?) {
+        if (chapterId == gatedChapterId && gated.compareAndSet(false, true)) {
+            deleteStarted.countDown()
+            allowDelete.await(5, TimeUnit.SECONDS)
+        }
+        delegate.deleteChapterFiles(bookId, chapterId, bodyPath)
     }
 }

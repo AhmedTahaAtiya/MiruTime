@@ -319,7 +319,7 @@ internal fun GlossaryScreen(
         learningEnabled = AppSettings.llmGlossaryLearning,
         mode = analysisMode,
         provider = analysisProvider,
-        hasKey = analysisProvider != null && app.translationGraph.hasApiKey(analysisProvider),
+        hasKey = analysisProvider != null && app.translationGraph.isProviderConfigured(analysisProvider),
     )
     LaunchedEffect(bookUrl, analysisBlocker) {
         MiruLog.event(

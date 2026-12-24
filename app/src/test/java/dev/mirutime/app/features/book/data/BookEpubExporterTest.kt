@@ -750,4 +750,32 @@ class BookEpubExporterTest {
         }
         assertEquals(EpubExportResult.NoChapters, result)
     }
+
+    @Test
+    fun `export uses local chapter images offline before falling back to network`() = runBlocking {
+        val localUrl = "https://cdn.example/local.jpg"
+        val remoteUrl = "https://cdn.example/remote.jpg"
+        val html = "<p><img src=\"$localUrl\"/><img src=\"$remoteUrl\"/></p>"
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0x00, 0x10)
+        val fetched = mutableListOf<String>()
+        val provider = FakeProvider(
+            details(listOf(chapter(1))),
+            mapOf(1 to content(1, html)),
+        )
+        val out = ByteArrayOutputStream()
+        val result = BookEpubExporter(
+            provider = provider,
+            chapterBodyLoader = { _, _ -> html },
+            localImageLoader = { _, url -> if (url == localUrl) jpeg else null },
+            fetchImage = { _, url ->
+                fetched += url
+                jpeg
+            },
+        ).export("test://book", includeTranslation = false, outputStream = out)
+
+        assertTrue(result is EpubExportResult.Success)
+        assertEquals(listOf(remoteUrl), fetched)
+        val entries = unzip(out.toByteArray())
+        assertEquals(2, entries.keys.count { it.startsWith("OEBPS/images/") })
+    }
 }

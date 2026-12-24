@@ -77,15 +77,39 @@ private fun detectImageMime(bytes: ByteArray): String = when {
     bytes.size >= 6 && bytes[0] == 'G'.code.toByte() && bytes[1] == 'I'.code.toByte() &&
         bytes[2] == 'F'.code.toByte() -> "image/gif"
     bytes.size >= 12 && bytes[0] == 'R'.code.toByte() && bytes[1] == 'I'.code.toByte() &&
-        bytes[2] == 'F'.code.toByte() && bytes[3] == 'F'.code.toByte() -> "image/webp"
+        bytes[2] == 'F'.code.toByte() && bytes[3] == 'F'.code.toByte() &&
+        bytes[8] == 'W'.code.toByte() && bytes[9] == 'E'.code.toByte() &&
+        bytes[10] == 'B'.code.toByte() && bytes[11] == 'P'.code.toByte() -> "image/webp"
+    isValidBmpHeader(bytes) -> "image/bmp"
     else -> "image/jpeg"
 }
+
+private fun isValidBmpHeader(bytes: ByteArray): Boolean {
+    if (bytes.size < 14 || bytes[0] != 'B'.code.toByte() || bytes[1] != 'M'.code.toByte()) {
+        return false
+    }
+    if (bytes[6] != 0.toByte() || bytes[7] != 0.toByte() ||
+        bytes[8] != 0.toByte() || bytes[9] != 0.toByte()
+    ) {
+        return false
+    }
+    val fileSize = littleEndianUInt32(bytes, 2)
+    val pixelOffset = littleEndianUInt32(bytes, 10)
+    return fileSize >= 26L && pixelOffset in 26L..fileSize
+}
+
+private fun littleEndianUInt32(bytes: ByteArray, offset: Int): Long =
+    (bytes[offset].toLong() and 0xFFL) or
+        ((bytes[offset + 1].toLong() and 0xFFL) shl 8) or
+        ((bytes[offset + 2].toLong() and 0xFFL) shl 16) or
+        ((bytes[offset + 3].toLong() and 0xFFL) shl 24)
 
 /** File extension matching the MIME of the bytes actually written. */
 private fun imageExtension(mime: String): String = when (mime) {
     "image/png" -> "png"
     "image/gif" -> "gif"
     "image/webp" -> "webp"
+    "image/bmp" -> "bmp"
     else -> "jpg"
 }
 

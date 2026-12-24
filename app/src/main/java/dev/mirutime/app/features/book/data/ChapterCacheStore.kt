@@ -1,13 +1,27 @@
 package dev.mirutime.app.features.book.data
 
 import dev.mirutime.app.features.downloads.data.DownloadFileStore
+import dev.mirutime.app.features.library.data.CoverBytes
 import dev.mirutime.data.library.BookWriteLocks
 import dev.mirutime.data.library.ChapterBodyEntity
 import dev.mirutime.data.library.ChapterEntity
 import dev.mirutime.data.library.ChapterPageEntity
 import dev.mirutime.data.library.LibraryRepository
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+
+internal data class ChapterImageSaveReport(
+    val chapterFound: Boolean,
+    val saved: Int = 0,
+    val skipped: Int = 0,
+    val failed: Int = 0,
+)
 
 /**
  * Cache-on-read writer for remote chapters. It uses the download engine's file
@@ -35,6 +49,7 @@ internal class ChapterCacheStore(
             val stored = withContext(Dispatchers.IO) {
                 files.writeText(chapter.bookId, chapter.chapterId, html)
             }
+            val supersededPath = existing?.path?.takeIf { it != stored.path }
             repository.saveChapterBody(
                 ChapterBodyEntity(
                     chapterId = chapter.chapterId,
@@ -45,6 +60,11 @@ internal class ChapterCacheStore(
                     fetchedAt = now(),
                 ),
             )
+            if (supersededPath != null) {
+                withContext(Dispatchers.IO) {
+                    files.deleteBodyFileAndImages(supersededPath)
+                }
+            }
         }
     }
 
@@ -71,7 +91,7 @@ internal class ChapterCacheStore(
         val paths = ArrayList<String>(pageUrls.size)
         var totalBytes = 0L
         for ((index, url) in pageUrls.withIndex()) {
-            val bytes = fetchPage(url) ?: return false
+            val bytes = fetchPage(url)?.takeIf { CoverBytes.isValidImage(it) } ?: return false
             var alreadyCached = false
             bookLocks.withLock(bookKey) {
                 val existing = repository.chapterPage(chapter.chapterId)
@@ -100,6 +120,117 @@ internal class ChapterCacheStore(
             )
         }
         return true
+    }
+
+    /** Registers existing local novel chapter image files for fast reader lookup. */
+    fun registerChapterImages(
+        bookId: Long,
+        chapterId: Long,
+        urls: Collection<String>,
+        bodyPath: String? = null,
+    ) {
+        if (urls.isNotEmpty()) files.registerChapterImages(bookId, chapterId, urls, bodyPath)
+    }
+
+    /**
+     * Prepares local chapter image registration synchronously before returning
+     * chapter content to the reader so Coil never races behind a background job
+     * on normal opens or `forceRefresh`.
+     */
+    suspend fun prepareChapterImages(
+        bookUrl: String,
+        chapterIndex: Int,
+        urls: List<String>,
+        replaceExisting: Boolean = false,
+    ) {
+        if (urls.isEmpty()) return
+        val chapter = repository.chapter(bookUrl, chapterIndex) ?: return
+        val bookKey = bookLocks.bookKey(chapter.bookId)
+        if (replaceExisting) {
+            bookLocks.withLock(bookKey) {
+                withContext(Dispatchers.IO) {
+                    files.deleteChapterImages(chapter.bookId, chapter.chapterId)
+                }
+            }
+        }
+        val bodyPath = repository.chapterBody(chapter.chapterId)?.path
+        files.registerChapterImages(chapter.bookId, chapter.chapterId, urls, bodyPath)
+    }
+
+    /**
+     * Best-effort offline cache for inline novel chapter images. Fetches missing
+     * images with bounded concurrency so prefetched chapters capture expiring
+     * CDN URLs promptly. Never throws on a single failed image; only cancellation
+     * escapes.
+     */
+    suspend fun saveChapterImages(
+        bookUrl: String,
+        chapterIndex: Int,
+        urls: List<String>,
+        replaceExisting: Boolean = false,
+        fetchImage: suspend (String) -> ByteArray?,
+    ): ChapterImageSaveReport {
+        val uniqueUrls = urls.distinct()
+        if (uniqueUrls.isEmpty()) return ChapterImageSaveReport(chapterFound = true)
+        val chapter = repository.chapter(bookUrl, chapterIndex)
+            ?: return ChapterImageSaveReport(chapterFound = false)
+        val bookKey = bookLocks.bookKey(chapter.bookId)
+        if (replaceExisting) {
+            bookLocks.withLock(bookKey) {
+                withContext(Dispatchers.IO) {
+                    files.deleteChapterImages(chapter.bookId, chapter.chapterId)
+                }
+            }
+        }
+        val bodyPath = repository.chapterBody(chapter.chapterId)?.path
+        files.registerChapterImages(chapter.bookId, chapter.chapterId, uniqueUrls, bodyPath)
+        val saved = AtomicInteger(0)
+        val skipped = AtomicInteger(0)
+        val failed = AtomicInteger(0)
+        val semaphore = Semaphore(INLINE_IMAGE_PREFETCH_CONCURRENCY)
+        coroutineScope {
+            uniqueUrls.map { url ->
+                async {
+                    val alreadyStored = !replaceExisting && withContext(Dispatchers.IO) {
+                        files.hasValidChapterImage(chapter.bookId, chapter.chapterId, url)
+                    }
+                    if (alreadyStored) {
+                        skipped.incrementAndGet()
+                        return@async
+                    }
+                    semaphore.withPermit {
+                        val bytes = try {
+                            fetchImage(url)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (bytes == null || !CoverBytes.isValidImage(bytes)) {
+                            failed.incrementAndGet()
+                            return@withPermit
+                        }
+                        val written = bookLocks.withLock(bookKey) {
+                            if (repository.chapterBody(chapter.chapterId) == null) return@withLock false
+                            withContext(Dispatchers.IO) {
+                                files.writeChapterImageIfRegistered(chapter.bookId, chapter.chapterId, url, bytes) != null
+                            }
+                        }
+                        if (written) saved.incrementAndGet() else failed.incrementAndGet()
+                    }
+                }
+            }.awaitAll()
+        }
+        return ChapterImageSaveReport(
+            chapterFound = true,
+            saved = saved.get(),
+            skipped = skipped.get(),
+            failed = failed.get(),
+        )
+    }
+
+    private companion object {
+        const val INLINE_IMAGE_PREFETCH_CONCURRENCY = 3
     }
 }
 

@@ -113,6 +113,95 @@ class LibraryPagerStateTest {
     }
 
     @Test
+    fun `applySilentBatch preserves instance when unchanged and updates in place when changed`() {
+        val initial = LibraryPagerState()
+            .beginFirst()
+            .let { it.applyFirst(it.generation, page("a", "b", cursor = null, hasMore = false, total = 2)) }
+
+        val unchanged = initial.applySilentBatch(
+            generation = initial.generation,
+            books = initial.books,
+            cursor = null,
+            hasMore = false,
+            total = 2,
+            pagesLoaded = 1,
+        )
+        assertSame(initial, unchanged)
+
+        val stale = initial.applySilentBatch(
+            generation = initial.generation + 99,
+            books = page("stale").books,
+            cursor = null,
+            hasMore = false,
+            total = 1,
+            pagesLoaded = 1,
+        )
+        assertSame(initial, stale)
+
+        val updatedBooks = listOf(initial.books[0].copy(title = "Updated"), initial.books[1])
+        val updated = initial.applySilentBatch(
+            generation = initial.generation,
+            books = updatedBooks,
+            cursor = null,
+            hasMore = false,
+            total = 2,
+            pagesLoaded = 1,
+        )
+        assertEquals("Updated", updated.books[0].title)
+        assertEquals(initial.generation, updated.generation)
+        assertFalse(updated.loadingFirst)
+        assertFalse(updated.refreshing)
+    }
+
+    @Test
+    fun `silent refresh blocks beginMore preserves concurrent append and surfaces failure`() {
+        val page1 = LibraryPagerState()
+            .beginFirst()
+            .let { it.applyFirst(it.generation, page("a", cursor = LibraryPageCursor.Search(1), hasMore = true)) }
+
+        val silent = page1.beginSilent()
+        assertTrue(silent.silentRefreshing)
+        assertTrue(silent.loadMoreBlocked)
+        assertFalse(silent.beginMore().loadingMore)
+
+        // While loadingMore is in flight, a stale silent batch must not clear loadingMore.
+        val loadingMore = page1.beginMore()
+        val preservedLoading = loadingMore.applySilentBatch(
+            generation = loadingMore.generation,
+            books = listOf(book("stale")),
+            cursor = LibraryPageCursor.Search(1),
+            hasMore = true,
+            total = 5,
+            pagesLoaded = 1,
+        )
+        assertTrue(preservedLoading.loadingMore)
+        assertEquals(listOf("a"), preservedLoading.books.map { it.bookUrl })
+
+        // Once page 2 is appended, a 1-page silent batch must not truncate pages 1..2.
+        val page2 = loadingMore.applyMore(
+            loadingMore.generation,
+            page("b", cursor = LibraryPageCursor.Search(2), hasMore = false),
+        )
+        assertEquals(2, page2.pagesLoaded)
+        val noTruncate = page2.applySilentBatch(
+            generation = page2.generation,
+            books = listOf(book("a-new")),
+            cursor = LibraryPageCursor.Search(1),
+            hasMore = true,
+            total = 2,
+            pagesLoaded = 1,
+        )
+        assertEquals(2, noTruncate.pagesLoaded)
+        assertEquals(listOf("a", "b"), noTruncate.books.map { it.bookUrl })
+
+        // Silent failure keeps visible rows, unblocks silentRefreshing, and sets firstError for retry.
+        val failed = silent.failSilent(silent.generation)
+        assertFalse(failed.silentRefreshing)
+        assertTrue(failed.firstError)
+        assertEquals(listOf("a"), failed.books.map { it.bookUrl })
+    }
+
+    @Test
     fun `load more triggers only near the end and not while blocked`() {
         assertFalse(shouldLoadMore(lastVisible = 5, total = 20, hasMore = true, loading = false))
         assertFalse(shouldLoadMore(lastVisible = 15, total = 20, hasMore = true, loading = false))

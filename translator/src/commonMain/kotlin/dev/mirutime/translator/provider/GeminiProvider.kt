@@ -2,10 +2,13 @@ package dev.mirutime.translator.provider
 
 import dev.mirutime.translator.ProviderId
 import dev.mirutime.translator.TranslationError
+import dev.mirutime.translator.TranslationEventListener
 import dev.mirutime.translator.TranslationFailure
 import dev.mirutime.translator.TranslationHttpClient
 import dev.mirutime.translator.TranslationProviderConfig
+import dev.mirutime.translator.TranslationRequestMeta
 import dev.mirutime.translator.TranslationUnit
+import dev.mirutime.translator.internal.ExecutionLogContext
 import dev.mirutime.translator.internal.KeyRotator
 import dev.mirutime.translator.internal.KeyedHttpExecutor
 import dev.mirutime.translator.internal.LLM_UNIT_OVERHEAD
@@ -16,6 +19,8 @@ import dev.mirutime.translator.internal.TranslationProvider
 import dev.mirutime.translator.internal.aggregateTerms
 import dev.mirutime.translator.internal.boundedMap
 import dev.mirutime.translator.internal.chunkUnitGroups
+import dev.mirutime.translator.internal.emitPreExecutorFailure
+import dev.mirutime.translator.internal.extractHost
 import dev.mirutime.translator.internal.jsonInput
 import dev.mirutime.translator.internal.llmMaxChars
 import dev.mirutime.translator.internal.normalizeReasoningEffort
@@ -43,6 +48,7 @@ internal class GeminiProvider(
     private val http: TranslationHttpClient,
     config: TranslationProviderConfig,
     timeSource: TimeSource,
+    private val eventListener: TranslationEventListener? = null,
 ) : TranslationProvider {
     override val id: ProviderId = ProviderId.GEMINI
 
@@ -53,14 +59,33 @@ internal class GeminiProvider(
     private val thinking = resolveGeminiThinking(normalizedModel, reasoningEffort, maxOutputTokens)
     private val endpoint = (config.baseUrl?.trimEnd('/') ?: BASE_URL) +
         "/v1beta/models/$model:generateContent"
+    private val logHost = extractHost(endpoint)
     private val timeout = config.timeout
+    private val timeoutMs = if (config.budgetedHttpTimeout) timeout.inWholeMilliseconds else null
     private val maxCharsPerRequest = config.maxCharsPerRequest
     private val concurrency = config.chunkConcurrency.coerceIn(1, 32)
     private val keys = KeyRotator(config.apiKeys, timeSource = timeSource)
-    private val executor = KeyedHttpExecutor(keys, id, config.maxAttempts)
+    private val executor = KeyedHttpExecutor(
+        keys = keys,
+        provider = id,
+        maxAttempts = config.maxAttempts,
+        eventListener = eventListener,
+        logModel = model,
+        logHost = logHost,
+        secrets = config.apiKeys,
+        timeSource = timeSource,
+    )
 
     override suspend fun translate(request: ProviderRequest): ProviderResult {
-        val prompt = renderPrompt(request.prompt, request.source, request.target)
+        val prompt = try {
+            renderPrompt(request.prompt, request.source, request.target)
+        } catch (e: TranslationFailure) {
+            emitPreExecutorFailure(
+                eventListener, request.meta, id, model, logHost,
+                request.units.size, request.units.sumOf { it.text.length }, e.error,
+            )
+            throw e
+        }
         val maxChars = llmMaxChars(
             configured = maxCharsPerRequest,
             maxOutputTokens = maxOutputTokens,
@@ -73,9 +98,9 @@ internal class GeminiProvider(
         val groups = chunkUnitGroups(plan.units, maxChars, overheadPerUnit = LLM_UNIT_OVERHEAD)
         val extractTerms = request.prompt?.extractTerms == true
         val results = if (concurrency == 1) {
-            groups.map { group -> translateGroup(group, prompt, extractTerms) }
+            groups.map { group -> translateGroup(group, prompt, extractTerms, request.meta) }
         } else {
-            boundedMap(groups, concurrency) { group -> translateGroup(group, prompt, extractTerms) }
+            boundedMap(groups, concurrency) { group -> translateGroup(group, prompt, extractTerms, request.meta) }
         }
         val translations = linkedMapOf<String, String>()
         for (parsed in results) {
@@ -93,6 +118,7 @@ internal class GeminiProvider(
         group: List<TranslationUnit>,
         prompt: String,
         extractTerms: Boolean,
+        meta: TranslationRequestMeta?,
     ): ParsedResponse = executor.execute(
         request = { key ->
             withProviderTimeout(id, timeout) {
@@ -101,12 +127,14 @@ internal class GeminiProvider(
                     body = body(prompt, jsonInput(group), extractTerms),
                     contentType = ContentType.Application.Json.toString(),
                     headers = mapOf("x-goog-api-key" to key.orEmpty()),
+                    timeoutMs = timeoutMs,
                 )
             }
         },
         parse = { response ->
             parseResponse(parseGemini(response.bodyAsText(), group.size), group, id)
         },
+        logContext = ExecutionLogContext(meta, group.size, group.sumOf { it.text.length }),
     )
 
     private fun body(prompt: String, input: String, extractTerms: Boolean): String = buildJsonObject {

@@ -113,11 +113,11 @@ class ChapterCacheStoreTest {
 
         val first = cache.savePages(bookUrl, 1, urls) {
             fetches++
-            byteArrayOf(1, 2, 3)
+            validJpeg()
         }
         val second = cache.savePages(bookUrl, 1, urls) {
             fetches++
-            byteArrayOf(1, 2, 3)
+            validJpeg()
         }
 
         assertTrue(first)
@@ -125,8 +125,132 @@ class ChapterCacheStoreTest {
         assertEquals(2, fetches)
         assertEquals(1, repo.pageSaves)
         assertNotNull(repo.pages[11])
-        assertEquals(6L, repo.pages.getValue(11).totalBytes)
+        assertEquals((validJpeg().size * 2).toLong(), repo.pages.getValue(11).totalBytes)
     }
+
+    @Test
+    fun `invalid non-image page bytes abort cache write`() = runTest {
+        val repo = FakeChapterCacheRepository(chapter)
+        val files = LocalDownloadFileStore(temp.newFolder("downloads"))
+        val saved = ChapterCacheStore(repo, files).savePages(
+            bookUrl,
+            1,
+            listOf("https://cdn.example/1.jpg"),
+        ) { "<html>blocked</html>".toByteArray() }
+
+        assertEquals(false, saved)
+        assertEquals(0, repo.pageSaves)
+    }
+
+    @Test
+    fun `saveChapterImages stores valid inline images and skips HTML`() = runTest {
+        val repo = FakeChapterCacheRepository(chapter)
+        val files = LocalDownloadFileStore(temp.newFolder("downloads"))
+        val stored = files.writeText(chapter.bookId, chapter.chapterId, "<p>chapter</p>")
+        repo.bodies[11] = ChapterBodyEntity(
+            chapterId = 11,
+            format = "html",
+            path = stored.path,
+            bytes = stored.bytes,
+            sha256 = stored.sha256,
+            fetchedAt = 1,
+        )
+        val goodUrl = "https://cdn.example/good.jpg"
+        val badUrl = "https://cdn.example/bad.jpg"
+        val jpeg = validJpeg()
+        ChapterCacheStore(repo, files).saveChapterImages(
+            bookUrl,
+            1,
+            listOf(goodUrl, badUrl),
+        ) { url ->
+            if (url == goodUrl) jpeg else "<html>404</html>".toByteArray()
+        }
+
+        assertEquals(jpeg.size, files.readChapterImage(chapter.bookId, chapter.chapterId, goodUrl)?.size)
+        assertNull(files.readChapterImage(chapter.bookId, chapter.chapterId, badUrl))
+    }
+
+    @Test
+    fun `saveChapterImages does not resurrect images after body deletion`() = runTest {
+        val repo = FakeChapterCacheRepository(chapter)
+        val files = LocalDownloadFileStore(temp.newFolder("downloads"))
+        val url = "https://cdn.example/ghost.jpg"
+        val jpeg = validJpeg()
+        // No body row exists (chapter was deleted or cleared mid-fetch).
+        ChapterCacheStore(repo, files).saveChapterImages(bookUrl, 1, listOf(url)) { jpeg }
+
+        assertNull(files.readChapterImage(chapter.bookId, chapter.chapterId, url))
+    }
+
+    @Test
+    fun `saveText replace cleans up superseded restored body and sibling images`() = runTest {
+        val repo = FakeChapterCacheRepository(chapter)
+        val root = temp.newFolder("downloads")
+        val files = LocalDownloadFileStore(root)
+        val oldBody = File(root, "bodies/deadbeef.html").apply {
+            parentFile?.mkdirs()
+            writeText("<p>old</p>")
+        }
+        val oldImages = File(root, "bodies/deadbeef_images").apply {
+            mkdirs()
+            File(this, "abc.jpg").writeBytes(validJpeg())
+        }
+        repo.bodies[11] = ChapterBodyEntity(
+            chapterId = 11,
+            format = "html",
+            path = oldBody.absolutePath,
+            bytes = oldBody.length(),
+            sha256 = "old",
+            fetchedAt = 1,
+        )
+
+        ChapterCacheStore(repo, files).saveText(bookUrl, 1, "<p>new</p>", replace = true)
+
+        assertTrue(File(repo.bodies.getValue(11).path).isFile)
+        assertEquals(false, oldBody.exists())
+        assertEquals(false, oldImages.exists())
+    }
+
+    @Test
+    fun `saveChapterImages reports saved skipped failed and handles missing chapter`() = runTest {
+        val repo = FakeChapterCacheRepository(chapter)
+        val files = LocalDownloadFileStore(temp.newFolder("downloads"))
+        val stored = files.writeText(chapter.bookId, chapter.chapterId, "<p>chapter</p>")
+        repo.bodies[11] = ChapterBodyEntity(
+            chapterId = 11,
+            format = "html",
+            path = stored.path,
+            bytes = stored.bytes,
+            sha256 = stored.sha256,
+            fetchedAt = 1,
+        )
+        val existingUrl = "https://cdn.example/existing.jpg"
+        val newUrl = "https://cdn.example/new.jpg"
+        val badUrl = "https://cdn.example/bad.jpg"
+        files.writeChapterImage(chapter.bookId, chapter.chapterId, existingUrl, validJpeg())
+
+        val report = ChapterCacheStore(repo, files).saveChapterImages(
+            bookUrl,
+            1,
+            listOf(existingUrl, newUrl, newUrl, badUrl),
+        ) { url ->
+            when (url) {
+                newUrl -> validJpeg()
+                else -> "<html>err</html>".toByteArray()
+            }
+        }
+        assertEquals(ChapterImageSaveReport(chapterFound = true, saved = 1, skipped = 1, failed = 1), report)
+
+        val missing = ChapterCacheStore(repo, files).saveChapterImages(
+            bookUrl,
+            999,
+            listOf(newUrl),
+        ) { validJpeg() }
+        assertEquals(ChapterImageSaveReport(chapterFound = false), missing)
+    }
+
+    private fun validJpeg(): ByteArray =
+        byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0x00, 0x10)
 
     @Test
     fun `a missing chapter row is ignored instead of failing the read`() = runTest {

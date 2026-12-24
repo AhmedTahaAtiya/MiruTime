@@ -96,6 +96,42 @@ class TranslationConfigResolverTest {
     }
 
     @Test
+    fun `openAiCompatible custom api fields map cleanly`() {
+        assertNull(
+            config(
+                ProviderId.OPENAI_COMPATIBLE,
+                TranslationSettingsSnapshot(openAiCompatibleResponseFormat = ""),
+            ).responseFormat,
+        )
+        val snapshot = TranslationSettingsSnapshot(
+            openAiCompatibleResponseFormat = "off",
+            openAiCompatibleExtraBody = """  {"safety_identifier":"u1"}  """,
+            openAiCompatibleHeaders = "X-App: Miru",
+            openAiCompatibleResponsePath = " choices[0].message.content ",
+        )
+        val cfg = config(ProviderId.OPENAI_COMPATIBLE, snapshot)
+        assertEquals(dev.mirutime.translator.OpenAiResponseFormat.OFF, cfg.responseFormat)
+        assertEquals("""{"safety_identifier":"u1"}""", cfg.extraBodyJson)
+        assertEquals("X-App: Miru", cfg.customHeadersRaw)
+        assertEquals("choices[0].message.content", cfg.responsePath)
+
+        assertEquals(
+            dev.mirutime.translator.OpenAiResponseFormat.JSON_OBJECT,
+            config(
+                ProviderId.OPENAI_COMPATIBLE,
+                TranslationSettingsSnapshot(openAiCompatibleResponseFormat = "json_object"),
+            ).responseFormat,
+        )
+        assertEquals(
+            dev.mirutime.translator.OpenAiResponseFormat.JSON_SCHEMA,
+            config(
+                ProviderId.OPENAI_COMPATIBLE,
+                TranslationSettingsSnapshot(openAiCompatibleResponseFormat = "json_schema"),
+            ).responseFormat,
+        )
+    }
+
+    @Test
     fun `reasoning effort maps per llm provider and normalizes case`() {
         val snapshot = TranslationSettingsSnapshot(
             geminiReasoningEffort = " LOW ",
@@ -345,5 +381,32 @@ class TranslationConfigResolverTest {
         )
 
         assertEquals("GOOGLE_PA", provider)
+    }
+
+    @Test
+    fun `translationEndpointError validates compatible url directly without openAi prefix shadowing`() {
+        val withQuery = translationEndpointError(
+            provider = ProviderId.OPENAI_COMPATIBLE,
+            baseUrl = "https://api.openai.com/v1?key=x",
+            sdkInt = 35,
+            granted = true,
+        )
+        assertTrue(withQuery is dev.mirutime.translator.TranslationError.InvalidRequest)
+
+        val withFragment = translationEndpointError(
+            provider = ProviderId.OPENAI_COMPATIBLE,
+            baseUrl = "https://api.openai.com/v1#frag",
+            sdkInt = 35,
+            granted = true,
+        )
+        assertTrue(withFragment is dev.mirutime.translator.TranslationError.InvalidRequest)
+
+        val valid = translationEndpointError(
+            provider = ProviderId.OPENAI_COMPATIBLE,
+            baseUrl = "https://api.openai.com/v1",
+            sdkInt = 35,
+            granted = true,
+        )
+        assertNull(valid)
     }
 }
