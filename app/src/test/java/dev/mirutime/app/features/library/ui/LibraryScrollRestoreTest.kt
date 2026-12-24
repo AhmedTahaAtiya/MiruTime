@@ -128,4 +128,48 @@ class LibraryScrollRestoreTest {
             ),
         )
     }
+
+    @Test
+    fun `view cache matches filterKey updates scroll only for same signature and ignores loading`() {
+        LibraryViewCache.clear()
+        val sig = LibraryScrollSignature(listShape = "Grid:3:Overlay", filterKey = "filters-a")
+        val otherShape = sig.copy(listShape = "List:1:Horizontal")
+        val loadingSnapshot = LibraryViewSnapshot(
+            signature = sig,
+            pager = LibraryPagerState(loadingFirst = true, pagesLoaded = 1),
+            shelves = emptyList(),
+            lastRead = null,
+            facets = dev.mirutime.data.library.LibraryFacets(emptyList(), emptyList()),
+            facetsLoaded = true,
+            shelfSummaries = emptyList(),
+            shelfCounts = emptyMap(),
+            shelfCountsLoaded = true,
+            scrollIndex = 5,
+            scrollOffset = 42,
+        )
+        LibraryViewCache.save(loadingSnapshot)
+        assertEquals(null, LibraryViewCache.snapshotFor("filters-a"))
+
+        val readySnapshot = loadingSnapshot.copy(
+            pager = LibraryPagerState(loadingFirst = false, pagesLoaded = 2),
+        )
+        LibraryViewCache.save(readySnapshot)
+        assertEquals(readySnapshot, LibraryViewCache.snapshotFor("filters-a"))
+        assertEquals(null, LibraryViewCache.snapshotFor("filters-b"))
+
+        // Mismatched listShape must not overwrite saved scroll index.
+        LibraryViewCache.updateScroll(otherShape, index = 99, offset = 0)
+        assertEquals(5, LibraryViewCache.snapshotFor("filters-a")?.scrollIndex)
+
+        LibraryViewCache.updateScroll(sig, index = 12, offset = 88)
+        assertEquals(12, LibraryViewCache.snapshotFor("filters-a")?.scrollIndex)
+        assertEquals(88, LibraryViewCache.snapshotFor("filters-a")?.scrollOffset)
+
+        LibraryScrollMemory.save(index = 12, offset = 88, signature = sig)
+        assertEquals(12, LibraryScrollMemory.indexIfMatches(sig))
+
+        LibraryViewCache.clear()
+        assertEquals(null, LibraryViewCache.snapshotFor("filters-a"))
+        assertEquals(null, LibraryScrollMemory.indexIfMatches(sig))
+    }
 }

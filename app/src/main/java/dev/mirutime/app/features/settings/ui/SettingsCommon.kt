@@ -23,6 +23,7 @@ object SettingsRoutes {
     const val Reader = "settings/section/reader"
     const val Translation = "settings/section/translation"
     const val TranslationProvider = "settings/section/translation/provider"
+    const val TranslationLogs = "settings/section/translation/logs"
     const val NovelPrompts = "settings/translation/novels"
     const val NovelTranslation = "settings/translation/books"
     const val PluginTranslation = "settings/translation/plugins"
@@ -45,6 +46,7 @@ object SettingsRoutes {
         Reader -> "reader"
         Translation -> "translation"
         TranslationProvider -> "translation_provider"
+        TranslationLogs -> "translation_logs"
         NovelPrompts -> "novel_prompts"
         NovelTranslation -> "novel_translation"
         PluginTranslation -> "plugin_translation"
@@ -152,6 +154,16 @@ fun providerLabel(provider: String): String =
     stringResource(TranslationProviderOption.from(provider).label)
 
 @Composable
+internal fun formatCompactDuration(durationMs: Long?, locale: Locale): String {
+    val ms = durationMs ?: return "—"
+    return if (ms < 1_000L) {
+        stringResource(R.string.st_tr_dur_ms_fmt, ms)
+    } else {
+        stringResource(R.string.st_tr_dur_s_fmt, String.format(locale, "%.1f", ms / 1_000.0))
+    }
+}
+
+@Composable
 fun intervalLabel(hours: Int): String = stringResource(
     when (hours) {
         0 -> R.string.st_interval_launch
@@ -175,6 +187,7 @@ fun settingsHeaderRes(route: String?): Pair<Int, Int>? = when (SettingsRoutes.ti
     "novel_translation" -> R.string.st_tr_novels to R.string.st_tr_novels_header_desc
     "plugin_translation" -> R.string.st_tr_plugins to R.string.st_pt_header_desc
     "translation_provider" -> R.string.st_tr_provider to R.string.st_tr_service_header_desc
+    "translation_logs" -> R.string.st_tr_logs to R.string.st_tr_logs_header_desc
     "regex" -> R.string.st_regex to R.string.st_regex_header_desc
     "glossary" -> R.string.st_glossary to R.string.st_glossary_desc2
     "network" -> R.string.st_network to R.string.st_network_header_desc

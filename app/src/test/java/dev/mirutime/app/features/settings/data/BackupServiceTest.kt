@@ -735,6 +735,77 @@ class BackupServiceTest {
     }
 
     @Test
+    fun `plugin book cached body inline images are packed alongside body even when covers excluded`() = runBlocking {
+        val root = tempDir()
+        val filesDir = File(root, "files").apply { mkdirs() }
+        val cacheDir = File(root, "cache").apply { mkdirs() }
+        val body = write(filesDir, "downloads/text/1/2.html", "<p><img src=\"https://cdn.example/a.jpg\"/></p>")
+        val imgBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3)
+        val imgFile = File(filesDir, "downloads/text/1/2_images/abc.jpg").apply {
+            parentFile?.mkdirs()
+            writeBytes(imgBytes)
+        }
+        File(imgFile.parentFile, "tmp.part").writeBytes(byteArrayOf(9, 9))
+        val book = LocalBackupBook(
+            bookId = 45,
+            installId = "chikari",
+            title = "Plugin book",
+            inLibrary = true,
+            copyPath = null,
+            format = "",
+            coverLocalPath = null,
+            bodyPaths = listOf(body.absolutePath),
+        )
+        val service = requiredService(root, filesDir, cacheDir, listOf(book))
+        val output = ByteArrayOutputStream()
+
+        val result = service.createBackup(output, BackupOptions(includeImages = false))
+
+        assertTrue(result.error, result.success)
+        assertEquals(2, result.localFileCount)
+        val entries = readZip(output.toByteArray())
+        val hash = sha256Hex("downloads/text/1/2.html".encodeToByteArray())
+        assertTrue(entries.containsKey("files/downloads/bodies/$hash.html"))
+        assertTrue(entries.getValue("files/downloads/bodies/${hash}_images/abc.jpg").contentEquals(imgBytes))
+        assertTrue(entries.keys.none { it.endsWith(".part") })
+        assertTrue(entries.keys.none { it.startsWith("files/downloads/text/") })
+    }
+
+    @Test
+    fun `restored body inline images round trip into a new backup`() = runBlocking {
+        val root = tempDir()
+        val filesDir = File(root, "files").apply { mkdirs() }
+        val cacheDir = File(root, "cache").apply { mkdirs() }
+        val hash = sha256Hex("downloads/text/1/2.html".encodeToByteArray())
+        val body = write(filesDir, "downloads/bodies/$hash.html", "<p><img src=\"https://cdn.example/a.jpg\"/></p>")
+        val imgBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 4, 5, 6)
+        File(filesDir, "downloads/bodies/${hash}_images/abc.jpg").apply {
+            parentFile?.mkdirs()
+            writeBytes(imgBytes)
+        }
+        val book = LocalBackupBook(
+            bookId = 99,
+            installId = "chikari",
+            title = "Restored book",
+            inLibrary = true,
+            copyPath = null,
+            format = "",
+            coverLocalPath = null,
+            bodyPaths = listOf(body.absolutePath),
+        )
+        val service = requiredService(root, filesDir, cacheDir, listOf(book))
+        val output = ByteArrayOutputStream()
+
+        val result = service.createBackup(output)
+
+        assertTrue(result.error, result.success)
+        assertEquals(2, result.localFileCount)
+        val entries = readZip(output.toByteArray())
+        assertTrue(entries.containsKey("files/downloads/bodies/$hash.html"))
+        assertTrue(entries.getValue("files/downloads/bodies/${hash}_images/abc.jpg").contentEquals(imgBytes))
+    }
+
+    @Test
     fun `plugin book with a missing cached body still backs up`() = runBlocking {
         val root = tempDir()
         val filesDir = File(root, "files").apply { mkdirs() }

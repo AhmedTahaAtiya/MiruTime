@@ -88,6 +88,7 @@ class ReaderGraph(
     private val pdfPageRenderer: PdfPageRenderer? = null,
     private val glossaryRepository: GlossaryRepository? = null,
     glossaryAutomatonCache: GlossaryAutomatonCache = GlossaryAutomatonCache(),
+    translationEventListener: dev.mirutime.translator.TranslationEventListener? = null,
 ) : ReaderUiGraph {
     private val appContext = context.applicationContext
     // Data work (parsing, disk, translation) and UI/TTS work have different
@@ -95,7 +96,12 @@ class ReaderGraph(
     private val dataScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     internal val backgroundScope: CoroutineScope get() = dataScope
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val translationGraph = TranslationGraph(appContext, cfGate, plainEngine)
+    private val translationGraph = TranslationGraph(
+        appContext,
+        cfGate,
+        plainEngine,
+        eventListener = translationEventListener,
+    )
 
     init {
         // Warm the catalog early; a stale sys: key is rejected once it loads.

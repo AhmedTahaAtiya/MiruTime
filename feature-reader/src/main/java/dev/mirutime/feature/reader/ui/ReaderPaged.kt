@@ -193,6 +193,9 @@ internal fun ReaderPaged(
             var paginationRetry by remember(document.chapterUrl, document.revision) {
                 mutableStateOf(0)
             }
+            val imageRetryPolicy = remember(document.chapterUrl) {
+                InlineImageRetryPolicy()
+            }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val density = LocalDensity.current
                 val layoutDirection = LocalLayoutDirection.current
@@ -319,6 +322,8 @@ internal fun ReaderPaged(
                         onToggleChrome = onToggleChrome,
                         chromeVisible = chromeVisible,
                         selectionActions = selectionActions,
+                        imageRetryPolicy = imageRetryPolicy,
+                        onRefreshChapter = { onRetry(chapterIndex) },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -357,6 +362,9 @@ private fun ReaderPagedPager(
     onToggleChrome: () -> Unit,
     chromeVisible: Boolean = false,
     selectionActions: SelectionActions?,
+    imageRetryPolicy: InlineImageRetryPolicy,
+    documentRevision: Long = 0L,
+    onRefreshChapter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val initialPage = remember(pages, anchor) {
@@ -523,6 +531,9 @@ private fun ReaderPagedPager(
                         translationFirst = translationFirst,
                         ttsHighlight = ttsHighlight,
                         selectionActions = selectionActions,
+                        imageRetryPolicy = imageRetryPolicy,
+                        documentRevision = document.revision,
+                        onRefreshChapter = onRefreshChapter,
                     )
                 }
             }
@@ -559,6 +570,9 @@ private fun ReaderPageContent(
     translationFirst: Boolean = true,
     ttsHighlight: TtsHighlight? = null,
     selectionActions: SelectionActions?,
+    imageRetryPolicy: InlineImageRetryPolicy,
+    documentRevision: Long = 0L,
+    onRefreshChapter: () -> Unit,
 ) {
     val textColor = Color(style.effectiveTextColor())
     val paragraphStyle = style.toTextStyle()
@@ -615,6 +629,9 @@ private fun ReaderPageContent(
                                         ref = ref,
                                         contentDescription = imageBlock.original.ifBlank { null },
                                         textColor = textColor,
+                                        retryPolicy = imageRetryPolicy,
+                                        documentRevision = documentRevision,
+                                        onRefreshChapter = onRefreshChapter,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(with(density) { line.heightPx.toDp() })

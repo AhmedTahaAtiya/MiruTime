@@ -5,7 +5,10 @@ import dev.mirutime.core.api.Outcome
 import dev.mirutime.translator.internal.KtorTranslationHttpClient
 import dev.mirutime.translator.internal.ProviderRequest
 import dev.mirutime.translator.internal.TranslationProvider
+import dev.mirutime.translator.internal.emitPreExecutorFailure
+import dev.mirutime.translator.internal.isTimeoutError
 import dev.mirutime.translator.internal.renderBasePrompt
+import dev.mirutime.translator.internal.sanitizeErrorDetail
 import dev.mirutime.translator.internal.stableHash
 import dev.mirutime.translator.provider.AnthropicProvider
 import dev.mirutime.translator.provider.DeepLProvider
@@ -19,33 +22,38 @@ import dev.mirutime.translator.provider.YandexFreeProvider
 import dev.mirutime.translator.provider.YandexPageProvider
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 import kotlin.time.TimeSource
 
+@OptIn(ExperimentalTime::class)
 class TranslationManagerImpl(
     private val http: TranslationHttpClient,
     configs: List<TranslationProviderConfig>,
     private val timeSource: TimeSource = TimeSource.Monotonic,
     private val detectProvider: ProviderId = ProviderId.GOOGLE_FREE,
+    private val eventListener: TranslationEventListener? = null,
 ) : TranslationManager {
     constructor(
         client: HttpClient,
         configs: List<TranslationProviderConfig>,
         timeSource: TimeSource = TimeSource.Monotonic,
         detectProvider: ProviderId = ProviderId.GOOGLE_FREE,
-    ) : this(KtorTranslationHttpClient(client), configs, timeSource, detectProvider)
+        eventListener: TranslationEventListener? = null,
+    ) : this(KtorTranslationHttpClient(client), configs, timeSource, detectProvider, eventListener)
 
     private val providers: Map<ProviderId, TranslationProvider> = configs.associate { config ->
         config.provider to when (config.provider) {
-            ProviderId.GOOGLE_PA -> GooglePaProvider(http, config, timeSource)
-            ProviderId.GOOGLE_FREE -> GoogleFreeProvider(http, config, timeSource)
-            ProviderId.GEMINI -> GeminiProvider(http, config, timeSource)
-            ProviderId.OPENAI -> OpenAiProvider(http, config, timeSource)
-            ProviderId.OPENAI_COMPATIBLE -> OpenAiCompatibleProvider(http, config, timeSource)
-            ProviderId.ANTHROPIC -> AnthropicProvider(http, config, timeSource)
-            ProviderId.DEEPL -> DeepLProvider(http, config, timeSource)
-            ProviderId.YANDEX_CLOUD -> YandexCloudProvider(http, config, timeSource)
-            ProviderId.YANDEX_FREE -> YandexFreeProvider(http, config, timeSource)
-            ProviderId.YANDEX_PA -> YandexPageProvider(http, config, timeSource)
+            ProviderId.GOOGLE_PA -> GooglePaProvider(http, config, timeSource, eventListener)
+            ProviderId.GOOGLE_FREE -> GoogleFreeProvider(http, config, timeSource, eventListener)
+            ProviderId.GEMINI -> GeminiProvider(http, config, timeSource, eventListener)
+            ProviderId.OPENAI -> OpenAiProvider(http, config, timeSource, eventListener)
+            ProviderId.OPENAI_COMPATIBLE -> OpenAiCompatibleProvider(http, config, timeSource, eventListener)
+            ProviderId.ANTHROPIC -> AnthropicProvider(http, config, timeSource, eventListener)
+            ProviderId.DEEPL -> DeepLProvider(http, config, timeSource, eventListener)
+            ProviderId.YANDEX_CLOUD -> YandexCloudProvider(http, config, timeSource, eventListener)
+            ProviderId.YANDEX_FREE -> YandexFreeProvider(http, config, timeSource, eventListener)
+            ProviderId.YANDEX_PA -> YandexPageProvider(http, config, timeSource, eventListener)
         }
     }
 
@@ -57,6 +65,7 @@ class TranslationManagerImpl(
         target = request.target,
         provider = request.provider,
         prompt = request.prompt,
+        meta = request.meta ?: newMeta(TranslationOperationKind.CHAPTER),
     )
 
     override suspend fun translateMetadata(
@@ -65,6 +74,7 @@ class TranslationManagerImpl(
         // Metadata never spends LLM or paid providers: a free selection is
         // honored, anything else walks the free chain. When everything fails
         // the last error is returned.
+        val meta = request.meta ?: newMeta(TranslationOperationKind.METADATA)
         val chain = if (request.provider in FREE_PROVIDERS) {
             listOf(request.provider)
         } else {
@@ -79,16 +89,21 @@ class TranslationManagerImpl(
                     target = request.target,
                     provider = providerId,
                     prompt = request.prompt,
+                    meta = meta,
                 )
             ) {
                 is Outcome.Ok -> return result
                 is Outcome.Err -> lastError = result.error
             }
         }
-        return Outcome.Err(
-            lastError
-                ?: TranslationError.InvalidRequest(request.provider, "no free metadata provider"),
-        )
+        val err = lastError
+            ?: TranslationError.InvalidRequest(request.provider, "no free metadata provider").also {
+                emitPreExecutorFailure(
+                    eventListener, meta, request.provider, null, null,
+                    request.units.size, request.units.sumOf { u -> u.text.length }, it,
+                )
+            }
+        return Outcome.Err(err)
     }
 
     private suspend fun executeBatch(
@@ -97,6 +112,7 @@ class TranslationManagerImpl(
         target: LanguageCode,
         provider: ProviderId,
         prompt: PromptSpec?,
+        meta: TranslationRequestMeta?,
     ): Outcome<BatchTranslationResult> {
         if (units.isEmpty()) {
             return Outcome.Ok(
@@ -110,9 +126,13 @@ class TranslationManagerImpl(
             )
         }
 
+        val totalUnits = units.size
+        val totalChars = units.sumOf { it.text.length }
         val ids = units.map { it.id }
         if (ids.size != ids.toSet().size) {
-            return Outcome.Err(TranslationError.InvalidRequest(null, "duplicate translation unit id"))
+            val err = TranslationError.InvalidRequest(null, "duplicate translation unit id")
+            emitPreExecutorFailure(eventListener, meta, provider, null, null, totalUnits, totalChars, err)
+            return Outcome.Err(err)
         }
 
         val blank = units
@@ -157,9 +177,11 @@ class TranslationManagerImpl(
         }
 
         val translator = providers[provider]
-            ?: return Outcome.Err(
-                TranslationError.InvalidRequest(provider, "provider is not configured"),
-            )
+            ?: run {
+                val err = TranslationError.InvalidRequest(provider, "provider is not configured")
+                emitPreExecutorFailure(eventListener, meta, provider, null, null, toTranslate.size, totalChars, err)
+                return Outcome.Err(err)
+            }
 
         val result = try {
             translator.translate(
@@ -168,6 +190,7 @@ class TranslationManagerImpl(
                     source = resolvedSource,
                     target = target,
                     prompt = prompt,
+                    meta = meta,
                 ),
             )
         } catch (e: TranslationFailure) {
@@ -175,14 +198,20 @@ class TranslationManagerImpl(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            return Outcome.Err(TranslationError.Network(translator.id, e.message))
+            val timeoutErr = e.isTimeoutError()
+            val detail = sanitizeErrorDetail(e.message).ifBlank {
+                if (timeoutErr) "request timed out" else "network error"
+            }
+            val err = TranslationError.Network(translator.id, detail, isTimeout = timeoutErr)
+            emitPreExecutorFailure(eventListener, meta, translator.id, null, null, toTranslate.size, totalChars, err)
+            return Outcome.Err(err)
         }
 
         val expected = toTranslate.map { it.id }.toSet()
         if (result.translations.keys != expected) {
-            return Outcome.Err(
-                TranslationError.Truncated(translator.id, expected.size, result.translations.size),
-            )
+            val err = TranslationError.Truncated(translator.id, expected.size, result.translations.size)
+            emitPreExecutorFailure(eventListener, meta, translator.id, result.model, null, expected.size, totalChars, err)
+            return Outcome.Err(err)
         }
 
         return Outcome.Ok(
@@ -198,10 +227,11 @@ class TranslationManagerImpl(
     }
 
     override suspend fun translateTitle(request: TitleTranslationRequest): Outcome<String> {
+        val meta = request.meta ?: newMeta(TranslationOperationKind.TITLE)
         if (request.title.isBlank()) {
-            return Outcome.Err(
-                TranslationError.InvalidRequest(request.provider, "title is blank"),
-            )
+            val err = TranslationError.InvalidRequest(request.provider, "title is blank")
+            emitPreExecutorFailure(eventListener, meta, request.provider, null, null, 0, 0, err)
+            return Outcome.Err(err)
         }
 
         // Titles are metadata: LLM and paid providers are never used, the free
@@ -223,6 +253,7 @@ class TranslationManagerImpl(
                         source = request.source,
                         target = request.target,
                         prompt = request.prompt,
+                        meta = meta,
                     ),
                 )
             } catch (e: TranslationFailure) {
@@ -231,7 +262,11 @@ class TranslationManagerImpl(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                lastError = TranslationError.Network(provider.id, e.message)
+                val timeoutErr = e.isTimeoutError()
+                val detail = sanitizeErrorDetail(e.message).ifBlank {
+                    if (timeoutErr) "request timed out" else "network error"
+                }
+                lastError = TranslationError.Network(provider.id, detail, isTimeout = timeoutErr)
                 continue
             }
 
@@ -250,7 +285,12 @@ class TranslationManagerImpl(
         }
 
         return Outcome.Err(
-            lastError ?: TranslationError.InvalidRequest(request.provider, "no title provider configured"),
+            lastError ?: TranslationError.InvalidRequest(request.provider, "no title provider configured").also {
+                emitPreExecutorFailure(
+                    eventListener, meta, request.provider, null, null,
+                    1, request.title.length, it,
+                )
+            },
         )
     }
 
@@ -267,7 +307,11 @@ class TranslationManagerImpl(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            return Outcome.Err(TranslationError.Network(provider.id, e.message))
+            val timeoutErr = e.isTimeoutError()
+            val detail = sanitizeErrorDetail(e.message).ifBlank {
+                if (timeoutErr) "request timed out" else "network error"
+            }
+            return Outcome.Err(TranslationError.Network(provider.id, detail, isTimeout = timeoutErr))
         }
 
         return detected?.let { Outcome.Ok(it) }
@@ -275,6 +319,12 @@ class TranslationManagerImpl(
                 TranslationError.InvalidResponse(provider.id, "language detection failed"),
             )
     }
+
+    private fun newMeta(kind: TranslationOperationKind): TranslationRequestMeta =
+        TranslationRequestMeta(
+            sessionId = "${kind.name.lowercase()}-${Clock.System.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(1000, 9999)}",
+            kind = kind,
+        )
 
     private fun promptHash(
         provider: ProviderId,

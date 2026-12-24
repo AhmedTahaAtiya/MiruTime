@@ -35,6 +35,7 @@ class RoomLibraryDataProvider(
     // Owns the same app-private filesystem as imports; bulk delete hands the
     // pre-collected paths here after the DB commit.
     private val localFiles: LocalBookProvider? = null,
+    private val onBookFilesRemoved: (List<LibraryBookFiles>) -> Unit = {},
     private val translations: MetadataTranslationStore? =
         RoomMetadataTranslationStore(library),
     private val now: () -> Long = System::currentTimeMillis,
@@ -353,6 +354,7 @@ class RoomLibraryDataProvider(
         if (files.isEmpty()) return
         try {
             localFiles?.removeFiles(files)
+            onBookFilesRemoved(files)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

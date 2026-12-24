@@ -42,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -159,30 +160,6 @@ fun LibraryScreen(
     // stale inLibrary badge until the shell invalidates them.
     onLibraryChanged: () -> Unit = {},
 ) {
-    // Shelves are one ordered list: Reading + Completed pinned on top,
-    // everything else is manageable (08-library.md). Deleting a shelf is
-    // safe: its books are reparented to Reading, never dropped.
-    var shelves by remember { mutableStateOf<List<Shelf>>(emptyList()) }
-    var lastRead by remember { mutableStateOf<LibraryBook?>(null) }
-    // A repaired cover URL outlives a disposed card; keep it keyed by book so
-    // scrolling away never brings the broken art back.
-    val coverFixes = remember { mutableStateMapOf<String, String>() }
-    // Facets and shelf counters come from SQL, not from every loaded page.
-    var facets by remember { mutableStateOf(LibraryFacets(emptyList(), emptyList())) }
-    // Only a real facet answer may prune a saved filter: a failed load must
-    // not wipe the user's selection.
-    var facetsLoaded by remember { mutableStateOf(false) }
-    var shelfSummaries by remember { mutableStateOf<List<LibraryShelfSummary>>(emptyList()) }
-    // Per-shelf tabs: every active filter applies, the shelf pick does not.
-    var shelfCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
-    // A separate flag: an empty map is both "not loaded yet" and "the filter
-    // matched nothing", and only the second one is a truthful All 0.
-    var shelfCountsLoaded by remember { mutableStateOf(false) }
-    var metaLoaded by remember { mutableStateOf(false) }
-    // The list is a keyset/bm25 pager: only visible pages live in memory.
-    var pager by remember { mutableStateOf(LibraryPagerState()) }
-    var selectAllBusy by remember { mutableStateOf(false) }
-
     var query by rememberSaveable { mutableStateOf("") }
     // Seed from the restored query: an empty first pass would load the
     // unfiltered page and reload again after the debounce, which also resets
@@ -241,6 +218,43 @@ fun LibraryScreen(
         )
     }
 
+    // Seed frame 0 synchronously from the process-scoped view cache so
+    // returning from a book never flashes a skeleton, progress row, cover
+    // reload, or scroll jump (mirrors SourceCatalogScreen / CatalogSession).
+    val initialSnapshot = remember { LibraryViewCache.snapshotFor(scrollSignature.filterKey) }
+    val seededFromCache = initialSnapshot != null
+
+    // Shelves are one ordered list: Reading + Completed pinned on top,
+    // everything else is manageable (08-library.md). Deleting a shelf is
+    // safe: its books are reparented to Reading, never dropped.
+    var shelves by remember { mutableStateOf(initialSnapshot?.shelves ?: emptyList()) }
+    var lastRead by remember { mutableStateOf(initialSnapshot?.lastRead) }
+    // A repaired cover URL outlives a disposed card; keep it keyed by book so
+    // scrolling away never brings the broken art back.
+    val coverFixes = remember { mutableStateMapOf<String, String>() }
+    // Facets and shelf counters come from SQL, not from every loaded page.
+    var facets by remember {
+        mutableStateOf(initialSnapshot?.facets ?: LibraryFacets(emptyList(), emptyList()))
+    }
+    // Only a real facet answer may prune a saved filter: a failed load must
+    // not wipe the user's selection.
+    var facetsLoaded by remember { mutableStateOf(initialSnapshot?.facetsLoaded ?: false) }
+    var shelfSummaries by remember {
+        mutableStateOf(initialSnapshot?.shelfSummaries ?: emptyList())
+    }
+    // Per-shelf tabs: every active filter applies, the shelf pick does not.
+    var shelfCounts by remember { mutableStateOf(initialSnapshot?.shelfCounts ?: emptyMap()) }
+    // A separate flag: an empty map is both "not loaded yet" and "the filter
+    // matched nothing", and only the second one is a truthful All 0.
+    var shelfCountsLoaded by remember {
+        mutableStateOf(initialSnapshot?.shelfCountsLoaded ?: false)
+    }
+    var metaLoaded by remember { mutableStateOf(seededFromCache) }
+    // The list is a keyset/bm25 pager: only visible pages live in memory.
+    var pager by remember { mutableStateOf(initialSnapshot?.pager ?: LibraryPagerState()) }
+    var coverReloadTick by remember { mutableIntStateOf(0) }
+    var selectAllBusy by remember { mutableStateOf(false) }
+
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     var sourceSheetOpen by rememberSaveable { mutableStateOf(false) }
     var genresSheetOpen by rememberSaveable { mutableStateOf(false) }
@@ -260,21 +274,76 @@ fun LibraryScreen(
     val resources = LocalResources.current
     val ioScope = rememberCoroutineScope()
 
-    val listState = rememberLazyListState()
-    var scrollRestoreDone by remember { mutableStateOf(false) }
+    val initialScroll = remember { initialSnapshot?.takeIf { it.signature == scrollSignature } }
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = initialScroll?.scrollIndex ?: 0,
+        initialFirstVisibleItemScrollOffset = initialScroll?.scrollOffset ?: 0,
+    )
+    var scrollRestoreDone by remember { mutableStateOf(seededFromCache) }
     var leaving by remember { mutableStateOf(false) }
-    fun captureScroll(reason: String) {
+    fun saveSnapshot(reason: String) {
         if (!scrollRestoreDone && LibraryScrollMemory.index != null) return
-        if (pager.books.isEmpty() || pager.loadingFirst) return
-        LibraryScrollMemory.save(
-            index = listState.firstVisibleItemIndex,
-            offset = listState.firstVisibleItemScrollOffset,
-            signature = scrollSignature,
-        )
+        if (pager.pagesLoaded <= 0 || pager.loadingFirst) return
+        val index = listState.firstVisibleItemIndex
+        val offset = listState.firstVisibleItemScrollOffset
+        if (pager.books.isNotEmpty()) {
+            LibraryScrollMemory.save(index = index, offset = offset, signature = scrollSignature)
+        }
+        if (metaLoaded) {
+            LibraryViewCache.save(
+                LibraryViewSnapshot(
+                    signature = scrollSignature,
+                    pager = pager,
+                    shelves = shelves,
+                    lastRead = lastRead,
+                    facets = facets,
+                    facetsLoaded = facetsLoaded,
+                    shelfSummaries = shelfSummaries,
+                    shelfCounts = shelfCounts,
+                    shelfCountsLoaded = shelfCountsLoaded,
+                    scrollIndex = index,
+                    scrollOffset = offset,
+                ),
+            )
+        }
         MiruLog.d(
             "library",
-            "event=scroll-capture reason=$reason index=${LibraryScrollMemory.index} " +
-                "offset=${LibraryScrollMemory.offset} pages=${pager.pagesLoaded}",
+            "event=scroll-capture reason=$reason index=$index offset=$offset pages=${pager.pagesLoaded}",
+        )
+    }
+    fun captureScroll(reason: String) = saveSnapshot(reason)
+    // Keep the cached snapshot in sync with data updates without jumping scroll.
+    LaunchedEffect(
+        scrollSignature,
+        pager,
+        shelves,
+        lastRead,
+        facets,
+        facetsLoaded,
+        shelfSummaries,
+        shelfCounts,
+        shelfCountsLoaded,
+        metaLoaded,
+        scrollRestoreDone,
+        leaving,
+    ) {
+        if (leaving || !scrollRestoreDone || !metaLoaded || pager.loadingFirst || pager.pagesLoaded <= 0) {
+            return@LaunchedEffect
+        }
+        LibraryViewCache.save(
+            LibraryViewSnapshot(
+                signature = scrollSignature,
+                pager = pager,
+                shelves = shelves,
+                lastRead = lastRead,
+                facets = facets,
+                facetsLoaded = facetsLoaded,
+                shelfSummaries = shelfSummaries,
+                shelfCounts = shelfCounts,
+                shelfCountsLoaded = shelfCountsLoaded,
+                scrollIndex = listState.firstVisibleItemIndex,
+                scrollOffset = listState.firstVisibleItemScrollOffset,
+            ),
         )
     }
     // Keep the scroll position fresh while the list is stable so a reload
@@ -286,21 +355,15 @@ fun LibraryScreen(
             .collect { (index, offset) ->
                 if (!leaving && !pager.loadingFirst) {
                     LibraryScrollMemory.save(index = index, offset = offset, signature = scrollSignature)
+                    LibraryViewCache.updateScroll(signature = scrollSignature, index = index, offset = offset)
                 }
             }
     }
-    val currentScrollSignature by androidx.compose.runtime.rememberUpdatedState(scrollSignature)
+    val currentSaveSnapshot by androidx.compose.runtime.rememberUpdatedState(::saveSnapshot)
     DisposableEffect(listState) {
         onDispose {
             if (!leaving) {
-                if (!scrollRestoreDone && LibraryScrollMemory.index != null) return@onDispose
-                if (pager.books.isNotEmpty() && !pager.loadingFirst) {
-                    LibraryScrollMemory.save(
-                        index = listState.firstVisibleItemIndex,
-                        offset = listState.firstVisibleItemScrollOffset,
-                        signature = currentScrollSignature,
-                    )
-                }
+                currentSaveSnapshot("dispose")
             }
         }
     }
@@ -321,6 +384,7 @@ fun LibraryScreen(
         }
     }
     var scrollResetPrimed by remember { mutableStateOf(false) }
+    var lastFilterKey by remember { mutableStateOf(scrollSignature.filterKey) }
     fun currentFilters() = LibraryPageFilters(
         shelfIds = selShelves,
         sources = selSources,
@@ -346,76 +410,103 @@ fun LibraryScreen(
         generation: Int,
         targetPages: Int,
         pageFilters: LibraryPageFilters,
+        silent: Boolean = false,
     ) {
-        val requestedPages = targetPages.coerceIn(1, MaxReloadPages)
-        var cursor: LibraryPageCursor? = null
-        var loaded = 0
-        var lastSlice: dev.mirutime.app.features.library.data.LibraryPageSlice? = null
-        val accumulated = ArrayList<LibraryBook>(requestedPages * LibraryPageSize)
-        val seenKeys = HashSet<String>(requestedPages * LibraryPageSize)
-        var firstTotal: Int? = null
-        while (loaded < requestedPages) {
-            val slice = try {
-                provider.libraryPage(
-                    query = appliedQuery,
-                    cursor = cursor,
-                    limit = LibraryPageSize,
-                    filters = pageFilters,
-                    sort = sort,
-                    direction = sortDir,
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                MiruLog.w("library", "event=page-partial-error loaded=$loaded requested=$requestedPages", e)
-                if (generation == pager.generation) {
-                    if (lastSlice == null) {
-                        pager = pager.failFirst(generation)
-                    } else {
-                        pager = pager.applyBatch(
-                            generation = generation,
-                            books = accumulated,
-                            cursor = lastSlice.nextCursor,
-                            hasMore = lastSlice.hasMore,
-                            total = lastSlice.total ?: firstTotal,
-                            pagesLoaded = loaded,
-                            moreError = true,
-                        )
-                    }
-                }
-                return
-            }
-            if (generation != pager.generation) return
-            if (firstTotal == null) firstTotal = slice.total
-            slice.books.forEach { book ->
-                if (seenKeys.add(book.bookKey)) accumulated.add(book)
-            }
-            lastSlice = slice
-            loaded++
-            cursor = slice.nextCursor ?: break
-            if (!slice.hasMore) break
+        if (silent) {
+            val started = pager.beginSilent()
+            if (started === pager) return
+            pager = started
         }
-        val finalSlice = lastSlice ?: return
-        pager = pager.applyBatch(
-            generation = generation,
-            books = accumulated,
-            cursor = finalSlice.nextCursor,
-            hasMore = finalSlice.hasMore,
-            total = finalSlice.total ?: firstTotal,
-            pagesLoaded = loaded,
-        )
-        MiruLog.event(
-            "library",
-            "page",
-            "queryLen" to appliedQuery.length,
-            "loaded" to pager.books.size,
-            "pages" to pager.pagesLoaded,
-            "hasMore" to pager.hasMore,
-            "total" to (pager.total ?: -1),
-        )
+        try {
+            val requestedPages = targetPages.coerceIn(1, MaxReloadPages)
+            var cursor: LibraryPageCursor? = null
+            var loaded = 0
+            var lastSlice: dev.mirutime.app.features.library.data.LibraryPageSlice? = null
+            val accumulated = ArrayList<LibraryBook>(requestedPages * LibraryPageSize)
+            val seenKeys = HashSet<String>(requestedPages * LibraryPageSize)
+            var firstTotal: Int? = null
+            while (loaded < requestedPages) {
+                val slice = try {
+                    provider.libraryPage(
+                        query = appliedQuery,
+                        cursor = cursor,
+                        limit = LibraryPageSize,
+                        filters = pageFilters,
+                        sort = sort,
+                        direction = sortDir,
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    MiruLog.w("library", "event=page-partial-error loaded=$loaded requested=$requestedPages silent=$silent", e)
+                    if (generation == pager.generation) {
+                        if (silent) {
+                            pager = pager.failSilent(generation)
+                        } else if (lastSlice == null) {
+                            pager = pager.failFirst(generation)
+                        } else {
+                            pager = pager.applyBatch(
+                                generation = generation,
+                                books = accumulated,
+                                cursor = lastSlice.nextCursor,
+                                hasMore = lastSlice.hasMore,
+                                total = lastSlice.total ?: firstTotal,
+                                pagesLoaded = loaded,
+                                moreError = true,
+                            )
+                        }
+                    }
+                    return
+                }
+                if (generation != pager.generation) return
+                if (firstTotal == null) firstTotal = slice.total
+                slice.books.forEach { book ->
+                    if (seenKeys.add(book.bookKey)) accumulated.add(book)
+                }
+                lastSlice = slice
+                loaded++
+                cursor = slice.nextCursor ?: break
+                if (!slice.hasMore) break
+            }
+            val finalSlice = lastSlice ?: return
+            pager = if (silent) {
+                pager.applySilentBatch(
+                    generation = generation,
+                    books = accumulated,
+                    cursor = finalSlice.nextCursor,
+                    hasMore = finalSlice.hasMore,
+                    total = finalSlice.total ?: firstTotal,
+                    pagesLoaded = loaded,
+                )
+            } else {
+                pager.applyBatch(
+                    generation = generation,
+                    books = accumulated,
+                    cursor = finalSlice.nextCursor,
+                    hasMore = finalSlice.hasMore,
+                    total = finalSlice.total ?: firstTotal,
+                    pagesLoaded = loaded,
+                )
+            }
+            MiruLog.event(
+                "library",
+                "page",
+                "queryLen" to appliedQuery.length,
+                "loaded" to pager.books.size,
+                "pages" to pager.pagesLoaded,
+                "hasMore" to pager.hasMore,
+                "total" to (pager.total ?: -1),
+                "silent" to silent,
+            )
+        } finally {
+            if (silent && generation == pager.generation && pager.silentRefreshing) {
+                pager = pager.endSilent(generation)
+            }
+        }
     }
 
     fun requestFirstPage() {
+        coverReloadTick++
         pager = pager.beginFirst()
         val generation = pager.generation
         val pageFilters = currentFilters()
@@ -523,26 +614,30 @@ fun LibraryScreen(
         if (leaving) return@LaunchedEffect
         val refresh = revisionHandled
         val targetPages = if (refresh) pager.pagesLoaded.coerceIn(1, MaxReloadPages) else 0
-        if (!refresh) metaLoaded = false
-        shelves = runCatching { provider.shelves() }
+        if (!refresh && !seededFromCache) metaLoaded = false
+        val freshShelves = runCatching { provider.shelves() }
             .onFailure { MiruLog.w("library", "Shelf load failed", it) }
-            .getOrDefault(emptyList())
-        lastRead = runCatching { provider.lastRead() }
-            .onFailure { MiruLog.w("library", "Resume load failed", it) }
             .getOrNull()
-        facets = runCatching { provider.libraryFacets() }
+        if (freshShelves != null && freshShelves != shelves) shelves = freshShelves
+        runCatching { provider.lastRead() }
+            .onFailure { MiruLog.w("library", "Resume load failed", it) }
+            .onSuccess { if (it != lastRead) lastRead = it }
+        val freshFacets = runCatching { provider.libraryFacets() }
             .onFailure { MiruLog.w("library", "Facet load failed", it) }
-            .onSuccess { facetsLoaded = true }
-            .getOrDefault(LibraryFacets(emptyList(), emptyList()))
-        shelfSummaries = runCatching { provider.shelfSummaries() }
+            .getOrNull()
+        if (freshFacets != null) {
+            facetsLoaded = true
+            if (freshFacets != facets) facets = freshFacets
+        }
+        val freshSummaries = runCatching { provider.shelfSummaries() }
             .onFailure { MiruLog.w("library", "Shelf summary load failed", it) }
-            .getOrDefault(emptyList())
+            .getOrNull()
+        if (freshSummaries != null && freshSummaries != shelfSummaries) shelfSummaries = freshSummaries
         metaLoaded = true
         revisionHandled = true
         if (targetPages > 0 && !leaving) {
-            pager = pager.beginFirst()
-            val generation = pager.generation
-            loadPages(generation, targetPages, filters)
+            coverReloadTick++
+            loadPages(pager.generation, targetPages, currentFilters(), silent = true)
         }
     }
 
@@ -649,28 +744,29 @@ fun LibraryScreen(
             MiruLog.event("library", "filters-wait-prune", "shelves" to selShelves.size)
             return@LaunchedEffect
         }
-        // New filter/shelf/query = new list: start it at the top. The very
-        // first pass is a restored screen, so it keeps its saved position.
+        // New filter/shelf/query = new list: start it at the top. Return visits
+        // and provider/meta refreshes keep the visible rows and scroll position.
         val firstPass = !scrollResetPrimed
-        if (firstPass) {
-            scrollResetPrimed = true
-        } else {
+        val filterChanged = scrollSignature.filterKey != lastFilterKey
+        scrollResetPrimed = true
+        lastFilterKey = scrollSignature.filterKey
+        if (filterChanged) {
             // A new filter/shelf/query owns a fresh list: a pending restore
             // from the previous one must not jump back into it.
             scrollRestoreDone = true
             LibraryScrollMemory.clear()
+            LibraryViewCache.clear()
             listState.scrollToItem(0)
-        }
-        pager = pager.beginFirst()
-        val generation = pager.generation
-        // A restored row needs the pages under it back: the pager is keyset, so
-        // the same page count is re-read, capped like a post-mutation refresh.
-        val targetPages = if (firstPass) {
-            restorePageCount(LibraryScrollMemory.indexIfMatches(scrollSignature), effectiveColumns)
+            pager = pager.beginFirst()
+            loadPages(pager.generation, 1, filters)
+        } else if (seededFromCache || !firstPass) {
+            val targetPages = pager.pagesLoaded.coerceIn(1, MaxReloadPages)
+            loadPages(pager.generation, targetPages, filters, silent = true)
         } else {
-            1
+            val targetPages = restorePageCount(LibraryScrollMemory.indexIfMatches(scrollSignature), effectiveColumns)
+            pager = pager.beginFirst()
+            loadPages(pager.generation, targetPages, filters)
         }
-        loadPages(generation, targetPages, filters)
     }
 
     // FULL-mode titles: one batch per identical config, warmed before a card
@@ -753,6 +849,7 @@ fun LibraryScreen(
         pager.hasMore,
         pager.loadingFirst,
         pager.loadingMore,
+        pager.silentRefreshing,
         pager.moreError,
         shown.size,
     ) {
@@ -1047,7 +1144,7 @@ fun LibraryScreen(
                     AppSettings.libraryShowContinue &&
                     (selShelves.isEmpty() || "reading" in selShelves)
                 ) {
-                    item {
+                    item(key = "library-continue") {
                         lastRead?.let { book ->
                             val shown = fixCover(book)
                             val total = shown.totalChapters.coerceAtLeast(0)
@@ -1102,7 +1199,7 @@ fun LibraryScreen(
                                                     coverFixes[book.bookKey] = fresh
                                                 }
                                             },
-                                            reloadKey = pager.generation,
+                                            reloadKey = coverReloadTick,
                                         )
                                     },
                                 )
@@ -1208,7 +1305,7 @@ fun LibraryScreen(
                                                 coverFixes[book.bookKey] = fresh
                                             }
                                         },
-                                        reloadKey = pager.generation,
+                                        reloadKey = coverReloadTick,
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
@@ -1239,7 +1336,7 @@ fun LibraryScreen(
                                     coverFixes[book.bookKey] = fresh
                                 }
                             },
-                            reloadKey = pager.generation,
+                            reloadKey = coverReloadTick,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = MiruSpace.CardGap),
@@ -2262,30 +2359,6 @@ internal data class LibraryScrollSignature(
     val listShape: String,
     val filterKey: String,
 )
-
-// Survives the library composition: a trip to a book page disposes the screen,
-// and the list state alone cannot carry the position back (its saved index is
-// clamped to the skeleton slots before the rows return).
-private object LibraryScrollMemory {
-    var index: Int? = null
-    var offset: Int = 0
-    var signature: LibraryScrollSignature? = null
-
-    fun save(index: Int, offset: Int, signature: LibraryScrollSignature) {
-        this.index = index
-        this.offset = offset
-        this.signature = signature
-    }
-
-    fun indexIfMatches(current: LibraryScrollSignature): Int? =
-        if (signature == current) index else null
-
-    fun clear() {
-        index = null
-        offset = 0
-        signature = null
-    }
-}
 
 // Smooth only while the whole trip is about one viewport: any longer and the
 // animation would compose every intermediate pager page instead of snapping.

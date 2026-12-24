@@ -7,8 +7,11 @@ import dev.mirutime.app.features.translation.domain.TranslationRequest
 import dev.mirutime.core.api.MiruError
 import dev.mirutime.core.api.Outcome
 import dev.mirutime.glossary.TranslatedTermSpan
+import dev.mirutime.translator.NOVEL_CONTRACT_SUFFIX
 import dev.mirutime.translator.PromptSpec
 import dev.mirutime.translator.TranslationError
+import dev.mirutime.translator.redactedMessage
+import dev.mirutime.translator.statusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -555,8 +558,9 @@ class TranslationController(
                 }
                 is Outcome.Err -> {
                     if (forgotten()) return
-                    // The error kind is the only place a failed chapter names
-                    // its cause; without it the reader only sees "failed".
+                    // The error kind, HTTP status and redacted detail are the only
+                    // place a failed chapter names its cause for diagnostics.
+                    val trError = outcome.error as? TranslationError
                     MiruLog.event(
                         "translation",
                         "chapter-result",
@@ -564,6 +568,8 @@ class TranslationController(
                         "chapter" to chapterHash(request.chapterUrl),
                         "provider" to request.provider.name,
                         "error" to outcome.error::class.simpleName,
+                        "status" to trError?.statusCode,
+                        "detail" to trError?.redactedMessage?.take(120),
                     )
                     handleFailure(entry, key, outcome.error)
                 }
@@ -769,4 +775,21 @@ internal fun composePrompt(base: String, override: String, append: Boolean): Pro
         else -> override.trim()
     }
     return text.takeIf { it.isNotBlank() }?.let { PromptSpec(text = it) }
+}
+
+/**
+ * Applies the novel chapter prompt mode to a composed custom prompt without
+ * altering `composePrompt` (used unchanged by metadata, WebView, and manga).
+ * Blank prompts stay `null` so `:translator` uses `DEFAULT_PROMPT`.
+ */
+internal fun applyNovelPromptMode(prompt: PromptSpec?, rawMode: Boolean): PromptSpec? {
+    if (prompt == null || prompt.text.isBlank()) return null
+    return if (rawMode) {
+        prompt.copy(version = "novel-raw-1")
+    } else {
+        prompt.copy(
+            text = prompt.text + "\n\n" + NOVEL_CONTRACT_SUFFIX,
+            version = "novel-contract-1",
+        )
+    }
 }

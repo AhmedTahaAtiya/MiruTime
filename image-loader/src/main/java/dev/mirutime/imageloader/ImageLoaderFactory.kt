@@ -24,13 +24,20 @@ import okio.Path.Companion.toPath
 // and per-host headers apply; the caller resolves that lane on demand, never
 // during the first frame.
 @OptIn(ExperimentalCoilApi::class)
-fun buildImageLoader(context: Context, fetch: ImageFetchPort): ImageLoader =
+fun buildImageLoader(
+    context: Context,
+    fetch: ImageFetchPort,
+    localImage: LocalImagePort? = null,
+): ImageLoader =
     ImageLoader.Builder(context)
         .fetcherCoroutineContext(Dispatchers.IO.limitedParallelism(8))
         .decoderCoroutineContext(Dispatchers.IO.limitedParallelism(3))
         .allowHardware(ImageCacheConfig.HARDWARE_BITMAPS)
         .allowRgb565(ImageCacheConfig.RGB565)
         .components {
+            if (localImage != null) {
+                add(LocalImageFetcher.Factory(localImage))
+            }
             add(
                 NetworkFetcher.Factory(
                     networkClient = { PluginImageNetworkClient(fetch) },
@@ -58,7 +65,7 @@ fun buildImageLoader(context: Context, fetch: ImageFetchPort): ImageLoader =
 // permanent cache entry. 404s were exactly why hitomi covers stayed broken
 // after the URL itself was fixed: the retry re-read the poisoned record.
 @OptIn(ExperimentalCoilApi::class)
-private object RevalidatingImageCacheStrategy : CacheStrategy {
+internal object RevalidatingImageCacheStrategy : CacheStrategy {
 
     override suspend fun read(
         cacheResponse: NetworkResponse,
@@ -77,7 +84,10 @@ private object RevalidatingImageCacheStrategy : CacheStrategy {
         networkResponse: NetworkResponse,
         options: Options,
     ): CacheStrategy.WriteResult {
-        if (ImageCacheConfig.isCacheableStatus(networkResponse.code) && ImageCacheConfig.isCacheableContentType(networkResponse.headers["content-type"])) {
+        if (ImageCacheConfig.isCacheableStatus(networkResponse.code) &&
+            ImageCacheConfig.isCacheableContentType(networkResponse.headers["content-type"]) &&
+            !hasNoStore(networkResponse.headers["cache-control"])
+        ) {
             return CacheStrategy.WriteResult(networkResponse)
         }
         // DISABLED while a snapshot is open leaks its FD; copy(body=null) closes
@@ -88,4 +98,9 @@ private object RevalidatingImageCacheStrategy : CacheStrategy {
             CacheStrategy.WriteResult.DISABLED
         }
     }
+
+    private fun hasNoStore(cacheControl: String?): Boolean =
+        cacheControl != null && cacheControl.split(',').any {
+            it.trim().equals("no-store", ignoreCase = true)
+        }
 }

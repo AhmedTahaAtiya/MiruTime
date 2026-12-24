@@ -195,6 +195,10 @@ object AppSettings {
     var openAiCompatibleModel by mutableStateOf("")
     var openAiCompatibleBaseUrl by mutableStateOf("")
     var openAiCompatibleReasoningEffort by mutableStateOf("")
+    var openAiCompatibleResponseFormat by mutableStateOf("")
+    var openAiCompatibleExtraBody by mutableStateOf("")
+    var openAiCompatibleHeaders by mutableStateOf("")
+    var openAiCompatibleResponsePath by mutableStateOf("")
     var anthropicKeys by mutableStateOf("")
     var anthropicModel by mutableStateOf("claude-sonnet-5-5")
     var anthropicReasoningEffort by mutableStateOf("")
@@ -202,13 +206,14 @@ object AppSettings {
     var yandexCloudKeys by mutableStateOf("")
     var yandexCloudFolderId by mutableStateOf("")
     // TRANSLATION_ACTIVE_SYSTEM_PROMPT ("" = built-in), _MANGA_SYSTEM_PROMPT,
-    // _PROMPT_PRESETS, _PROMPT_USE_ENGLISH_LOCALE
+    // _PROMPT_PRESETS, _PROMPT_USE_ENGLISH_LOCALE, _PROMPT_RAW_MODE
     var activePrompt by mutableStateOf("")
     var mangaPrompt by mutableStateOf("")
     val promptPresets = mutableStateListOf<Pair<String, String>>().apply {
         addAll(defaultPromptPresets)
     }
     var promptEnglishLocale by mutableStateOf(true)
+    var promptRawMode by mutableStateOf(false)
     // TRANSLATION_MAX_OUTPUT_TOKENS (0 = do not send), request timeout in
     // seconds, retry attempts, character budget per request (0 = auto),
     // concurrent chunks (1..32, YANDEX_PA caps at 16) and JSON-schema mode
@@ -492,6 +497,10 @@ object AppSettings {
         openAiCompatibleModel = openAiCompatibleModel,
         openAiCompatibleBaseUrl = openAiCompatibleBaseUrl,
         openAiCompatibleReasoningEffort = openAiCompatibleReasoningEffort,
+        openAiCompatibleResponseFormat = openAiCompatibleResponseFormat,
+        openAiCompatibleExtraBody = openAiCompatibleExtraBody,
+        openAiCompatibleHeaders = openAiCompatibleHeaders,
+        openAiCompatibleResponsePath = openAiCompatibleResponsePath,
         anthropicKeys = anthropicKeys,
         anthropicModel = anthropicModel,
         anthropicReasoningEffort = anthropicReasoningEffort,
@@ -502,6 +511,7 @@ object AppSettings {
         mangaPrompt = mangaPrompt,
         promptPresets = promptPresets.toList(),
         promptEnglishLocale = promptEnglishLocale,
+        promptRawMode = promptRawMode,
         maxOutputTokens = maxOutputTokens,
         timeoutSeconds = timeoutSeconds,
         maxAttempts = maxAttempts,
@@ -594,6 +604,10 @@ object AppSettings {
         openAiCompatibleModel = settings.openAiCompatibleModel
         openAiCompatibleBaseUrl = settings.openAiCompatibleBaseUrl
         openAiCompatibleReasoningEffort = settings.openAiCompatibleReasoningEffort
+        openAiCompatibleResponseFormat = settings.openAiCompatibleResponseFormat
+        openAiCompatibleExtraBody = settings.openAiCompatibleExtraBody
+        openAiCompatibleHeaders = settings.openAiCompatibleHeaders
+        openAiCompatibleResponsePath = settings.openAiCompatibleResponsePath
         anthropicKeys = settings.anthropicKeys
         anthropicModel = settings.anthropicModel
         anthropicReasoningEffort = settings.anthropicReasoningEffort
@@ -605,6 +619,7 @@ object AppSettings {
         promptPresets.clear()
         promptPresets.addAll(settings.promptPresets)
         promptEnglishLocale = settings.promptEnglishLocale
+        promptRawMode = settings.promptRawMode
         maxOutputTokens = settings.maxOutputTokens
         timeoutSeconds = settings.timeoutSeconds
         maxAttempts = settings.maxAttempts

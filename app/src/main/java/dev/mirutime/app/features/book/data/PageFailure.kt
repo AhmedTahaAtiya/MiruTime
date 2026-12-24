@@ -1,5 +1,7 @@
 package dev.mirutime.app.features.book.data
 
+import dev.mirutime.app.features.library.data.CoverBytes
+
 /**
  * A manga page is fetched outside the plugin HTML call, so its HTTP status must
  * become the same typed failure the rest of the engine classifies. Status 0 is
@@ -40,14 +42,23 @@ internal fun pageFailureFor(status: Int): ChapterDownloadException? = when {
 }
 
 /**
- * A 2xx with a zero-length body (204, truncated CDN response) is a transport
- * failure, not a valid page: retry it, never persist an empty image.
+ * A 2xx with a zero-length body (204, truncated CDN response) or non-image
+ * bytes (HTML challenge/error page) is a transport failure, not a valid page:
+ * retry it, never persist a broken image.
  */
 internal fun pageBytesFor(status: Int, bytes: ByteArray?): ByteArray {
     pageFailureFor(status)?.let { throw it }
-    return bytes?.takeIf { it.isNotEmpty() } ?: throw ChapterDownloadException(
+    val body = bytes?.takeIf { it.isNotEmpty() } ?: throw ChapterDownloadException(
         ChapterFailureKind.NETWORK,
         retryable = true,
         message = "Manga page is empty",
     )
+    if (!CoverBytes.isValidImage(body)) {
+        throw ChapterDownloadException(
+            ChapterFailureKind.NETWORK,
+            retryable = true,
+            message = "Manga page is not a valid image",
+        )
+    }
+    return body
 }

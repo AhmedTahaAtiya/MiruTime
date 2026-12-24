@@ -6,7 +6,9 @@ import dev.mirutime.app.core.redact
 import dev.mirutime.app.features.book.data.BookDataProvider
 import dev.mirutime.app.features.book.data.ChapterDownloadException
 import dev.mirutime.app.features.book.data.ChapterFailureKind
+import dev.mirutime.app.features.book.data.extractHtmlImageUrls
 import dev.mirutime.app.features.finder.data.isLocalFileBook
+import dev.mirutime.app.features.library.data.CoverBytes
 import dev.mirutime.app.features.library.data.LocalBookProvider
 import dev.mirutime.data.library.BookEntity
 import dev.mirutime.data.library.BookWriteLocks
@@ -43,6 +45,8 @@ data class ChapterDeleteResult(val deleted: Int, val failed: Int)
  */
 private const val PAGE_ATTEMPTS = 3
 private val PAGE_RETRY_MS = longArrayOf(5_000L, 15_000L)
+private const val INLINE_IMAGE_ATTEMPTS = 3
+private val INLINE_IMAGE_RETRY_MS = longArrayOf(1_000L, 3_000L)
 
 class DownloadEngine(
     private val store: DownloadStore,
@@ -932,9 +936,7 @@ class DownloadEngine(
                 if (DownloadState.from(store.task(id)?.state) != DownloadState.COMPLETED) {
                     store.deleteTask(id)
                 }
-            }
-            if (kind == DownloadKind.MANGA) {
-                files.deleteChapterFiles(book.bookId, chapter.chapterId)
+                discardUncommittedOutput(book.bookId, chapter.chapterId, id)
             }
             log(
                 "chapter-now-failed bookId=${book.bookId} chapterId=${chapter.chapterId} " +
@@ -951,6 +953,10 @@ class DownloadEngine(
     ): Boolean {
         val html = provider.downloadChapterText(book.url, chapter.idx, book.installId)
         if (html.isBlank()) error("Chapter text is empty")
+        val imageUrls = extractHtmlImageUrls(html, chapter.url.orEmpty())
+        if (imageUrls.isNotEmpty()) {
+            downloadInlineImagesBestEffort(book, chapter, task.id, imageUrls)
+        }
         // File write and row commit share the book lock, so a concurrent
         // delete (or a second writer) cannot interleave them.
         val saved = lockFor(book.bookId).withLock {
@@ -977,6 +983,59 @@ class DownloadEngine(
             runCatching { onTextChapterDownloaded?.invoke(book.bookId) }
         }
         return saved
+    }
+
+    // Option A: inline novel images are best-effort so a dead external image host
+    // never blocks downloading the text chapter itself.
+    private suspend fun downloadInlineImagesBestEffort(
+        book: BookEntity,
+        chapter: ChapterEntity,
+        taskId: Long,
+        urls: List<String>,
+    ) {
+        val active = lockFor(book.bookId).withLock {
+            stillRunning(taskId) && store.book(book.bookId) != null
+        }
+        if (!active) return
+        files.registerChapterImages(book.bookId, chapter.chapterId, urls)
+        for (url in urls) {
+            if (!stillRunning(taskId)) return
+            if (files.hasValidChapterImage(book.bookId, chapter.chapterId, url)) continue
+            val bytes = fetchInlineImageWithRetry(book.url, url, taskId)
+            if (bytes != null && CoverBytes.isValidImage(bytes)) {
+                lockFor(book.bookId).withLock {
+                    if (!stillRunning(taskId) || store.book(book.bookId) == null) return@withLock
+                    files.writeChapterImage(book.bookId, chapter.chapterId, url, bytes)
+                }
+            } else {
+                log(
+                    "event=novel-image-download-failed bookId=${book.bookId} " +
+                        "chapterId=${chapter.chapterId} index=${chapter.idx}",
+                )
+            }
+        }
+    }
+
+    private suspend fun fetchInlineImageWithRetry(
+        bookUrl: String,
+        url: String,
+        taskId: Long,
+    ): ByteArray? {
+        for (attempt in 0 until INLINE_IMAGE_ATTEMPTS) {
+            if (!stillRunning(taskId)) return null
+            try {
+                val bytes = fetchPage(bookUrl, url)
+                if (bytes != null && CoverBytes.isValidImage(bytes)) return bytes
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: ChapterDownloadException) {
+                if (!failure.retryable || attempt == INLINE_IMAGE_ATTEMPTS - 1) return null
+            } catch (_: Exception) {
+                if (attempt == INLINE_IMAGE_ATTEMPTS - 1) return null
+            }
+            if (attempt < INLINE_IMAGE_ATTEMPTS - 1) sleep(INLINE_IMAGE_RETRY_MS[attempt])
+        }
+        return null
     }
 
     private suspend fun processManga(
@@ -1281,7 +1340,8 @@ class DownloadEngine(
         tasks: List<DownloadTaskEntity>,
     ): Boolean {
         var changed = false
-        if (store.body(chapterId) != null) {
+        val bodyPath = store.body(chapterId)?.path
+        if (bodyPath != null) {
             store.deleteBody(chapterId)
             changed = true
         }
@@ -1297,7 +1357,7 @@ class DownloadEngine(
             store.setChapterDownloaded(chapterId, false)
             changed = true
         }
-        files.deleteChapterFiles(bookId, chapterId)
+        files.deleteChapterFiles(bookId, chapterId, bodyPath)
         return changed
     }
 

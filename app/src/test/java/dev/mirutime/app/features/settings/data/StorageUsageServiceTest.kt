@@ -315,6 +315,79 @@ class StorageUsageServiceTest {
         assertEquals(0, novelCacheClears)
     }
 
+    @Test
+    fun `novelCacheBytes includes sibling chapter images directory`() {
+        val body = file("11.html", 100)
+        val imgDir = File(body.parentFile, "11_images").apply { mkdirs() }
+        File(imgDir, "abc.jpg").writeBytes(ByteArray(250))
+
+        val usage = StorageUsageAggregator.aggregate(
+            library = library(
+                bodyBytes = 100,
+                pageBytes = 0,
+                coverBytes = 0,
+                iconBytes = 0,
+                novelBytes = 0,
+                mangaBytes = 0,
+                bodyFiles = listOf(StoredFileBytes(body.absolutePath, 100)),
+                pageFiles = emptyList(),
+                coverFiles = emptyList(),
+                iconFiles = emptyList(),
+                novelFiles = emptyList(),
+                mangaFiles = emptyList(),
+            ),
+            databaseBytes = 0,
+            videoBytes = 0,
+            sizeOf = { path -> File(path).takeIf { it.isFile }?.length() },
+        )
+
+        assertEquals(350L, usage.novelCacheBytes)
+    }
+
+    @Test
+    fun `orphan sweep removes old unreferenced downloads bodies and sibling images`() {
+        val filesDir = temp.newFolder("orphan_bodies")
+        val bodiesDir = File(filesDir, "downloads/bodies").apply { mkdirs() }
+        val oldTime = System.currentTimeMillis() - 60L * 60L * 1000L
+
+        val liveHtml = File(bodiesDir, "live.html").apply {
+            writeText("<p>live</p>")
+            setLastModified(oldTime)
+        }
+        val liveImages = File(bodiesDir, "live_images").apply {
+            mkdirs()
+            File(this, "a.jpg").writeBytes(ByteArray(10))
+            setLastModified(oldTime)
+        }
+        val orphanHtml = File(bodiesDir, "orphan.html").apply {
+            writeText("<p>old</p>")
+            setLastModified(oldTime)
+        }
+        val orphanImages = File(bodiesDir, "orphan_images").apply {
+            mkdirs()
+            File(this, "b.jpg").writeBytes(ByteArray(20))
+            setLastModified(oldTime)
+        }
+        val recentOrphan = File(bodiesDir, "recent_images").apply {
+            mkdirs()
+            File(this, "c.jpg").writeBytes(ByteArray(30))
+        }
+
+        val swept = sweepOrphanBookData(
+            filesDir = filesDir,
+            validBookIds = emptySet(),
+            validCoverIds = emptySet(),
+            validBodyNames = setOf("live.html", "live_images"),
+        )
+
+        assertEquals(2, swept.dirCount)
+        assertTrue(liveHtml.exists())
+        assertTrue(liveImages.exists())
+        assertTrue(recentOrphan.exists())
+        assertFalse(orphanHtml.exists())
+        assertFalse(orphanImages.exists())
+    }
+
     private fun file(name: String, bytes: Int): File =
         temp.newFile(name).apply { writeBytes(ByteArray(bytes)) }
 

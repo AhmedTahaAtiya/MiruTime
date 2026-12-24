@@ -93,6 +93,9 @@ class ReaderSessionStore(
     // drop the marker of a newer load for the same chapter.
     private val inFlight = mutableMapOf<Int, Any>()
     private val inFlightMutex = Mutex()
+    // Deduplicates overlapping refreshes of an already-loaded chapter (e.g.
+    // two failed inline images or auto + manual Retry).
+    private val inFlightRefreshes = java.util.Collections.synchronizedSet(HashSet<Int>())
     // A transient failure retries itself before the gap offers a manual Retry,
     // so reaching the end of a chapter never needs the user's involvement.
     private val autoRetries = mutableMapOf<Int, Int>()
@@ -649,161 +652,197 @@ class ReaderSessionStore(
     ): ReaderDocument? {
         if (_state.value.chapters.none { it.index == index }) return null
         if (isStaleNav(nav)) return null
-        loadOwner[index] = owner
-        setStatus(index, ChapterLoadStatus.Loading)
-        val startedAtMs = System.currentTimeMillis()
-        var failure: ReaderLoadFailure? = null
-        val document = try {
-            // Prefetch/previous loads must not move "last read"; only the
-            // chapter the user is actually reading touches history.
-            if (forceRefresh) {
-                content.documentForRetry(bookUrl, index)
-            } else if (makeActive) {
-                content.document(bookUrl, index)
-            } else {
-                content.documentForPrefetch(bookUrl, index)
+        val refreshingLoaded = forceRefresh && _state.value.documents[index] != null
+        if (refreshingLoaded && !inFlightRefreshes.add(index)) return null
+        try {
+            if (!refreshingLoaded) {
+                loadOwner[index] = owner
+                setStatus(index, ChapterLoadStatus.Loading)
             }
-        } catch (cancelled: CancellationException) {
-            // Cancellation is not a chapter error; the outer guard resets the
-            // Loading status so the gap can retry.
-            throw cancelled
-        } catch (loadFailure: ReaderLoadFailure) {
-            failure = loadFailure
-            MiruLog.e("reader", "chapter load failed index=$index error=ReaderLoadFailure")
-            null
-        } catch (throwable: Throwable) {
-            // A stack trace can quote a chapter URL/query; log the class only.
-            MiruLog.e(
-                "reader",
-                "chapter load failed index=$index error=${throwable::class.simpleName}",
-            )
-            null
-        }
-        if (isStaleNav(nav)) {
-            // A newer tap owns the reader now: neither the chapter nor its
-            // outcome may reach the state.
-            resetCancelledLoad(index, owner)
-            return null
-        }
-        if (document == null) {
+            val startedAtMs = System.currentTimeMillis()
+            var failure: ReaderLoadFailure? = null
+            val document = try {
+                // Prefetch/previous loads must not move "last read"; only the
+                // chapter the user is actually reading touches history.
+                if (forceRefresh) {
+                    content.documentForRetry(bookUrl, index)
+                } else if (makeActive) {
+                    content.document(bookUrl, index)
+                } else {
+                    content.documentForPrefetch(bookUrl, index)
+                }
+            } catch (cancelled: CancellationException) {
+                // Cancellation is not a chapter error; the outer guard resets the
+                // Loading status so the gap can retry.
+                throw cancelled
+            } catch (loadFailure: ReaderLoadFailure) {
+                failure = loadFailure
+                MiruLog.e("reader", "chapter load failed index=$index error=ReaderLoadFailure")
+                null
+            } catch (throwable: Throwable) {
+                // A stack trace can quote a chapter URL/query; log the class only.
+                MiruLog.e(
+                    "reader",
+                    "chapter load failed index=$index error=${throwable::class.simpleName}",
+                )
+                null
+            }
+            if (isStaleNav(nav)) {
+                // A newer tap owns the reader now: neither the chapter nor its
+                // outcome may reach the state.
+                if (!refreshingLoaded) resetCancelledLoad(index, owner)
+                return null
+            }
+            if (document == null) {
+                MiruLog.event(
+                    "reader",
+                    "chapter-load",
+                    "chapter" to index,
+                    "ok" to false,
+                    "ms" to (System.currentTimeMillis() - startedAtMs),
+                )
+                if (refreshingLoaded) {
+                    // Refreshing an already-loaded chapter must never hide Retranslate
+                    // (by flipping status to Failed) or trigger extra background retries.
+                    MiruLog.w("reader", "chapter refresh failed index=$index")
+                    return null
+                }
+                MiruLog.w("reader", "chapter failed index=$index")
+                // A transient failure heals on its own. Only an exhausted (or
+                // non-retryable) load publishes Failed, so the user sees an error
+                // surface instead of a spinner that retries forever.
+                val attempt = (autoRetries[index] ?: 0) + 1
+                // Only a typed transient transport/parser failure retries itself:
+                // an untyped crash and a login wall never heal by repeating.
+                if (failure?.retryable == true && failure.authUrl == null &&
+                    attempt <= AutoRetryMax
+                ) {
+                    autoRetries[index] = attempt
+                    setStatus(index, ChapterLoadStatus.Loading)
+                    rebuildFeed()
+                    scope.launch {
+                        delay(AutoRetryDelaysMs[(attempt - 1).coerceIn(0, AutoRetryDelaysMs.lastIndex)])
+                        retry(index)
+                    }
+                    return null
+                }
+                autoRetries.remove(index)
+                setStatus(
+                    index,
+                    ChapterLoadStatus.Failed(
+                        message = failure?.message ?: "Could not load chapter",
+                        title = failure?.title?.takeIf { it.isNotBlank() },
+                        authUrl = failure?.authUrl?.takeIf { it.isNotBlank() },
+                        challengeUrl = failure?.challengeUrl?.takeIf { it.isNotBlank() },
+                        challengeHost = failure?.challengeHost?.takeIf { it.isNotBlank() },
+                    ),
+                )
+                // First open has no previous feed; without this the screen shows
+                // an endless spinner instead of the Failed gap with Retry/login.
+                rebuildFeed()
+                return null
+            }
+            autoRetries.remove(index)
             MiruLog.event(
                 "reader",
                 "chapter-load",
                 "chapter" to index,
-                "ok" to false,
+                "ok" to true,
+                "active" to makeActive,
+                "blocks" to document.blocks.size,
+                "chars" to document.blocks.sumOf { it.original.length },
                 "ms" to (System.currentTimeMillis() - startedAtMs),
             )
-            MiruLog.w("reader", "chapter failed index=$index")
-            // A transient failure heals on its own. Only an exhausted (or
-            // non-retryable) load publishes Failed, so the user sees an error
-            // surface instead of a spinner that retries forever.
-            val attempt = (autoRetries[index] ?: 0) + 1
-            // Only a typed transient transport/parser failure retries itself:
-            // an untyped crash and a login wall never heal by repeating.
-            if (failure?.retryable == true && failure.authUrl == null &&
-                attempt <= AutoRetryMax
-            ) {
-                autoRetries[index] = attempt
-                setStatus(index, ChapterLoadStatus.Loading)
-                rebuildFeed()
-                scope.launch {
-                    delay(AutoRetryDelaysMs[(attempt - 1).coerceIn(0, AutoRetryDelaysMs.lastIndex)])
-                    retry(index)
+
+            val savedAnchor = saved?.anchor
+            val restored = restoreAnchor &&
+                savedAnchor != null &&
+                savedAnchor.chapterUrl == document.chapterUrl &&
+                document.blockAt(savedAnchor.blockId) != null
+            val anchor = when {
+                atEnd -> document.blocks.lastOrNull()?.let {
+                    ReadingAnchor(document.chapterUrl, it.id, it.original.length)
                 }
+                restored -> savedAnchor
+                else -> document.firstAnchor()
+            }
+            val offset = if (!atEnd && restored) saved.offsetPx else 0
+
+            // Cached translation lands before the document/Ready emission so the
+            // first rendered frame is already translated; a miss changes nothing.
+            if (makeActive) preloadActiveChapter?.invoke(index, document)
+
+            // The preload suspends: a newer navigation may have started meanwhile.
+            if (isStaleNav(nav)) {
+                if (!refreshingLoaded) resetCancelledLoad(index, owner)
                 return null
             }
-            autoRetries.remove(index)
-            setStatus(
-                index,
-                ChapterLoadStatus.Failed(
-                    message = failure?.message ?: "Could not load chapter",
-                    title = failure?.title?.takeIf { it.isNotBlank() },
-                    authUrl = failure?.authUrl?.takeIf { it.isNotBlank() },
-                    challengeUrl = failure?.challengeUrl?.takeIf { it.isNotBlank() },
-                    challengeHost = failure?.challengeHost?.takeIf { it.isNotBlank() },
-                ),
-            )
-            // First open has no previous feed; without this the screen shows
-            // an endless spinner instead of the Failed gap with Retry/login.
-            rebuildFeed()
-            return null
-        }
-        autoRetries.remove(index)
-        MiruLog.event(
-            "reader",
-            "chapter-load",
-            "chapter" to index,
-            "ok" to true,
-            "active" to makeActive,
-            "blocks" to document.blocks.size,
-            "chars" to document.blocks.sumOf { it.original.length },
-            "ms" to (System.currentTimeMillis() - startedAtMs),
-        )
-
-        val savedAnchor = saved?.anchor
-        val restored = restoreAnchor &&
-            savedAnchor != null &&
-            savedAnchor.chapterUrl == document.chapterUrl &&
-            document.blockAt(savedAnchor.blockId) != null
-        val anchor = when {
-            atEnd -> document.blocks.lastOrNull()?.let {
-                ReadingAnchor(document.chapterUrl, it.id, it.original.length)
-            }
-            restored -> savedAnchor
-            else -> document.firstAnchor()
-        }
-        val offset = if (!atEnd && restored) saved.offsetPx else 0
-
-        // Cached translation lands before the document/Ready emission so the
-        // first rendered frame is already translated; a miss changes nothing.
-        if (makeActive) preloadActiveChapter?.invoke(index, document)
-
-        // The preload suspends: a newer navigation may have started meanwhile.
-        if (isStaleNav(nav)) {
-            resetCancelledLoad(index, owner)
-            return null
-        }
-        // Reading forward must not keep every parsed chapter: the feed only
-        // needs the active window, and restore reads the position, not this map.
-        val window = (index - PruneBack)..(index + PruneAhead)
-        loadOwner.remove(index)
-        var becameActive = false
-        _state.update {
-            // For a refresh/retry, only keep ownership if the session did not
-            // scroll or jump to another chapter while the fetch was in flight.
-            val stillOwnsActive = makeActive &&
-                (!forceRefresh || it.activeChapterIndex == index || it.documents.isEmpty())
-            becameActive = stillOwnsActive
-            val liveAnchor = if (forceRefresh) {
-                it.anchor?.takeIf { currentAnchor ->
-                    currentAnchor.chapterUrl == document.chapterUrl &&
-                        document.blockAt(currentAnchor.blockId) != null
+            // Reading forward must not keep every parsed chapter: the feed only
+            // needs the active window, and restore reads the position, not this map.
+            val window = (index - PruneBack)..(index + PruneAhead)
+            if (!refreshingLoaded) loadOwner.remove(index)
+            var becameActive = false
+            var rejectedFallback = false
+            var publishedDocument = document
+            _state.update {
+                val previousDoc = it.documents[index]
+                // Never clobber a loaded original chapter (with text & inline images)
+                // with a synthetic translationOnly fallback returned on offline retry.
+                if (forceRefresh && previousDoc != null &&
+                    !previousDoc.translationOnly && document.translationOnly
+                ) {
+                    rejectedFallback = true
+                    publishedDocument = previousDoc
+                    return@update it
                 }
-            } else {
-                null
+                // For a refresh/retry, only keep ownership if the session did not
+                // scroll or jump to another chapter while the fetch was in flight.
+                val stillOwnsActive = makeActive &&
+                    (!forceRefresh || it.activeChapterIndex == index || it.documents.isEmpty())
+                becameActive = stillOwnsActive
+                val nextDoc = if (forceRefresh && previousDoc != null) {
+                    document.copy(revision = maxOf(document.revision, previousDoc.revision + 1L))
+                } else {
+                    document
+                }
+                publishedDocument = nextDoc
+                val liveAnchor = if (forceRefresh) {
+                    it.anchor?.takeIf { currentAnchor ->
+                        currentAnchor.chapterUrl == nextDoc.chapterUrl &&
+                            nextDoc.blockAt(currentAnchor.blockId) != null
+                    }
+                } else {
+                    null
+                }
+                val resolvedAnchor = liveAnchor ?: anchor
+                val resolvedOffset = if (liveAnchor != null) it.offsetPx else offset
+                it.copy(
+                    documents = if (stillOwnsActive) {
+                        FeedPlanner.prune(it.documents + (index to nextDoc), index, PruneBack, PruneAhead)
+                    } else {
+                        it.documents + (index to nextDoc)
+                    },
+                    statuses = if (stillOwnsActive) {
+                        (it.statuses + (index to ChapterLoadStatus.Ready))
+                            .filterKeys { loaded -> loaded in window }
+                    } else {
+                        it.statuses + (index to ChapterLoadStatus.Ready)
+                    },
+                    activeChapterIndex = if (stillOwnsActive) index else it.activeChapterIndex,
+                    anchor = if (stillOwnsActive) resolvedAnchor else it.anchor,
+                    offsetPx = if (stillOwnsActive) resolvedOffset else it.offsetPx,
+                )
             }
-            val resolvedAnchor = liveAnchor ?: anchor
-            val resolvedOffset = if (liveAnchor != null) it.offsetPx else offset
-            it.copy(
-                documents = if (stillOwnsActive) {
-                    FeedPlanner.prune(it.documents + (index to document), index, PruneBack, PruneAhead)
-                } else {
-                    it.documents + (index to document)
-                },
-                statuses = if (stillOwnsActive) {
-                    (it.statuses + (index to ChapterLoadStatus.Ready))
-                        .filterKeys { loaded -> loaded in window }
-                } else {
-                    it.statuses + (index to ChapterLoadStatus.Ready)
-                },
-                activeChapterIndex = if (stillOwnsActive) index else it.activeChapterIndex,
-                anchor = if (stillOwnsActive) resolvedAnchor else it.anchor,
-                offsetPx = if (stillOwnsActive) resolvedOffset else it.offsetPx,
-            )
+            if (rejectedFallback) {
+                MiruLog.w("reader", "event=chapter-refresh-skip-translation-only index=$index")
+                return publishedDocument
+            }
+            rebuildFeed()
+            if (becameActive && persist) persistPosition()
+            return publishedDocument
+        } finally {
+            if (refreshingLoaded) inFlightRefreshes.remove(index)
         }
-        rebuildFeed()
-        if (becameActive && persist) persistPosition()
-        return document
     }
 
     private fun setStatus(index: Int, status: ChapterLoadStatus) {
@@ -824,6 +863,7 @@ class ReaderSessionStore(
             // newer one's spinner.
             if (loadOwner[index] != owner) return@withContext
             loadOwner.remove(index)
+            if (_state.value.documents[index] != null) return@withContext
             if (_state.value.statuses[index] != ChapterLoadStatus.Loading) return@withContext
             _state.update {
                 it.copy(statuses = it.statuses + (index to ChapterLoadStatus.NotLoaded))

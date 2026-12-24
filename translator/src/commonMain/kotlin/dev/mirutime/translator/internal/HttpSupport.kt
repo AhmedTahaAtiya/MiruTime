@@ -11,7 +11,20 @@ internal suspend fun <T> withProviderTimeout(
     timeout: Duration,
     block: suspend () -> T,
 ): T = withTimeoutOrNull(timeout) { block() }
-    ?: throw TranslationFailure(TranslationError.Network(provider, "request timed out"))
+    ?: throw TranslationFailure(TranslationError.Network(provider, "request timed out", isTimeout = true))
+
+internal fun Throwable.isTimeoutError(): Boolean {
+    if (this is io.ktor.client.plugins.HttpRequestTimeoutException) return true
+    var current: Throwable? = this
+    var depth = 0
+    while (current != null && depth < 5) {
+        val name = current::class.simpleName.orEmpty()
+        if (name.contains("Timeout", ignoreCase = true)) return true
+        current = current.cause
+        depth++
+    }
+    return false
+}
 
 private val QUOTA_MARKERS = listOf(
     "insufficient_quota",

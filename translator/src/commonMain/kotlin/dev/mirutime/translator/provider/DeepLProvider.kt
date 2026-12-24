@@ -3,10 +3,12 @@ package dev.mirutime.translator.provider
 import dev.mirutime.translator.LanguageCode
 import dev.mirutime.translator.ProviderId
 import dev.mirutime.translator.TranslationError
+import dev.mirutime.translator.TranslationEventListener
 import dev.mirutime.translator.TranslationFailure
 import dev.mirutime.translator.TranslationHttpClient
 import dev.mirutime.translator.TranslationProviderConfig
 import dev.mirutime.translator.TranslationUnit
+import dev.mirutime.translator.internal.ExecutionLogContext
 import dev.mirutime.translator.internal.KeyRotator
 import dev.mirutime.translator.internal.KeyedHttpExecutor
 import dev.mirutime.translator.internal.ProviderRequest
@@ -14,6 +16,7 @@ import dev.mirutime.translator.internal.ProviderResult
 import dev.mirutime.translator.internal.TranslationProvider
 import dev.mirutime.translator.internal.cappedMaxChars
 import dev.mirutime.translator.internal.chunkUnitGroups
+import dev.mirutime.translator.internal.extractHost
 import dev.mirutime.translator.internal.splitToBudget
 import dev.mirutime.translator.internal.withProviderTimeout
 import io.ktor.client.statement.bodyAsText
@@ -35,16 +38,27 @@ internal class DeepLProvider(
     private val http: TranslationHttpClient,
     config: TranslationProviderConfig,
     timeSource: TimeSource,
+    eventListener: TranslationEventListener? = null,
 ) : TranslationProvider {
     override val id: ProviderId = ProviderId.DEEPL
 
     private val endpoint = (config.baseUrl?.trimEnd('/')?.takeIf { it.isNotEmpty() }
         ?: if (config.apiKeys.any { it.trim().endsWith(FREE_KEY_SUFFIX) }) FREE_URL else PAID_URL) +
         "/v2/translate"
+    private val logHost = extractHost(endpoint)
     private val timeout = config.timeout
+    private val timeoutMs = if (config.budgetedHttpTimeout) timeout.inWholeMilliseconds else null
     private val maxChars = cappedMaxChars(config.maxCharsPerRequest, MAX_CHARS)
     private val keys = KeyRotator(config.apiKeys, timeSource = timeSource)
-    private val executor = KeyedHttpExecutor(keys, id, config.maxAttempts)
+    private val executor = KeyedHttpExecutor(
+        keys = keys,
+        provider = id,
+        maxAttempts = config.maxAttempts,
+        eventListener = eventListener,
+        logHost = logHost,
+        secrets = config.apiKeys,
+        timeSource = timeSource,
+    )
 
     override suspend fun translate(request: ProviderRequest): ProviderResult {
         val plan = splitToBudget(request.units, maxChars, id)
@@ -63,10 +77,12 @@ internal class DeepLProvider(
                                 HttpHeaders.Authorization to
                                     "DeepL-Auth-Key ${key.orEmpty()}",
                             ),
+                            timeoutMs = timeoutMs,
                         )
                     }
                 },
                 parse = { response -> parseResponse(response.bodyAsText(), group) },
+                logContext = ExecutionLogContext(request.meta, group.size, group.sumOf { it.text.length }),
             )
             translations.putAll(parsed.translations)
             if (detected == null) detected = parsed.detected

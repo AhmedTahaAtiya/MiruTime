@@ -55,6 +55,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -650,6 +651,7 @@ private fun MangaChapterPager(
                 onInvalidatePageFile = onInvalidatePageFile,
                 translated = isTranslated(page.imageRef.orEmpty()),
                 revision = pageRevision(page.imageRef.orEmpty()),
+                documentRevision = document.revision,
                 retryPolicy = retryPolicy,
                 onRefreshPages = onRefreshPages,
                 zoomState = zoomStates.getOrNull(pageIndex),
@@ -1090,6 +1092,7 @@ private fun MangaWebtoonView(
                     onInvalidatePageFile = onInvalidatePageFile,
                     translated = isTranslated(item.page.imageRef.orEmpty()),
                     revision = pageRevision(item.page.imageRef.orEmpty()),
+                    documentRevision = item.documentRevision,
                     retryPolicy = pageRetryPolicies.getOrPut(item.chapterIndex) {
                         MangaPageRetryPolicy()
                     },
@@ -1248,6 +1251,7 @@ private fun MangaPageFileImage(
     onRefreshPages: () -> Unit,
     translated: Boolean = false,
     revision: Int = 0,
+    documentRevision: Long = 0L,
     zoomState: MangaZoomState? = null,
     onTap: ((Float) -> Unit)? = null,
     onDoubleTap: (() -> Unit)? = null,
@@ -1264,7 +1268,28 @@ private fun MangaPageFileImage(
     // would drop the AndroidView and re-decode from scratch, which blanks a visible page.
     var file by remember(url) { mutableStateOf<File?>(null) }
     var failed by remember(url, translated, revision) { mutableStateOf(false) }
+    var manualRetried by remember(url, translated, revision) { mutableStateOf(false) }
+    var awaitingRefresh by remember(url, translated, revision) { mutableStateOf(false) }
+    var lastDocumentRevision by remember(url) { mutableLongStateOf(documentRevision) }
     var retryJob by remember(url, translated, revision) { mutableStateOf<Job?>(null) }
+
+    LaunchedEffect(url, documentRevision) {
+        if (documentRevision != lastDocumentRevision) {
+            lastDocumentRevision = documentRevision
+            if (awaitingRefresh || failed) {
+                awaitingRefresh = false
+                manualRetried = false
+                failed = false
+                attempt++
+            }
+        }
+    }
+    LaunchedEffect(url, awaitingRefresh) {
+        if (!awaitingRefresh) return@LaunchedEffect
+        delay(10_000L)
+        awaitingRefresh = false
+        failed = true
+    }
 
     DisposableEffect(url, translated, revision) {
         onDispose {
@@ -1277,7 +1302,13 @@ private fun MangaPageFileImage(
         if (retryJob?.isActive == true) return
         retryJob = scope.launch {
             if (invalidateBrokenFile && url.isNotBlank()) {
-                runCatching { onInvalidatePageFile(url) }
+                try {
+                    onInvalidatePageFile(url)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Best-effort invalidation before refetch.
+                }
             }
             when (val decision = retryPolicy.onError(url)) {
                 is MangaPageRetry.Retry -> {
@@ -1363,7 +1394,27 @@ private fun MangaPageFileImage(
                         retryJob?.cancel()
                         retryJob = null
                         failed = false
-                        attempt++
+                        val isLocal = url.startsWith("file:", ignoreCase = true) || url.startsWith("/")
+                        if (isLocal || manualRetried) {
+                            manualRetried = false
+                            awaitingRefresh = true
+                            onRefreshPages()
+                        } else {
+                            manualRetried = true
+                            awaitingRefresh = false
+                            retryJob = scope.launch {
+                                if (url.isNotBlank()) {
+                                    try {
+                                        onInvalidatePageFile(url)
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        // Best-effort invalidation before refetch.
+                                    }
+                                }
+                                attempt++
+                            }
+                        }
                     },
                     modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
