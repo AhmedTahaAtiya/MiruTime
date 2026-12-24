@@ -2,9 +2,11 @@ package dev.mirutime.translator.provider
 
 import dev.mirutime.translator.ProviderId
 import dev.mirutime.translator.TranslationError
+import dev.mirutime.translator.TranslationEventListener
 import dev.mirutime.translator.TranslationFailure
 import dev.mirutime.translator.TranslationHttpClient
 import dev.mirutime.translator.TranslationProviderConfig
+import dev.mirutime.translator.internal.ExecutionLogContext
 import dev.mirutime.translator.internal.KeyRotator
 import dev.mirutime.translator.internal.KeyedHttpExecutor
 import dev.mirutime.translator.internal.ProviderRequest
@@ -15,6 +17,7 @@ import dev.mirutime.translator.internal.applyChunkWithFallback
 import dev.mirutime.translator.internal.boundedMap
 import dev.mirutime.translator.internal.cappedMaxChars
 import dev.mirutime.translator.internal.chunkUnits
+import dev.mirutime.translator.internal.extractHost
 import dev.mirutime.translator.internal.htmlEscape
 import dev.mirutime.translator.internal.htmlUnescape
 import dev.mirutime.translator.internal.splitToBudget
@@ -72,12 +75,15 @@ internal class GooglePaProvider(
     private val http: TranslationHttpClient,
     config: TranslationProviderConfig,
     timeSource: TimeSource,
+    eventListener: TranslationEventListener? = null,
 ) : TranslationProvider {
     override val id: ProviderId = ProviderId.GOOGLE_PA
 
     private val endpoint = config.baseUrl?.trimEnd('/')
         ?: "https://translate-pa.googleapis.com/v1/translateHtml"
+    private val logHost = extractHost(endpoint)
     private val timeout = config.timeout
+    private val timeoutMs = if (config.budgetedHttpTimeout) timeout.inWholeMilliseconds else null
     private val maxChars = cappedMaxChars(config.maxCharsPerRequest, MAX_CHARS)
     private val concurrency = config.chunkConcurrency.coerceIn(1, 32)
     private val configuredKeys = config.apiKeys.map { it.trim() }.filter { it.isNotEmpty() }
@@ -85,7 +91,16 @@ internal class GooglePaProvider(
         configuredKeys + DEFAULT_GOOGLE_PA_API_KEY,
         timeSource = timeSource,
     )
-    private val executor = KeyedHttpExecutor(keys, id, config.maxAttempts)
+    private val executor = KeyedHttpExecutor(
+        keys = keys,
+        provider = id,
+        maxAttempts = config.maxAttempts,
+        syntheticKey = DEFAULT_GOOGLE_PA_API_KEY,
+        eventListener = eventListener,
+        logHost = logHost,
+        secrets = configuredKeys + DEFAULT_GOOGLE_PA_API_KEY,
+        timeSource = timeSource,
+    )
 
     override suspend fun translate(request: ProviderRequest): ProviderResult {
         val plan = splitToBudget(request.units, maxChars, id)
@@ -151,6 +166,7 @@ internal class GooglePaProvider(
                         "X-Goog-Api-Key" to key.orEmpty(),
                         HttpHeaders.Origin to "https://translate.google.com",
                     ),
+                    timeoutMs = timeoutMs,
                 )
             }
         },
@@ -162,6 +178,7 @@ internal class GooglePaProvider(
         // The caller bisects a mismatched chunk, so a retry here would only
         // repeat the same deterministic body and multiply the request count.
         retryTruncated = false,
+        logContext = ExecutionLogContext(request.meta, chunk.indices.size, chunk.text.length),
     )
 
     private fun payload(chunk: TextChunk, request: ProviderRequest): String =

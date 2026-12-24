@@ -2,8 +2,10 @@ package dev.mirutime.translator.provider
 
 import dev.mirutime.translator.LanguageCode
 import dev.mirutime.translator.ProviderId
+import dev.mirutime.translator.TranslationEventListener
 import dev.mirutime.translator.TranslationHttpClient
 import dev.mirutime.translator.TranslationProviderConfig
+import dev.mirutime.translator.internal.ExecutionLogContext
 import dev.mirutime.translator.internal.KeyRotator
 import dev.mirutime.translator.internal.KeyedHttpExecutor
 import dev.mirutime.translator.internal.ProviderRequest
@@ -11,6 +13,7 @@ import dev.mirutime.translator.internal.ProviderResult
 import dev.mirutime.translator.internal.TranslationProvider
 import dev.mirutime.translator.internal.cappedMaxChars
 import dev.mirutime.translator.internal.chunkUnitGroups
+import dev.mirutime.translator.internal.extractHost
 import dev.mirutime.translator.internal.formUrlEncode
 import dev.mirutime.translator.internal.parseYandexTrTexts
 import dev.mirutime.translator.internal.randomHex
@@ -32,13 +35,16 @@ internal class YandexFreeProvider(
     private val http: TranslationHttpClient,
     config: TranslationProviderConfig,
     timeSource: TimeSource,
+    eventListener: TranslationEventListener? = null,
 ) : TranslationProvider {
     override val id: ProviderId = ProviderId.YANDEX_FREE
 
     // baseUrl override is used as the full endpoint (handy for proxies and tests).
     private val endpoint = config.baseUrl?.trimEnd('/')?.takeIf { it.isNotEmpty() }
         ?: DEFAULT_ENDPOINT
+    private val logHost = extractHost(endpoint)
     private val timeout = config.timeout
+    private val timeoutMs = if (config.budgetedHttpTimeout) timeout.inWholeMilliseconds else null
     private val maxChars = cappedMaxChars(config.maxCharsPerRequest, MAX_CHARS)
     private val keys = KeyRotator(listOf("public"), timeSource = timeSource)
     // Keyless endpoint: rate limiting must never turn the synthetic key into a cooldown lock.
@@ -48,6 +54,10 @@ internal class YandexFreeProvider(
         maxAttempts = config.maxAttempts,
         keyCooldown = false,
         mapFailure = { status, body -> yandexTrStatusError(id, status, body, maxChars) },
+        keylessLogging = true,
+        eventListener = eventListener,
+        logHost = logHost,
+        timeSource = timeSource,
     )
 
     private val counterMutex = Mutex()
@@ -74,12 +84,14 @@ internal class YandexFreeProvider(
                             ),
                             body = formUrlEncode(group.map { "text" to it.text }),
                             contentType = ContentType.Application.FormUrlEncoded.toString(),
+                            timeoutMs = timeoutMs,
                         )
                     }
                 },
                 parse = { response ->
                     parseYandexTrTexts(id, response.bodyAsText(), group.size, maxChars)
                 },
+                logContext = ExecutionLogContext(request.meta, group.size, group.sumOf { it.text.length }),
             )
             group.forEachIndexed { index, unit -> translations[unit.id] = texts[index] }
         }

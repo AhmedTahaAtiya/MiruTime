@@ -3,6 +3,7 @@ package dev.mirutime.translator.internal
 import dev.mirutime.translator.LanguageCode
 import dev.mirutime.translator.PromptSpec
 import dev.mirutime.translator.ProviderId
+import dev.mirutime.translator.TranslationRequestMeta
 import dev.mirutime.translator.TranslationUnit
 
 internal data class ProviderRequest(
@@ -10,6 +11,7 @@ internal data class ProviderRequest(
     val source: LanguageCode?,
     val target: LanguageCode,
     val prompt: PromptSpec?,
+    val meta: TranslationRequestMeta? = null,
 )
 
 internal data class ProviderResult(

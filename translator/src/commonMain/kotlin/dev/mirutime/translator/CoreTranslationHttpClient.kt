@@ -17,9 +17,10 @@ class CoreTranslationHttpClient(
     override suspend fun get(
         url: String,
         headers: Map<String, String>,
+        timeoutMs: Long?,
     ): HttpResponse {
         preflight?.invoke(url)?.let { throw TranslationFailure(it, preflight = true) }
-        return client.get(sourceId = sourceId, url = url, headers = headers)
+        return client.get(sourceId = sourceId, url = url, headers = headers, timeoutMs = timeoutMs)
     }
 
     override suspend fun post(
@@ -27,6 +28,7 @@ class CoreTranslationHttpClient(
         body: String,
         contentType: String,
         headers: Map<String, String>,
+        timeoutMs: Long?,
     ): HttpResponse {
         preflight?.invoke(url)?.let { throw TranslationFailure(it, preflight = true) }
         return client.post(
@@ -34,6 +36,7 @@ class CoreTranslationHttpClient(
             url = url,
             body = body,
             headers = headers,
+            timeoutMs = timeoutMs,
             contentType = contentType,
         )
     }

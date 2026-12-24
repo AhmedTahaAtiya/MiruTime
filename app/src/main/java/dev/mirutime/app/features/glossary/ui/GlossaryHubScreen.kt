@@ -350,7 +350,7 @@ internal fun GlossaryHubScreen(
         val llmReady = llmLearningAvailable(
             global = AppSettings.provider,
             overrides = AppSettings.novelTranslation.values + AppSettings.pluginTranslation.values,
-            hasKey = app.translationGraph::hasApiKey,
+            hasKey = app.translationGraph::isProviderConfigured,
         )
         AppBottomSheet(
             title = stringResource(R.string.gl_options),

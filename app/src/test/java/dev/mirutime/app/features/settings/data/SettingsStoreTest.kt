@@ -132,6 +132,10 @@ class SettingsStoreTest {
             openAiCompatibleModel = "local-model",
             openAiCompatibleBaseUrl = "http://localhost:8080/v1",
             openAiCompatibleReasoningEffort = "medium",
+            openAiCompatibleResponseFormat = "off",
+            openAiCompatibleExtraBody = """{"safety_identifier":"BODY_SECRET"}""",
+            openAiCompatibleHeaders = "Authorization: Bearer HEADER_SECRET",
+            openAiCompatibleResponsePath = "choices[0].message.content",
             anthropicKeys = "anthropic-key",
             anthropicModel = "claude-test",
             anthropicReasoningEffort = "off",
@@ -145,6 +149,7 @@ class SettingsStoreTest {
                 "Empty" to "",
             ),
             promptEnglishLocale = false,
+            promptRawMode = true,
             maxOutputTokens = 4096,
             timeoutSeconds = 30,
             maxAttempts = 2,
@@ -628,6 +633,22 @@ class SettingsStoreTest {
         val rules = SettingsStore.decodeRules(legacy)
 
         assertEquals(RegexRuleScope.Both, rules.single().scope)
+    }
+
+    @Test
+    fun `persistedSettings toString hides custom headers and extra body contents`() {
+        val settings = PersistedSettings(
+            openAiCompatibleHeaders = "Authorization: Bearer SECRET_HDR_VALUE",
+            openAiCompatibleExtraBody = """{"token":"SECRET_BODY_VALUE"}""",
+            openAiCompatibleResponseFormat = "off",
+            openAiCompatibleResponsePath = "data[0].text",
+            promptRawMode = true,
+        )
+        val text = settings.toString()
+        assertFalse(text.contains("SECRET_HDR_VALUE"))
+        assertFalse(text.contains("SECRET_BODY_VALUE"))
+        assertTrue(text.contains("compatibleFormat=off"))
+        assertTrue(text.contains("promptRawMode=true"))
     }
 
     private class InMemoryKeyValueStore(

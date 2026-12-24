@@ -3,9 +3,14 @@ package dev.mirutime.translator.provider
 import dev.mirutime.translator.LanguageCode
 import dev.mirutime.translator.ProviderId
 import dev.mirutime.translator.TranslationError
+import dev.mirutime.translator.TranslationEventListener
 import dev.mirutime.translator.TranslationFailure
 import dev.mirutime.translator.TranslationHttpClient
+import dev.mirutime.translator.TranslationLogEvent
+import dev.mirutime.translator.TranslationLogOutcome
+import dev.mirutime.translator.TranslationOperationKind
 import dev.mirutime.translator.TranslationProviderConfig
+import dev.mirutime.translator.internal.ExecutionLogContext
 import dev.mirutime.translator.internal.KeyRotator
 import dev.mirutime.translator.internal.KeyedHttpExecutor
 import dev.mirutime.translator.internal.ProviderRequest
@@ -16,13 +21,19 @@ import dev.mirutime.translator.internal.applyChunkWithFallback
 import dev.mirutime.translator.internal.boundedMap
 import dev.mirutime.translator.internal.cappedMaxChars
 import dev.mirutime.translator.internal.chunkUnits
+import dev.mirutime.translator.internal.extractHost
 import dev.mirutime.translator.internal.formUrlEncode
 import dev.mirutime.translator.internal.isQuotaBody
+import dev.mirutime.translator.internal.isTimeoutError
+import dev.mirutime.translator.internal.nextLogRequestId
+import dev.mirutime.translator.internal.sanitizeErrorDetail
 import dev.mirutime.translator.internal.splitToBudget
 import dev.mirutime.translator.internal.throttledTranslator
 import dev.mirutime.translator.internal.urlWithQuery
 import dev.mirutime.translator.internal.validateChunkLines
 import dev.mirutime.translator.internal.withProviderTimeout
+import dev.mirutime.translator.redactedMessage
+import dev.mirutime.translator.statusCode
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
@@ -33,24 +44,39 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.ExperimentalTime
 import kotlin.time.TimeSource
 
+@OptIn(ExperimentalTime::class)
 internal class GoogleFreeProvider(
     private val http: TranslationHttpClient,
     config: TranslationProviderConfig,
-    timeSource: TimeSource,
+    private val timeSource: TimeSource,
+    private val eventListener: TranslationEventListener? = null,
 ) : TranslationProvider {
     override val id: ProviderId = ProviderId.GOOGLE_FREE
 
     private val endpoint = config.baseUrl?.trimEnd('/')
         ?: "https://translate.googleapis.com/translate_a/single"
+    private val logHost = extractHost(endpoint)
     private val timeout = config.timeout
+    private val timeoutMs = if (config.budgetedHttpTimeout) timeout.inWholeMilliseconds else null
     private val maxChars = cappedMaxChars(config.maxCharsPerRequest, MAX_CHARS)
     private val concurrency = config.chunkConcurrency.coerceIn(1, 32)
     private val keys = KeyRotator(listOf("public"), timeSource = timeSource)
     // Keyless endpoint: rate limiting must never turn the synthetic key into a cooldown lock.
-    private val executor = KeyedHttpExecutor(keys, id, config.maxAttempts, keyCooldown = false)
+    private val executor = KeyedHttpExecutor(
+        keys = keys,
+        provider = id,
+        maxAttempts = config.maxAttempts,
+        keyCooldown = false,
+        keylessLogging = true,
+        eventListener = eventListener,
+        logHost = logHost,
+        timeSource = timeSource,
+    )
 
     override suspend fun translate(request: ProviderRequest): ProviderResult {
         val plan = splitToBudget(request.units, maxChars, id)
@@ -110,13 +136,45 @@ internal class GoogleFreeProvider(
         // The caller bisects a mismatched chunk, so a retry here would only
         // repeat the same deterministic body and multiply the request count.
         retryTruncated = false,
+        logContext = ExecutionLogContext(request.meta, chunk.indices.size, chunk.text.length),
     )
 
     override suspend fun detect(text: String): LanguageCode? {
         if (text.isBlank()) return null
 
-        val response = try {
-            withProviderTimeout(id, timeout) {
+        val sample = text.take(200)
+        val reqId = if (eventListener != null) nextLogRequestId() else null
+        val started = timeSource.markNow()
+        val startedTs = if (eventListener != null) Clock.System.now().toEpochMilliseconds() else 0L
+        fun emitDetect(outcome: TranslationLogOutcome, status: Int? = null, error: String? = null, isFinal: Boolean) {
+            val listener = eventListener ?: return
+            val idValue = reqId ?: return
+            runCatching {
+                listener.onEvent(
+                    TranslationLogEvent(
+                        requestId = idValue,
+                        sessionId = idValue,
+                        kind = TranslationOperationKind.DETECT,
+                        timestampMs = startedTs,
+                        provider = id,
+                        host = logHost,
+                        units = 1,
+                        chars = sample.length,
+                        attempt = 1,
+                        httpStatus = status,
+                        attemptDurationMs = if (isFinal) started.elapsedNow().inWholeMilliseconds else null,
+                        totalDurationMs = if (isFinal) started.elapsedNow().inWholeMilliseconds else null,
+                        outcome = outcome,
+                        error = error,
+                        isFinal = isFinal,
+                    ),
+                )
+            }
+        }
+        emitDetect(TranslationLogOutcome.RUNNING, isFinal = false)
+
+        val (response, body) = try {
+            val resp = withProviderTimeout(id, timeout) {
                 http.get(
                     urlWithQuery(
                         endpoint,
@@ -125,62 +183,94 @@ internal class GoogleFreeProvider(
                             "sl" to "auto",
                             "tl" to "en",
                             "dt" to "t",
-                            "q" to text.take(200),
+                            "q" to sample,
                         ),
                     ),
+                    timeoutMs = timeoutMs,
                 )
             }
+            resp to resp.bodyAsText()
         } catch (e: CancellationException) {
+            emitDetect(TranslationLogOutcome.CANCELLED, error = "cancelled", isFinal = true)
             throw e
         } catch (e: TranslationFailure) {
+            val isTimeout = (e.error as? TranslationError.Network)?.isTimeout == true
+            emitDetect(
+                if (isTimeout) TranslationLogOutcome.TIMEOUT else TranslationLogOutcome.FAILED,
+                status = e.error.statusCode,
+                error = e.error.redactedMessage,
+                isFinal = true,
+            )
             throw e
         } catch (e: Throwable) {
-            throw TranslationFailure(TranslationError.Network(id, e.message))
+            val timeoutErr = e.isTimeoutError()
+            val detail = sanitizeErrorDetail(e.message).ifBlank {
+                if (timeoutErr) "request timed out" else "network error"
+            }
+            val err = TranslationError.Network(id, detail, isTimeout = timeoutErr)
+            emitDetect(
+                if (timeoutErr) TranslationLogOutcome.TIMEOUT else TranslationLogOutcome.FAILED,
+                error = err.redactedMessage,
+                isFinal = true,
+            )
+            throw TranslationFailure(err)
         }
 
-        val body = response.bodyAsText()
         if (!response.status.isSuccess()) {
-            throw TranslationFailure(detectFailure(response, body))
+            val err = detectFailure(response, body)
+            emitDetect(
+                TranslationLogOutcome.FAILED,
+                status = response.status.value,
+                error = err.redactedMessage,
+                isFinal = true,
+            )
+            throw TranslationFailure(err)
         }
 
         val value = runCatching {
             Json.parseToJsonElement(body).jsonArray.getOrNull(2)?.jsonPrimitive?.contentOrNull
-        }.getOrNull() ?: throw TranslationFailure(
-            TranslationError.InvalidResponse(id, "language detection failed"),
-        )
+        }.getOrNull() ?: run {
+            val err = TranslationError.InvalidResponse(id, "language detection failed")
+            emitDetect(TranslationLogOutcome.FAILED, status = response.status.value, error = err.redactedMessage, isFinal = true)
+            throw TranslationFailure(err)
+        }
 
         return try {
-            LanguageCode.parse(value)
+            val parsed = LanguageCode.parse(value)
+            emitDetect(TranslationLogOutcome.SUCCESS, status = response.status.value, isFinal = true)
+            parsed
         } catch (_: IllegalArgumentException) {
-            throw TranslationFailure(
-                TranslationError.InvalidResponse(id, "invalid detected language: $value"),
-            )
+            val err = TranslationError.InvalidResponse(id, "invalid detected language")
+            emitDetect(TranslationLogOutcome.FAILED, status = response.status.value, error = err.redactedMessage, isFinal = true)
+            throw TranslationFailure(err)
         }
     }
 
     private fun detectFailure(response: HttpResponse, body: String): TranslationError {
-        val message = body.take(300)
-        return when (response.status.value) {
-            429 -> if (isQuotaBody(message)) {
-                TranslationError.Quota(id, message)
+        val statusCode = response.status.value
+        val message = sanitizeErrorDetail(body)
+        return when (statusCode) {
+            429 -> if (isQuotaBody(body)) {
+                TranslationError.Quota(id, message, httpStatus = statusCode)
             } else {
                 TranslationError.RateLimited(
                     id,
                     response.headers[HttpHeaders.RetryAfter]?.toLongOrNull()?.seconds,
                     message,
+                    httpStatus = statusCode,
                 )
             }
 
-            401, 403 -> if (isQuotaBody(message)) {
-                TranslationError.Quota(id, message)
+            401, 403 -> if (isQuotaBody(body)) {
+                TranslationError.Quota(id, message, httpStatus = statusCode)
             } else {
-                TranslationError.Auth(id, message)
+                TranslationError.Auth(id, message, httpStatus = statusCode)
             }
 
-            in 500..599 -> TranslationError.Server(id, response.status.value, message)
+            in 500..599 -> TranslationError.Server(id, statusCode, message)
             else -> TranslationError.InvalidResponse(
                 id,
-                "HTTP ${response.status.value}: $message",
+                "HTTP $statusCode: $message",
             )
         }
     }
@@ -200,6 +290,7 @@ internal class GoogleFreeProvider(
                 "q" to text,
             ),
         ),
+        timeoutMs = timeoutMs,
     )
 
     private suspend fun postChunk(
@@ -218,6 +309,7 @@ internal class GoogleFreeProvider(
             ),
         ),
         contentType = ContentType.Application.FormUrlEncoded.toString(),
+        timeoutMs = timeoutMs,
     )
 
     private fun parseBody(body: String): String {

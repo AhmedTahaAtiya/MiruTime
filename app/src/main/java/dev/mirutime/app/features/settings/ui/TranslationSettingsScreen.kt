@@ -78,15 +78,35 @@ fun TranslationSettingsScreen(
             }
         }
         item(key = "provider") {
+            val option = TranslationProviderOption.from(s.provider)
+            val model = when (option) {
+                TranslationProviderOption.Gemini -> s.geminiModel
+                TranslationProviderOption.OpenAi -> s.openAiModel
+                TranslationProviderOption.OpenAiCompatible -> s.openAiCompatibleModel
+                TranslationProviderOption.Anthropic -> s.anthropicModel
+                else -> ""
+            }.trim()
+            val summaryTitle = if (option.isLlm && model.isNotEmpty()) {
+                "${providerLabel(s.provider)} · $model"
+            } else {
+                providerLabel(s.provider)
+            }
             MiruSectionCard(
                 title = stringResource(R.string.st_tr_provider),
                 contentPadding = PaddingValues(0.dp),
             ) {
                 SettingsValueRow(
-                    title = providerLabel(s.provider),
+                    title = summaryTitle,
                     subtitle = stringResource(R.string.st_tr_provider_desc),
                     value = "",
                     onClick = { onOpen(SettingsRoutes.TranslationProvider) },
+                )
+                MiruRowDivider()
+                SettingsValueRow(
+                    title = stringResource(R.string.st_tr_logs),
+                    subtitle = stringResource(R.string.st_tr_logs_row_desc),
+                    value = "",
+                    onClick = { onOpen(SettingsRoutes.TranslationLogs) },
                 )
             }
         }

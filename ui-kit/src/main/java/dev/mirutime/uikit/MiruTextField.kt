@@ -38,10 +38,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 
@@ -87,9 +91,9 @@ fun MiruTextField(
     val extra = LocalMiruExtraColors.current
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
-    var hidden by remember { mutableStateOf(false) }
+    var hidden by remember(revealable) { mutableStateOf(revealable) }
     val transformation = if (revealable && hidden) {
-        PasswordVisualTransformation()
+        if (singleLine) PasswordVisualTransformation() else MultilineMaskVisualTransformation
     } else {
         visualTransformation
     }
@@ -117,6 +121,7 @@ fun MiruTextField(
                 .semantics {
                     label?.let { contentDescription = it }
                     if (isError && supportingText != null) error(supportingText)
+                    if (revealable && hidden && !singleLine) password()
                 },
             enabled = enabled,
             readOnly = readOnly,
@@ -378,5 +383,20 @@ private fun FieldIconButton(
             tint = if (enabled) extra.muted else extra.muted.copy(alpha = 0.38f),
             modifier = Modifier.size(MiruSize.IconCompact),
         )
+    }
+}
+
+/**
+ * Masks every UTF-16 character except line breaks (`\n`, `\r`) so multiline API
+ * key lists and custom headers stay readable line-by-line with [OffsetMapping.Identity].
+ */
+internal object MultilineMaskVisualTransformation : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val masked = buildString(text.text.length) {
+            for (ch in text.text) {
+                append(if (ch == '\n' || ch == '\r') ch else '\u2022')
+            }
+        }
+        return TransformedText(AnnotatedString(masked), OffsetMapping.Identity)
     }
 }

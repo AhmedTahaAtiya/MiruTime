@@ -29,7 +29,7 @@ internal fun yandexTrStatusError(
     body: String,
     maxRequestChars: Int,
 ): TranslationError? = when (status) {
-    413 -> TranslationError.InvalidRequest(provider, "text exceeds $maxRequestChars")
+    413 -> TranslationError.InvalidRequest(provider, "text exceeds $maxRequestChars", httpStatus = 413)
     403 -> yandexTrCode(body)
         ?.takeIf { it == 405 || it == 406 }
         ?.let {
@@ -82,14 +82,17 @@ private fun yandexTrCodeError(
     code: Int,
     body: String,
     maxRequestChars: Int,
-): TranslationError = when (code) {
-    429 -> TranslationError.RateLimited(provider, message = body)
-    413 -> TranslationError.InvalidRequest(provider, "text exceeds $maxRequestChars")
-    405, 406 -> TranslationError.InvalidResponse(
-        provider,
-        "Yandex rejected the request (code $code): $body",
-    )
-    else -> TranslationError.InvalidResponse(provider, "Yandex returned code $code: $body")
+): TranslationError {
+    val detail = sanitizeErrorDetail(body)
+    return when (code) {
+        429 -> TranslationError.RateLimited(provider, message = detail)
+        413 -> TranslationError.InvalidRequest(provider, "text exceeds $maxRequestChars", httpStatus = 413)
+        405, 406 -> TranslationError.InvalidResponse(
+            provider,
+            "Yandex rejected the request (code $code): $detail",
+        )
+        else -> TranslationError.InvalidResponse(provider, "Yandex returned code $code: $detail")
+    }
 }
 
 private fun JsonElement.asText(provider: ProviderId): String =

@@ -152,6 +152,7 @@ import dev.mirutime.app.features.settings.ui.ReaderSettingsScreen
 import dev.mirutime.app.features.settings.ui.RegexRulesScreen
 import dev.mirutime.app.features.settings.ui.SettingsRoutes
 import dev.mirutime.app.features.settings.ui.SettingsScreen
+import dev.mirutime.app.features.settings.ui.TranslationLogsScreen
 import dev.mirutime.app.features.settings.ui.TranslationProviderScreen
 import dev.mirutime.app.features.settings.ui.TranslationSettingsScreen
 import dev.mirutime.app.features.settings.ui.UpdatesSettingsScreen
@@ -831,6 +832,9 @@ fun MiruShell(
                     contentPadding = padding,
                     onOpen = { route -> navController.navigate(route) },
                 )
+            }
+            composable(SettingsRoutes.TranslationLogs) {
+                TranslationLogsScreen(contentPadding = padding)
             }
             // One hub, two entries: the settings row lands on Books, the book
             // glossary's Shared chip lands straight on the shared list.

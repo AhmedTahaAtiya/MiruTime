@@ -88,6 +88,8 @@ import dev.mirutime.app.features.translation.data.GlossaryTranslationCoordinator
 import dev.mirutime.app.features.translation.data.RoomTranslationCache
 import dev.mirutime.app.features.translation.data.RoomTranslationQueueStore
 import dev.mirutime.app.features.translation.data.WorkManagerTranslationScheduler
+import dev.mirutime.app.features.translation.data.TranslationLogStore
+import dev.mirutime.app.features.translation.data.applyNovelPromptMode
 import dev.mirutime.app.features.translation.data.composePrompt
 import dev.mirutime.app.features.translation.data.pluginIdOf
 import dev.mirutime.app.features.translation.data.translationMode
@@ -386,6 +388,10 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             clearHost = pluginGraph::clearOpdsCatalogHost,
         )
     }
+    val translationLogStore: TranslationLogStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        val safeFilesDir = File(applicationInfo.dataDir, "files")
+        TranslationLogStore(File(safeFilesDir, TranslationLogStore.FILE_NAME))
+    }
     val readerGraph: ReaderGraph by lazy {
         ReaderGraph(
             this,
@@ -404,6 +410,7 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             pdfPageRenderer,
             glossaryRepository,
             glossaryAutomatonCache,
+            translationLogStore.listener,
         )
     }
     val downloadEngine: DownloadEngine by lazy {
@@ -740,10 +747,13 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
                 val novelPrompt = AppSettings.novelPrompts.firstOrNull {
                     it.bookUrl == bookUrl || it.bookUrl == actualUrl
                 }
-                val prompt = composePrompt(
-                    base = AppSettings.activePrompt,
-                    override = novelPrompt?.prompt.orEmpty(),
-                    append = novelPrompt?.append == true,
+                val prompt = applyNovelPromptMode(
+                    prompt = composePrompt(
+                        base = AppSettings.activePrompt,
+                        override = novelPrompt?.prompt.orEmpty(),
+                        append = novelPrompt?.append == true,
+                    ),
+                    rawMode = AppSettings.promptRawMode,
                 )
                 resolveEpubChapterTranslations(
                     bookUrl = bookUrl,
@@ -767,7 +777,12 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
     // App-level translator for the in-app browser. The reader keeps its own
     // private graph; this one is built only when a web page is opened.
     val translationGraph: TranslationGraph by lazy {
-        TranslationGraph(this, pluginGraph.cfGate, pluginGraph.plainEngine)
+        TranslationGraph(
+            this,
+            pluginGraph.cfGate,
+            pluginGraph.plainEngine,
+            eventListener = translationLogStore.listener,
+        )
     }
 
     // The isolated PDF renderer process instantiates this Application too, so

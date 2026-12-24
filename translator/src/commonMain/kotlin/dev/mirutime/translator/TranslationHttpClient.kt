@@ -10,6 +10,7 @@ interface TranslationHttpClient {
     suspend fun get(
         url: String,
         headers: Map<String, String> = emptyMap(),
+        timeoutMs: Long? = null,
     ): HttpResponse
 
     suspend fun post(
@@ -17,5 +18,6 @@ interface TranslationHttpClient {
         body: String,
         contentType: String,
         headers: Map<String, String> = emptyMap(),
+        timeoutMs: Long? = null,
     ): HttpResponse
 }

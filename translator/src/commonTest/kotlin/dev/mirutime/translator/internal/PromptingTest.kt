@@ -65,4 +65,25 @@ class PromptingTest {
         )
         assertEquals("Custom en->ru\n\nLiteral {source_language}", customRendered)
     }
+
+    @Test
+    fun parseResponseHandlesMarkdownFencesAndPreservesRawJsonBackticks() {
+        val units = listOf(dev.mirutime.translator.TranslationUnit("1", "Code"))
+        val directWithBackticks = """{"translations":[{"id":"1","text":"```kt\nval x = 1\n```"}]}"""
+        val direct = parseResponse(directWithBackticks, units, dev.mirutime.translator.ProviderId.OPENAI_COMPATIBLE)
+        assertEquals("```kt\nval x = 1\n```", direct.translations["1"])
+
+        val fencedCrlf = "Here is the translation:\r\n```json\r\n{\"translations\":[{\"id\":\"1\",\"text\":\"Код\"}],\"terms\":[]}\r\n```\r\nDone."
+        val fenced = parseResponse(fencedCrlf, units, dev.mirutime.translator.ProviderId.OPENAI_COMPATIBLE)
+        assertEquals("Код", fenced.translations["1"])
+        assertEquals("[]", fenced.termsJson)
+
+        val multipleAndSingleLine = "```json {\"note\":\"skip\"} ```\n```json {\"translations\":[{\"id\":\"1\",\"text\":\"Готово\"}]} ```"
+        val picked = parseResponse(multipleAndSingleLine, units, dev.mirutime.translator.ProviderId.OPENAI_COMPATIBLE)
+        assertEquals("Готово", picked.translations["1"])
+
+        val arrayBeforeTranslations = "```json\n[\"note\"]\n```\n```json\n{\"translations\":[{\"id\":\"1\",\"text\":\"Верно\"}]}\n```"
+        val preferred = parseResponse(arrayBeforeTranslations, units, dev.mirutime.translator.ProviderId.OPENAI_COMPATIBLE)
+        assertEquals("Верно", preferred.translations["1"])
+    }
 }

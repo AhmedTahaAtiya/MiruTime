@@ -46,4 +46,11 @@ class TranslationProviderTokensTest {
         assertEquals("off", effectiveAnthropicEffortForUi("none"))
         assertEquals("medium", effectiveAnthropicEffortForUi(" Medium "))
     }
+
+    @Test
+    fun `resolveTestTargetLanguage normalizes legacy Indonesian and avoids en pairs`() {
+        assertEquals("id", resolveTestTargetLanguage(globalTarget = "", appLanguage = "in", deviceLanguage = "en"))
+        assertEquals("ru", resolveTestTargetLanguage(globalTarget = "en-US", appLanguage = "en", deviceLanguage = "en"))
+        assertEquals("de", resolveTestTargetLanguage(globalTarget = "de", appLanguage = "ru", deviceLanguage = "en"))
+    }
 }
