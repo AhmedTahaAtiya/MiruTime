@@ -96,15 +96,8 @@ jobs:
             :image-loader:testDebugUnitTest :image-loader:lintDebug \
             :app:testPlainDebugUnitTest :app:lintPlainDebug \
             :app:assemblePlainRelease \
-            :mirutime-core:publishToMavenLocal \
-            -Pgroup=com.github.HnDK0.MiruTime \
-            -Pversion="$CORE_VERSION" \
-            -PlocalPropertiesFilePath="$GITHUB_WORKSPACE/custom.properties"
-
-          # Manga is its own 4-ABI APK; build it without -PabiSplits so it stays
-          # one universal file (the flag is variant-global and would split it too).
-          ./gradlew --no-daemon --build-cache --parallel \
-            :app:assembleMangaRelease \
+            -PabiSplits=true \
+            -PabiSplit=armeabi-v7a \
             -Pgroup=com.github.HnDK0.MiruTime \
             -Pversion="$CORE_VERSION" \
             -PlocalPropertiesFilePath="$GITHUB_WORKSPACE/custom.properties"
@@ -114,61 +107,32 @@ jobs:
           set -euo pipefail
           mkdir -p release-artifacts
 
-          find_universal_apk() {
+          find_arm32_apk() {
             local directory=$1
-            local expected_abis="arm64-v8a armeabi-v7a x86 x86_64"
+            local expected_abi="armeabi-v7a"
             local apk native_abis match=""
             while IFS= read -r apk; do
               native_abis=$(unzip -Z1 "$apk" \
                 | sed -n 's|^lib/\([^/]*\)/.*|\1|p' \
                 | sort -u | paste -sd ' ')
-              if [ "$native_abis" = "$expected_abis" ]; then
+              if [ "$native_abis" = "$expected_abi" ]; then
                 if [ -n "$match" ]; then
-                  echo "::error::Multiple universal APKs found in $directory"
+                  echo "::error::Multiple ARM32 APKs found in $directory"
                   return 1
                 fi
                 match=$apk
               fi
             done < <(find "$directory" -maxdepth 1 -type f -name '*.apk' -print)
             if [ -z "$match" ]; then
-              echo "::error::No universal APK with all four ABIs found in $directory"
+              echo "::error::No ARM32-only APK found in $directory"
               find "$directory" -maxdepth 1 -type f -print >&2
               return 1
             fi
             printf '%s\n' "$match"
           }
 
-          plain_apk=$(find_universal_apk app/build/outputs/apk/plain/release)
-          manga_apk=$(find_universal_apk app/build/outputs/apk/manga/release)
-          cp "$plain_apk" "release-artifacts/MiruTime-${SHORT_SHA}-universal.apk"
-          cp "$manga_apk" \
-            "release-artifacts/MiruTime-${SHORT_SHA}-experimental-manga-universal.apk"
-          mapping=app/build/outputs/mapping/plainRelease/mapping.txt
-          if [ ! -f "$mapping" ]; then
-            echo "::error::R8 mapping.txt is missing; build artifacts require a deobfuscation mapping"
-            exit 1
-          fi
-          gzip -9 -c "$mapping" > "release-artifacts/mapping-${SHORT_SHA}.txt.gz"
-          # The experimental manga build is minified too; ship its mapping alongside.
-          manga_mapping=app/build/outputs/mapping/mangaRelease/mapping.txt
-          if [ -f "$manga_mapping" ]; then
-            gzip -9 -c "$manga_mapping" > "release-artifacts/mapping-manga-${SHORT_SHA}.txt.gz"
-          else
-            echo "::warning::mangaRelease mapping.txt is missing; the experimental build's stack traces stay obfuscated"
-          fi
-
-          # Publishable core for the plugin tester: raw JAR/AAR plus a Maven
-          # repository layout so POMs and transitive dependencies are kept.
-          core_repo="$HOME/.m2/repository/com/github/HnDK0/MiruTime"
-          core_jvm="$core_repo/mirutime-core-jvm/$CORE_VERSION/mirutime-core-jvm-$CORE_VERSION.jar"
-          core_android="$core_repo/mirutime-core-android/$CORE_VERSION/mirutime-core-android-$CORE_VERSION.aar"
-          test -f "$core_jvm"
-          test -f "$core_android"
-          cp "$core_jvm" "release-artifacts/mirutime-core-jvm-${CORE_VERSION}.jar"
-          cp "$core_android" "release-artifacts/mirutime-core-android-${CORE_VERSION}.aar"
-          (cd "$HOME/.m2/repository" && \
-            zip -qr "$GITHUB_WORKSPACE/release-artifacts/mirutime-core-maven-${CORE_VERSION}.zip" \
-              "com/github/HnDK0/MiruTime")
+          plain_apk=$(find_arm32_apk app/build/outputs/apk/plain/release)
+          cp "$plain_apk" "release-artifacts/MiruTime-${SHORT_SHA}-arm32.apk"
           ls -lah release-artifacts
 
       - name: Verify APKs
@@ -179,41 +143,36 @@ jobs:
           # Release build-tools only: an installed rc/preview sorts above the
           # stable version and would otherwise be picked here.
           build_tools=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -mindepth 1 -maxdepth 1 -type d | grep -vE -- '-(rc|beta|alpha|preview)' | sort -V | tail -1)
-          test "$(find release-artifacts -maxdepth 1 -name 'MiruTime-*.apk' | wc -l)" -eq 2
+          test "$(find release-artifacts -maxdepth 1 -name 'MiruTime-*.apk' | wc -l)" -eq 1
           # Pinned release certificate (DN O=Haokin Code) behind SIGNING_KEY;
           # do not rotate it silently: a re-signed app cannot update an
           # installed one.
           expected_sha256=d7a5a988519c725e61fcad57c2b3c969f8277c8ce58893f61559c489691ed21d
-          for spec in \
-            "MiruTime-${SHORT_SHA}-universal.apk:arm64-v8a armeabi-v7a x86 x86_64" \
-            "MiruTime-${SHORT_SHA}-experimental-manga-universal.apk:arm64-v8a armeabi-v7a x86 x86_64"; do
-            apk="release-artifacts/${spec%%:*}"
-            expected_abis=${spec#*:}
-            test -f "$apk"
-            if [ "$IS_SIGNED" = true ]; then
-              certs=$("$build_tools/apksigner" verify --print-certs "$apk")
-              printf '%s\n' "$certs"
-              # apksigner prints either "Signer #1 certificate SHA-256 digest: ..."
-              # or "V2 Signer: certificate SHA-256 digest: ..." depending on version.
-              actual_sha256=$(printf '%s\n' "$certs" \
-                | sed -n 's/^.*certificate SHA-256 digest: //p' \
-                | head -1 | tr -d '\r' | tr '[:upper:]' '[:lower:]' \
-                | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-              if [ -z "$actual_sha256" ]; then
-                echo "::error::$apk: could not read the certificate digest from apksigner output"
-                exit 1
-              fi
-              if [ "$actual_sha256" != "$expected_sha256" ]; then
-                echo "::error::$apk certificate does not match the expected release certificate (SHA-256 $expected_sha256)"
-                exit 1
-              fi
-            fi
-            native_abis=$(unzip -Z1 "$apk" | sed -n 's|^lib/\([^/]*\)/.*|\1|p' | sort -u | tr '\n' ' ')
-            if [ "$native_abis" != "$expected_abis " ]; then
-              echo "::error::$apk has ABIs '$native_abis', expected '$expected_abis '"
+          apk="release-artifacts/MiruTime-${SHORT_SHA}-arm32.apk"
+          test -f "$apk"
+          if [ "$IS_SIGNED" = true ]; then
+            certs=$("$build_tools/apksigner" verify --print-certs "$apk")
+            printf '%s\n' "$certs"
+            # apksigner prints either "Signer #1 certificate SHA-256 digest: ..."
+            # or "V2 Signer: certificate SHA-256 digest: ..." depending on version.
+            actual_sha256=$(printf '%s\n' "$certs" \
+              | sed -n 's/^.*certificate SHA-256 digest: //p' \
+              | head -1 | tr -d '\r' | tr '[:upper:]' '[:lower:]' \
+              | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+            if [ -z "$actual_sha256" ]; then
+              echo "::error::$apk: could not read the certificate digest from apksigner output"
               exit 1
             fi
-          done
+            if [ "$actual_sha256" != "$expected_sha256" ]; then
+              echo "::error::$apk certificate does not match the expected release certificate (SHA-256 $expected_sha256)"
+              exit 1
+            fi
+          fi
+          native_abis=$(unzip -Z1 "$apk" | sed -n 's|^lib/\([^/]*\)/.*|\1|p' | sort -u | tr '\n' ' ')
+          if [ "$native_abis" != "armeabi-v7a " ]; then
+            echo "::error::$apk has ABIs '$native_abis', expected 'armeabi-v7a '"
+            exit 1
+          fi
 
       - name: Upload manual artifact
         uses: actions/upload-artifact@v7

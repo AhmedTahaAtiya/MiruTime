@@ -118,16 +118,16 @@ android {
 
     // Per-ABI splits are opt-in through -PabiSplits=true. The flag is
     // variant-global: it applies to every variant in that invocation. CI
-    // passes it only on the release build and ships the arm64 split plus the
-    // universal APK (all four ABIs, for x86_64 and 32-bit-only targets).
+    // defaults to arm64; manual builds can select another ABI with -PabiSplit.
     // Plain local and debug builds stay universal (one 4-ABI APK).
+    val splitAbi = providers.gradleProperty("abiSplit").orElse("arm64-v8a").get()
     splits {
         abi {
             isEnable = providers.gradleProperty("abiSplits")
                 .map(String::toBoolean)
                 .getOrElse(false)
             reset()
-            include("arm64-v8a")
+            include(splitAbi)
             isUniversalApk = true
         }
     }
