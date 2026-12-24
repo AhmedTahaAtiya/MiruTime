@@ -97,7 +97,6 @@ jobs:
             :app:testPlainDebugUnitTest :app:lintPlainDebug \
             :app:assemblePlainRelease \
             :mirutime-core:publishToMavenLocal \
-            -PabiSplits=true \
             -Pgroup=com.github.HnDK0.MiruTime \
             -Pversion="$CORE_VERSION" \
             -PlocalPropertiesFilePath="$GITHUB_WORKSPACE/custom.properties"
@@ -114,9 +113,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-artifacts
-          cp app/build/outputs/apk/plain/release/app-plain-arm64-v8a-release.apk \
-            "release-artifacts/MiruTime-${SHORT_SHA}-arm64-v8a.apk"
-          cp app/build/outputs/apk/plain/release/app-plain-universal-release.apk \
+          cp app/build/outputs/apk/plain/release/app-plain-release.apk \
             "release-artifacts/MiruTime-${SHORT_SHA}-universal.apk"
           cp app/build/outputs/apk/manga/release/app-manga-release.apk \
             "release-artifacts/MiruTime-${SHORT_SHA}-experimental-manga-universal.apk"
@@ -156,13 +153,12 @@ jobs:
           # Release build-tools only: an installed rc/preview sorts above the
           # stable version and would otherwise be picked here.
           build_tools=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -mindepth 1 -maxdepth 1 -type d | grep -vE -- '-(rc|beta|alpha|preview)' | sort -V | tail -1)
-          test "$(find release-artifacts -maxdepth 1 -name 'MiruTime-*.apk' | wc -l)" -eq 3
+          test "$(find release-artifacts -maxdepth 1 -name 'MiruTime-*.apk' | wc -l)" -eq 2
           # Pinned release certificate (DN O=Haokin Code) behind SIGNING_KEY;
           # do not rotate it silently: a re-signed app cannot update an
           # installed one.
           expected_sha256=d7a5a988519c725e61fcad57c2b3c969f8277c8ce58893f61559c489691ed21d
           for spec in \
-            "MiruTime-${SHORT_SHA}-arm64-v8a.apk:arm64-v8a" \
             "MiruTime-${SHORT_SHA}-universal.apk:arm64-v8a armeabi-v7a x86 x86_64" \
             "MiruTime-${SHORT_SHA}-experimental-manga-universal.apk:arm64-v8a armeabi-v7a x86 x86_64"; do
             apk="release-artifacts/${spec%%:*}"
