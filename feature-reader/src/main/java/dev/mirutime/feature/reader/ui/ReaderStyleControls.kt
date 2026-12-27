@@ -949,6 +949,7 @@ private suspend fun applyOwnedFontAsset(
 ) {
     try {
         currentCoroutineContext().ensureActive()
+        ReaderFontCatalog.preloadCustomFont(asset.path)
     } catch (cancel: CancellationException) {
         withContext(NonCancellable + Dispatchers.IO) {
             assets.deleteFont(asset.path)

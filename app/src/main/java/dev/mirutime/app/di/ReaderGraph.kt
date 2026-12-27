@@ -162,6 +162,14 @@ class ReaderGraph(
         ?: PrefsReadingPositionRepository(context.applicationContext)
     val configStore = PrefsReaderConfigStore(context.applicationContext)
     override val config: ReaderConfigStore = configStore
+
+    init {
+        // Preload the saved custom reader font off the main thread before the
+        // reader resolves it synchronously.
+        dataScope.launch {
+            ReaderFontCatalog.preloadCustomFont(config.config.value.style.customFontPath)
+        }
+    }
     private fun newSessionTracker(kind: String): ReadingSessionTracker? =
         libraryRepository?.let { repo ->
             ReadingSessionTracker(

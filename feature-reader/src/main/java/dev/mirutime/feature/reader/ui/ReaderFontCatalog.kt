@@ -188,9 +188,11 @@ object ReaderFontCatalog {
     }
 
     /**
-     * Resolves a stored font key. A readable custom file wins; otherwise the
+     * Resolves a stored font key. A preloaded custom file wins; otherwise the
      * generic/system key decides, and an unknown or stale key falls back to
      * [fallback] instead of Typeface.create's silent default face.
+     *
+     * Never touches disk: call [preloadCustomFont] before relying on a custom path.
      */
     fun resolveFont(
         key: String,
@@ -198,7 +200,7 @@ object ReaderFontCatalog {
         fallback: FontFamily = FontFamily.Serif,
     ): ResolvedFont {
         if (customFontPath != null) {
-            loadCustomFontFamily(customFontPath)?.let { return ResolvedFont(it, customLoaded = true) }
+            cachedCustomFontFamily(customFontPath)?.let { return ResolvedFont(it, customLoaded = true) }
         }
         val family = when (canonicalKey(key)) {
             "sans", "sans-serif" -> FontFamily.SansSerif
@@ -236,32 +238,45 @@ object ReaderFontCatalog {
         }
     }
 
-    // Cache the loaded file font by path plus file stats: replacing the picked
-    // font invalidates the entry, and an unreadable file falls back to the chosen
-    // built-in family instead of crashing the reader.
+    // Cache the loaded file font by path only: every import stores a unique
+    // UUID path and replacing the font deletes the old file, so a path never
+    // changes contents. An unreadable or missing file caches null and falls
+    // back to the chosen built-in family instead of crashing the reader.
     private val customFontCache = mutableMapOf<String, FontFamily?>()
+
+    private fun cachedCustomFontFamily(path: String): FontFamily? =
+        synchronized(customFontCache) { customFontCache[path] }
+
+    /** Loads and caches a custom font off the main thread for [resolveFont]. */
+    suspend fun preloadCustomFont(path: String?): FontFamily? {
+        val family = path?.let { withContext(Dispatchers.IO) { loadCustomFontFamily(it) } }
+        if (path != null) {
+            MiruLog.event("reader", "font-preload", "loaded" to (family != null))
+        }
+        return family
+    }
 
     private fun loadCustomFontFamily(path: String): FontFamily? {
         return synchronized(customFontCache) {
+            if (customFontCache.containsKey(path)) return@synchronized customFontCache[path]
             val file = File(path)
-            if (!file.isFile) return@synchronized null
-            val key = "${file.absolutePath}:${file.lastModified()}:${file.length()}"
-            if (customFontCache.containsKey(key)) return@synchronized customFontCache[key]
-            // Validate/read the file once on this thread; the descriptor serves
-            // the already loaded Typeface so the frame never reads it again.
-            // Typeface.Builder.build() returns null for an unreadable file;
-            // createFromFile() silently returns Typeface.DEFAULT instead.
+            // Validate/read the file once on the IO thread; the descriptor
+            // serves the already loaded Typeface so the frame never reads it
+            // again. Typeface.Builder.build() returns null for an unreadable
+            // file; createFromFile() silently returns Typeface.DEFAULT instead.
             // A single custom file leaves Medium as Normal and lets Compose
             // synthesize Bold for weights >= SemiBold — the accepted limit of
             // one user-provided file.
-            val typeface = runCatching {
-                Typeface.Builder(file).build()
-            }.getOrNull()
+            val typeface = if (file.isFile) {
+                runCatching { Typeface.Builder(file).build() }.getOrNull()
+            } else {
+                null
+            }
             val family = typeface?.let {
                 FontFamily(PreloadedTypefaceFont(it, FontWeight.Normal))
             }
             if (customFontCache.size >= 8) customFontCache.clear()
-            customFontCache[key] = family
+            customFontCache[path] = family
             family
         }
     }

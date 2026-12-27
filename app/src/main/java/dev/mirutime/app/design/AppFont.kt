@@ -66,6 +66,7 @@ suspend fun resolveAppFont(
     // Wait for the system catalog so a stale sys: key from another device
     // falls back before Typeface.create() sees it.
     ReaderFontCatalog.load()
+    ReaderFontCatalog.preloadCustomFont(customPath)
     val resolved = ReaderFontCatalog.resolveFont(
         key = family,
         customFontPath = customPath,
