@@ -11,6 +11,7 @@ import java.io.PrintStream
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -751,6 +752,73 @@ class SettingsStoreTest {
         assertFalse(text.contains("SECRET_BODY_VALUE"))
         assertTrue(text.contains("compatibleFormat=off"))
         assertTrue(text.contains("promptRawMode=true"))
+    }
+
+    @Test
+    fun `app font settings default, round trip, clear and apply`() {
+        val defaults = SettingsStore(InMemoryKeyValueStore()).load()
+        assertEquals(AppFontDefault, defaults.appFontFamily)
+        assertNull(defaults.appCustomFontFile)
+        assertNull(defaults.appCustomFontName)
+
+        val values = InMemoryKeyValueStore()
+        val settings = PersistedSettings(
+            appFontFamily = "serif",
+            appCustomFontFile = "font-abc123.ttf",
+            appCustomFontName = "My Display Font",
+        )
+        SettingsStore(values).save(settings)
+        val loaded = SettingsStore(values).load()
+        assertEquals(settings, loaded)
+        assertEquals("serif", loaded.appFontFamily)
+        assertEquals("font-abc123.ttf", loaded.appCustomFontFile)
+        assertEquals("My Display Font", loaded.appCustomFontName)
+        assertFalse(loaded.toString().contains("font-abc123.ttf"))
+        assertFalse(loaded.toString().contains("My Display Font"))
+
+        val cleared = InMemoryKeyValueStore()
+        cleared.put(
+            mapOf(
+                "APP_FONT_CUSTOM_FILE" to "",
+                "APP_FONT_CUSTOM_NAME" to "",
+                "APP_FONT_FAMILY" to "",
+            ),
+        )
+        val clearedLoaded = SettingsStore(cleared).load()
+        assertNull(clearedLoaded.appCustomFontFile)
+        assertNull(clearedLoaded.appCustomFontName)
+        assertEquals(AppFontDefault, clearedLoaded.appFontFamily)
+
+        val previous = AppSettings.persistedSnapshot()
+        try {
+            AppSettings.applyPersisted(settings)
+            assertEquals("serif", AppSettings.appFontFamily)
+            assertEquals("font-abc123.ttf", AppSettings.appCustomFontFile)
+            assertEquals("My Display Font", AppSettings.appCustomFontName)
+            val snapshot = AppSettings.persistedSnapshot()
+            assertEquals("serif", snapshot.appFontFamily)
+            assertEquals("font-abc123.ttf", snapshot.appCustomFontFile)
+            assertEquals("My Display Font", snapshot.appCustomFontName)
+
+            AppSettings.applyPersisted(PersistedSettings())
+            assertEquals(AppFontDefault, AppSettings.appFontFamily)
+            assertNull(AppSettings.appCustomFontFile)
+            assertNull(AppSettings.appCustomFontName)
+            assertNull(AppSettings.persistedSnapshot().appCustomFontFile)
+
+            AppSettings.applyPersisted(
+                PersistedSettings(
+                    appFontFamily = "",
+                    appCustomFontFile = null,
+                    appCustomFontName = "Orphan name",
+                ),
+            )
+            assertEquals(AppFontDefault, AppSettings.appFontFamily)
+            assertNull(AppSettings.appCustomFontFile)
+            assertNull(AppSettings.appCustomFontName)
+        } finally {
+            AppSettings.applyPersisted(previous)
+        }
     }
 
     private class InMemoryKeyValueStore(

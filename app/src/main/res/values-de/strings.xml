@@ -786,6 +786,24 @@
     <string name="st_language_app">App-Sprache</string>
     <string name="st_language_sheet_desc">Wähle eine Sprache oder folge der Systemsprache.</string>
     <string name="st_language_system">Systemstandard</string>
+    <string name="st_app_font">App-Schrift</string>
+    <string name="st_app_font_desc">Schrift für Oberfläche und Videoplayer. Wird sofort angewendet.</string>
+    <string name="st_app_font_default">Standard (Noto Sans)</string>
+    <string name="st_app_font_custom_unavailable">Datei nicht verfügbar</string>
+    <string name="st_app_font_family">Schrift</string>
+    <string name="st_app_font_serif">Serif</string>
+    <string name="st_app_font_sans">Sans</string>
+    <string name="st_app_font_mono">Mono</string>
+    <string name="st_app_font_custom">Eigene Schrift</string>
+    <string name="st_app_font_custom_active">Wird statt der eingebauten Schrift verwendet</string>
+    <string name="st_app_font_custom_remove">Eigene Schrift entfernen</string>
+    <string name="st_app_font_custom_none">Nicht ausgewählt</string>
+    <string name="st_app_font_import_failed">Diese Schrift konnte nicht importiert werden. Wähle eine TTF-, OTF- oder ZIP-Datei</string>
+    <string name="st_app_font_search">Schriften suchen</string>
+    <string name="st_app_font_search_empty">Keine Schriften gefunden</string>
+    <string name="st_app_font_archive_title">Schrift aus dem Archiv wählen</string>
+    <string name="st_app_font_archive_desc">Das Archiv enthält mehrere Schriften. Wähle die gewünschte aus.</string>
+    <string name="st_app_font_archive_cancel">Abbrechen</string>
     <string name="st_theme">Design</string>
     <string name="st_scale">Skalierung</string>
     <string name="st_scale_desc" formatted="false">Text- und Oberflächengröße von 50% bis 150%, in Schritten von 5%. 100% folgt der Systemgröße.</string>

@@ -113,13 +113,14 @@ private fun rememberSplitTextFit(
     val maxGapPx = with(density) { MaxTextGap.toPx() }
     val minGapPx = with(density) { MinTextGap.toPx() }
     val slantPx = with(density) { SlantWidth.toPx() }
-    return remember(left, right, widthPx, density.fontScale, measurer) {
+    val numStyle = MiruCardType.Num
+    return remember(left, right, widthPx, density.fontScale, measurer, numStyle) {
         var size = MaxFontSizeSp
         var leftWidth = 0f
         var rightWidth = 0f
         var gapPx = 0f
         while (size >= MinFontSizeSp) {
-            val style = MiruCardType.Num.copy(fontSize = size.sp)
+            val style = numStyle.copy(fontSize = size.sp)
             leftWidth = measurer.measure(AnnotatedString(left), style = style).size.width.toFloat()
             rightWidth = measurer.measure(AnnotatedString(right), style = style).size.width.toFloat()
             // Four gaps (outer + inner on both sides) and two slanted halves.
@@ -134,7 +135,7 @@ private fun rememberSplitTextFit(
             size -= 1f
         }
         SplitTextFit(
-            style = MiruCardType.Num.copy(fontSize = size.coerceAtLeast(MinFontSizeSp).sp),
+            style = numStyle.copy(fontSize = size.coerceAtLeast(MinFontSizeSp).sp),
             leftWidth = leftWidth,
             rightWidth = rightWidth,
             gapPx = gapPx,

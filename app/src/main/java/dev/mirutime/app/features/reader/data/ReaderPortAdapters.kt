@@ -80,18 +80,44 @@ class AppReaderAssetPort(context: Context) : ReaderAssetPort {
     private val store = ReaderAssetStore(context)
 
     override suspend fun importBackground(uri: Uri, previousPath: String?): ReaderAssetPort.StoredAsset? =
-        store.importBackground(uri, previousPath)?.let {
-            ReaderAssetPort.StoredAsset(it.path, it.displayName)
-        }
+        store.importBackground(uri, previousPath)?.toPort()
 
     override suspend fun importFont(uri: Uri, previousPath: String?): ReaderAssetPort.StoredAsset? =
-        store.importFont(uri, previousPath)?.let {
-            ReaderAssetPort.StoredAsset(it.path, it.displayName)
-        }
+        store.importFont(uri, previousPath)?.toPort()
+
+    override suspend fun prepareFontImport(
+        uri: Uri,
+        previousPath: String?,
+    ): ReaderAssetPort.FontImportResult = when (val result = store.prepareFontImport(uri, previousPath)) {
+        is ReaderAssetStore.FontImportResult.Imported ->
+            ReaderAssetPort.FontImportResult.Imported(result.asset.toPort())
+        is ReaderAssetStore.FontImportResult.Choice ->
+            ReaderAssetPort.FontImportResult.Choice(
+                result.candidates.map { candidate ->
+                    ReaderAssetPort.FontCandidate(
+                        key = candidate.key,
+                        displayName = candidate.displayName,
+                        fileName = candidate.fileName,
+                        relativeDirectory = candidate.relativeDirectory,
+                    )
+                },
+            )
+        ReaderAssetStore.FontImportResult.Failed -> ReaderAssetPort.FontImportResult.Failed
+    }
+
+    override suspend fun importFontFromArchive(
+        uri: Uri,
+        candidateKey: String,
+        previousPath: String?,
+    ): ReaderAssetPort.StoredAsset? =
+        store.importFontFromArchive(uri, candidateKey, previousPath)?.toPort()
 
     override fun deleteBackground(path: String?) = store.deleteBackground(path)
 
     override fun deleteFont(path: String?) = store.deleteFont(path)
+
+    private fun ReaderAssetStore.StoredAsset.toPort() =
+        ReaderAssetPort.StoredAsset(path, displayName)
 }
 
 /** A synthetic document already carries translated text; never translate it again. */

@@ -797,6 +797,24 @@
     <string name="st_language_app">Langue de l\'application</string>
     <string name="st_language_sheet_desc">Choisissez une langue ou suivez celle du système.</string>
     <string name="st_language_system">Langue du système</string>
+    <string name="st_app_font">Police de l\'application</string>
+    <string name="st_app_font_desc">Police de l\'interface et du lecteur vidéo. Appliquée immédiatement.</string>
+    <string name="st_app_font_default">Par défaut (Noto Sans)</string>
+    <string name="st_app_font_custom_unavailable">Fichier indisponible</string>
+    <string name="st_app_font_family">Police</string>
+    <string name="st_app_font_serif">Avec empattements</string>
+    <string name="st_app_font_sans">Sans empattements</string>
+    <string name="st_app_font_mono">Mono</string>
+    <string name="st_app_font_custom">Police personnalisée</string>
+    <string name="st_app_font_custom_active">Utilisée au lieu de la police intégrée</string>
+    <string name="st_app_font_custom_remove">Retirer la police personnalisée</string>
+    <string name="st_app_font_custom_none">Non sélectionné</string>
+    <string name="st_app_font_import_failed">Impossible d\'importer cette police. Choisissez un fichier TTF, OTF ou ZIP</string>
+    <string name="st_app_font_search">Rechercher une police</string>
+    <string name="st_app_font_search_empty">Aucune police trouvée</string>
+    <string name="st_app_font_archive_title">Choisir une police dans l\'archive</string>
+    <string name="st_app_font_archive_desc">L\'archive contient plusieurs polices. Choisissez celle à utiliser.</string>
+    <string name="st_app_font_archive_cancel">Annuler</string>
     <string name="st_theme">Thème</string>
     <string name="st_scale">Échelle</string>
     <string name="st_scale_desc" formatted="false">Taille du texte et de l\'interface de 50 % à 150 %, par pas de 5 %. 100 % suit la taille du système.</string>

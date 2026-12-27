@@ -786,6 +786,24 @@
     <string name="st_language_app">Uygulama dili</string>
     <string name="st_language_sheet_desc">Bir dil seçin veya sistem dilini izleyin.</string>
     <string name="st_language_system">Sistem varsayılanı</string>
+    <string name="st_app_font">Uygulama yazı tipi</string>
+    <string name="st_app_font_desc">Uygulama arayüzü ve video oynatıcı için yazı tipi. Hemen uygulanır.</string>
+    <string name="st_app_font_default">Varsayılan (Noto Sans)</string>
+    <string name="st_app_font_custom_unavailable">Dosya kullanılamıyor</string>
+    <string name="st_app_font_family">Yazı tipi</string>
+    <string name="st_app_font_serif">Serif</string>
+    <string name="st_app_font_sans">Sans</string>
+    <string name="st_app_font_mono">Mono</string>
+    <string name="st_app_font_custom">Özel yazı tipi</string>
+    <string name="st_app_font_custom_active">Yerleşik yazı tipi yerine kullanılır</string>
+    <string name="st_app_font_custom_remove">Özel yazı tipini kaldır</string>
+    <string name="st_app_font_custom_none">Seçilmedi</string>
+    <string name="st_app_font_import_failed">Bu yazı tipi içe aktarılamadı. Bir TTF, OTF veya ZIP dosyası seçin</string>
+    <string name="st_app_font_search">Yazı tiplerinde ara</string>
+    <string name="st_app_font_search_empty">Yazı tipi bulunamadı</string>
+    <string name="st_app_font_archive_title">Arşivden yazı tipi seçin</string>
+    <string name="st_app_font_archive_desc">Arşiv birden fazla yazı tipi içeriyor. Kullanmak istediğinizi seçin.</string>
+    <string name="st_app_font_archive_cancel">İptal</string>
     <string name="st_theme">Tema</string>
     <string name="st_scale">Ölçek</string>
     <string name="st_scale_desc" formatted="false">Metin ve arayüz boyutu %50 ile %150 arasında, %5 adımlarla. %100 sistem boyutunu izler.</string>

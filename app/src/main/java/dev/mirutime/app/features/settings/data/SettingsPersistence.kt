@@ -40,6 +40,9 @@ internal fun canonicalTranslationLogProviders(values: Collection<String>): List<
 @Serializable
 data class PersistedSettings(
     val appLanguage: String = "system",
+    val appFontFamily: String = AppFontDefault,
+    val appCustomFontFile: String? = null,
+    val appCustomFontName: String? = null,
     val downloadKeepMangaCache: Boolean = true,
     val downloadPagesAfterView: Boolean = false,
     val videoVariantByBook: Map<String, String> = emptyMap(),
@@ -285,6 +288,13 @@ class SettingsStore(private val values: KeyValueStore) {
         val defaults = PersistedSettings()
         val loaded = PersistedSettings(
             appLanguage = values.getString(KEY_APP_LANGUAGE) ?: defaults.appLanguage,
+            appFontFamily = values.getString(KEY_APP_FONT_FAMILY)
+                ?.takeIf { it.isNotBlank() }
+                ?: defaults.appFontFamily,
+            appCustomFontFile = values.getString(KEY_APP_FONT_CUSTOM_FILE)
+                ?.takeIf { it.isNotBlank() },
+            appCustomFontName = values.getString(KEY_APP_FONT_CUSTOM_NAME)
+                ?.takeIf { it.isNotBlank() },
             downloadKeepMangaCache = values.getBoolean(KEY_DOWNLOAD_KEEP_MANGA_CACHE)
                 ?: defaults.downloadKeepMangaCache,
             downloadPagesAfterView = values.getBoolean(KEY_DOWNLOAD_PAGES_AFTER_VIEW)
@@ -497,6 +507,9 @@ class SettingsStore(private val values: KeyValueStore) {
         val written = values.put(
             mapOf(
                 KEY_APP_LANGUAGE to settings.appLanguage,
+                KEY_APP_FONT_FAMILY to settings.appFontFamily,
+                KEY_APP_FONT_CUSTOM_FILE to settings.appCustomFontFile.orEmpty(),
+                KEY_APP_FONT_CUSTOM_NAME to settings.appCustomFontName.orEmpty(),
                 KEY_DOWNLOAD_KEEP_MANGA_CACHE to settings.downloadKeepMangaCache,
                 KEY_DOWNLOAD_PAGES_AFTER_VIEW to settings.downloadPagesAfterView,
                 KEY_VIDEO_VARIANT_BY_BOOK to encodeVideoVariants(settings.videoVariantByBook),
@@ -610,6 +623,9 @@ class SettingsStore(private val values: KeyValueStore) {
         const val PREFS_NAME = "mirutime_settings"
 
         private const val KEY_APP_LANGUAGE = "APP_LANGUAGE_CODE"
+        private const val KEY_APP_FONT_FAMILY = "APP_FONT_FAMILY"
+        private const val KEY_APP_FONT_CUSTOM_FILE = "APP_FONT_CUSTOM_FILE"
+        private const val KEY_APP_FONT_CUSTOM_NAME = "APP_FONT_CUSTOM_NAME"
         private const val KEY_DOWNLOAD_KEEP_MANGA_CACHE = "DOWNLOAD_KEEP_MANGA_CACHE"
         private const val KEY_DOWNLOAD_PAGES_AFTER_VIEW = "DOWNLOAD_PAGES_AFTER_VIEW"
         private const val KEY_VIDEO_VARIANT_BY_BOOK = "VIDEO_VARIANT_BOOK_QUALITY_MAP"

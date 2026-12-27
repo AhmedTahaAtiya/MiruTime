@@ -18,6 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.exoplayer.ExoPlayer
 import dev.mirutime.app.MiruApp
 import dev.mirutime.app.design.loadThemePrefs
+import dev.mirutime.app.design.rememberAppFontResolution
 import dev.mirutime.app.features.reader.domain.ReadingSessionTracker
 import dev.mirutime.app.features.video.data.VideoSourceRepository
 import dev.mirutime.app.features.settings.data.AppLanguage
@@ -101,7 +102,8 @@ class VideoPlayerActivity : ComponentActivity() {
             ?: ThemeMode.Night
 
         setContent {
-            MiruTheme(mode = theme, locale = uiLocale()) {
+            val appFont = rememberAppFontResolution()
+            MiruTheme(mode = theme, locale = uiLocale(), fontFamily = appFont.fontFamily) {
                 VideoPlayerScreen(
                     repository = repository!!,
                     videoDownloads = app.videoDownloadManager,

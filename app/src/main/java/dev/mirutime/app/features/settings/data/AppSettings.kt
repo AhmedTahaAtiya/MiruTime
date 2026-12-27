@@ -56,6 +56,9 @@ typealias NovelTranslation = TranslationConfig
 @Serializable
 data class TranslationPair(val source: String, val target: String)
 
+// App font key "default" = the bundled Noto Sans (unchanged look).
+const val AppFontDefault = "default"
+
 // Storage buckets of Settings → Data. Sizes in bytes.
 enum class StorageBucket { Database, Images, NovelCache, NovelTranslations, MangaCache, MangaTranslations, OfflineVideo }
 
@@ -69,6 +72,13 @@ object AppSettings {
     // --- Appearance ---
     // APP_LANGUAGE_CODE / IS_FOLLOW_SYSTEM_LANGUAGE ("system" = follow).
     var appLanguage by mutableStateOf("system")
+    // APP_FONT_FAMILY: "default" = bundled Noto Sans, otherwise a catalog key.
+    // APP_FONT_CUSTOM_FILE: bare file name inside filesDir/reader/fonts (never an
+    // absolute path, so backup/restore stays portable across devices).
+    // APP_FONT_CUSTOM_NAME: display name for the settings row.
+    var appFontFamily by mutableStateOf(AppFontDefault)
+    var appCustomFontFile by mutableStateOf<String?>(null)
+    var appCustomFontName by mutableStateOf<String?>(null)
 
     // --- Downloads ---
     // DOWNLOAD_KEEP_MANGA_CACHE (keep the chapter and prefetch cache after
@@ -458,6 +468,9 @@ object AppSettings {
     // Compose-only state (selection sheets, scroll, ...) never enters the store.
     fun persistedSnapshot(): PersistedSettings = PersistedSettings(
         appLanguage = appLanguage,
+        appFontFamily = appFontFamily,
+        appCustomFontFile = appCustomFontFile,
+        appCustomFontName = appCustomFontName,
         downloadKeepMangaCache = downloadKeepMangaCache,
         downloadPagesAfterView = downloadPagesAfterView,
         videoVariantByBook = videoVariantByBook.toMap(),
@@ -570,6 +583,14 @@ object AppSettings {
     // from the store keep the current defaults.
     fun applyPersisted(settings: PersistedSettings) {
         appLanguage = settings.appLanguage
+        val customFile = settings.appCustomFontFile?.takeIf { it.isNotBlank() }
+        appFontFamily = settings.appFontFamily.takeIf { it.isNotBlank() } ?: AppFontDefault
+        appCustomFontFile = customFile
+        appCustomFontName = if (customFile == null) {
+            null
+        } else {
+            settings.appCustomFontName?.takeIf { it.isNotBlank() }
+        }
         downloadKeepMangaCache = settings.downloadKeepMangaCache
         downloadPagesAfterView = settings.downloadPagesAfterView
         videoVariantByBook.clear()

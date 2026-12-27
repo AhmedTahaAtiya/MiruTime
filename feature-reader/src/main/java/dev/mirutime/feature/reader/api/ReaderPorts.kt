@@ -201,8 +201,51 @@ private val EmptyMangaRevisions =
 interface ReaderAssetPort {
     data class StoredAsset(val path: String, val displayName: String)
 
+    /** One font file inside a picked ZIP archive. [key] is opaque to the UI. */
+    data class FontCandidate(
+        val key: String,
+        val displayName: String,
+        val fileName: String,
+        val relativeDirectory: String,
+    ) {
+        /** Secondary label: folder, or the disambiguated name for duplicate entries. */
+        fun subtitle(): String? {
+            val path = if (relativeDirectory.isBlank()) fileName else "$relativeDirectory/$fileName"
+            return when {
+                displayName != path -> displayName
+                relativeDirectory.isNotBlank() -> relativeDirectory
+                else -> null
+            }
+        }
+    }
+
+    sealed interface FontImportResult {
+        data class Imported(val asset: StoredAsset) : FontImportResult
+        data class Choice(val candidates: List<FontCandidate>) : FontImportResult
+        data object Failed : FontImportResult
+    }
+
     suspend fun importBackground(uri: android.net.Uri, previousPath: String? = null): StoredAsset?
+
+    /** Direct TTF/OTF import; kept for callers that do not need archive handling. */
     suspend fun importFont(uri: android.net.Uri, previousPath: String? = null): StoredAsset?
+
+    /**
+     * Direct TTF/OTF imports at once; a ZIP archive is inspected and either
+     * imports one unambiguous Regular font or returns the candidates to pick.
+     */
+    suspend fun prepareFontImport(
+        uri: android.net.Uri,
+        previousPath: String? = null,
+    ): FontImportResult
+
+    /** Imports the candidate selected from a previous [FontImportResult.Choice]. */
+    suspend fun importFontFromArchive(
+        uri: android.net.Uri,
+        candidateKey: String,
+        previousPath: String? = null,
+    ): StoredAsset?
+
     fun deleteBackground(path: String?)
     fun deleteFont(path: String?)
 }

@@ -1,6 +1,5 @@
 package dev.mirutime.feature.reader.ui
 
-import android.graphics.Typeface
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -97,7 +96,6 @@ import dev.mirutime.glossary.OffsetMap
 import dev.mirutime.glossary.RenderedTermRange
 import dev.mirutime.uikit.MiruRadius
 import coil3.compose.AsyncImage
-import java.io.File
 import kotlin.math.min
 
 @Composable
@@ -1568,40 +1566,4 @@ fun ReaderStyle.paragraphText(
     }
 
 private fun ReaderStyle.resolvedFontFamily(): FontFamily =
-    customFontPath?.let(::loadCustomFontFamily) ?: fontFamily.toFontFamily()
-
-private fun String.toFontFamily(): FontFamily = when (this) {
-    "sans", "sans-serif" -> FontFamily.SansSerif
-    "mono", "monospace" -> FontFamily.Monospace
-    "serif" -> FontFamily.Serif
-    else -> ReaderFontCatalog.systemName(this)?.let(::systemFontFamily) ?: FontFamily.Serif
-}
-
-// Typeface.create() silently returns the default face for an unknown family,
-// so a saved key that is not a system key falls back to Serif instead.
-private val systemFontCache = mutableMapOf<String, FontFamily>()
-
-private fun systemFontFamily(name: String): FontFamily = synchronized(systemFontCache) {
-    if (systemFontCache.size >= 8) systemFontCache.clear()
-    systemFontCache.getOrPut(name) {
-        FontFamily(Typeface.create(name, Typeface.NORMAL))
-    }
-}
-
-// Cache the loaded file font by path plus file stats: replacing the picked
-// font invalidates the entry, and an unreadable file falls back to the chosen
-// built-in family instead of crashing the reader.
-private val customFontCache = mutableMapOf<String, FontFamily?>()
-
-private fun loadCustomFontFamily(path: String): FontFamily? {
-    return synchronized(customFontCache) {
-        val file = File(path)
-        if (!file.isFile) return@synchronized null
-        val key = "${file.absolutePath}:${file.lastModified()}:${file.length()}"
-        if (customFontCache.containsKey(key)) return@synchronized customFontCache[key]
-        val family = runCatching { FontFamily(Typeface.createFromFile(file)) }.getOrNull()
-        if (customFontCache.size >= 8) customFontCache.clear()
-        customFontCache[key] = family
-        family
-    }
-}
+    ReaderFontCatalog.fontFamily(fontFamily, customFontPath)

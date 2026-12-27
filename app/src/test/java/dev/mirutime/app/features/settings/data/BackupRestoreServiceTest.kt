@@ -1191,6 +1191,38 @@ class BackupRestoreServiceTest {
     }
 
     @Test
+    fun `app font settings and custom font file restore into a fresh files dir`() {
+        val env = environment(maxTotalBytes = 8192)
+        val settings = PersistedSettings(
+            appFontFamily = "serif",
+            appCustomFontFile = "font-abc123-Inter.ttf",
+            appCustomFontName = "Inter",
+        )
+        val archive = archive(
+            settings = settings,
+            reader = ReaderBackupPrefs(),
+            readerAssets = listOf(
+                ManifestReaderAsset(
+                    "reader/assets/fonts/font-abc123-Inter.ttf",
+                    "restored-font".encodeToByteArray(),
+                ),
+            ),
+        )
+
+        val result = env.service.restoreNow(archive.inputStream())
+
+        assertTrue(result.error, result.applied)
+        val loaded = env.settingsStore.load()
+        assertEquals("serif", loaded.appFontFamily)
+        assertEquals("font-abc123-Inter.ttf", loaded.appCustomFontFile)
+        assertEquals("Inter", loaded.appCustomFontName)
+        val restored = dev.mirutime.app.design.appFontFile(env.filesDir, loaded.appCustomFontFile)
+        assertTrue(restored != null && restored.isFile)
+        assertEquals("restored-font", restored!!.readText())
+        assertEquals(File(env.filesDir, "reader/fonts/font-abc123-Inter.ttf").canonicalFile, restored)
+    }
+
+    @Test
     fun `legacy backup without reader keeps current reader preferences`() {
         val env = environment()
         val current = ReaderBackupPrefs(readerConfig = mapOf("mode" to "Feed"))

@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -1107,8 +1108,13 @@ fun MiruTheme(
     // Numbers inside the theme must use the interface language, not the device
     // one, so the host passes its chosen locale down.
     locale: Locale = Locale.getDefault(),
+    // Null inherits the enclosing theme family (nested previews/sheets); the
+    // top-level default comes from LocalMiruFontFamily (Noto Sans).
+    fontFamily: FontFamily? = null,
     content: @Composable () -> Unit,
 ) {
+    val resolvedFontFamily = fontFamily ?: LocalMiruFontFamily.current
+    val typography = remember(resolvedFontFamily) { miruTypography(resolvedFontFamily) }
     val bgSource = (background as? ThemeBackground.Image)?.source
     // Palette rides the same source: image colors re-tint Custom (Night
     // fallback while loading or on bad swatches — never a crash).
@@ -1120,10 +1126,11 @@ fun MiruTheme(
         LocalMiruExtraColors provides colors.extra,
         LocalMiruOnImage provides (bgBitmap != null),
         LocalMiruLocale provides locale,
+        LocalMiruFontFamily provides resolvedFontFamily,
     ) {
         MaterialTheme(
             colorScheme = colors.scheme,
-            typography = MiruTypography,
+            typography = typography,
             shapes = MiruShapes,
         ) {
             // One stable wrapper for the lifetime of this theme: switching

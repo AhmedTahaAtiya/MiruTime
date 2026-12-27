@@ -101,7 +101,7 @@ fun MiruBookCard(
     val density = LocalDensity.current
     val fontScale = density.fontScale.coerceIn(1f, 2f)
     val splitWidth = SplitProgressWidth * fontScale
-    val titleSlot = with(density) { (MiruCardType.Title.lineHeight * 2).toDp() } + 4.dp
+    val titleSlot = with(density) { (MiruCardTypeRaw.Title.lineHeight * 2).toDp() } + 4.dp
     if (preset == MiruCardPreset.List) {
         ListCard(
             title = title,

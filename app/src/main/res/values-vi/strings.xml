@@ -775,6 +775,24 @@
     <string name="st_language_app">Ngôn ngữ ứng dụng</string>
     <string name="st_language_sheet_desc">Chọn một ngôn ngữ hoặc theo hệ thống.</string>
     <string name="st_language_system">Mặc định hệ thống</string>
+    <string name="st_app_font">Phông ứng dụng</string>
+    <string name="st_app_font_desc">Phông cho giao diện ứng dụng và trình phát video. Áp dụng ngay.</string>
+    <string name="st_app_font_default">Mặc định (Noto Sans)</string>
+    <string name="st_app_font_custom_unavailable">Tệp không khả dụng</string>
+    <string name="st_app_font_family">Phông chữ</string>
+    <string name="st_app_font_serif">Serif</string>
+    <string name="st_app_font_sans">Sans</string>
+    <string name="st_app_font_mono">Mono</string>
+    <string name="st_app_font_custom">Phông tùy chỉnh</string>
+    <string name="st_app_font_custom_active">Dùng thay cho phông có sẵn</string>
+    <string name="st_app_font_custom_remove">Xóa phông tùy chỉnh</string>
+    <string name="st_app_font_custom_none">Chưa chọn</string>
+    <string name="st_app_font_import_failed">Không nhập được phông này. Chọn tệp TTF, OTF hoặc ZIP</string>
+    <string name="st_app_font_search">Tìm phông chữ</string>
+    <string name="st_app_font_search_empty">Không tìm thấy phông chữ</string>
+    <string name="st_app_font_archive_title">Chọn phông từ tệp nén</string>
+    <string name="st_app_font_archive_desc">Tệp nén có nhiều phông. Chọn phông muốn dùng.</string>
+    <string name="st_app_font_archive_cancel">Hủy</string>
     <string name="st_theme">Chủ đề</string>
     <string name="st_scale">Tỉ lệ</string>
     <string name="st_scale_desc" formatted="false">Cỡ chữ và giao diện từ 50% đến 150%, theo bước 5%. 100% theo cỡ hệ thống.</string>

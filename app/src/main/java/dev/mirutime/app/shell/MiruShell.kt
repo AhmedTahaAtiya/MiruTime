@@ -823,6 +823,7 @@ fun MiruShell(
                     bgLibrary = bgLibrary,
                     onCustomBg = onCustomBg,
                     onRemoveBg = onRemoveBg,
+                    assets = readerGraph.assets,
                 )
             }
             composable(SettingsRoutes.Library) { LibrarySettingsScreen(contentPadding = padding) }

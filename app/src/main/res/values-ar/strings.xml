@@ -829,6 +829,24 @@
     <string name="st_language_app">لغة التطبيق</string>
     <string name="st_language_sheet_desc">اختر لغة أو اتبع لغة النظام.</string>
     <string name="st_language_system">افتراضي النظام</string>
+    <string name="st_app_font">خط التطبيق</string>
+    <string name="st_app_font_desc">خط واجهة التطبيق ومشغل الفيديو. يُطبّق فورًا.</string>
+    <string name="st_app_font_default">الافتراضي (Noto Sans)</string>
+    <string name="st_app_font_custom_unavailable">الملف غير متاح</string>
+    <string name="st_app_font_family">الخط</string>
+    <string name="st_app_font_serif">بحواف</string>
+    <string name="st_app_font_sans">بلا حواف</string>
+    <string name="st_app_font_mono">ثابت العرض</string>
+    <string name="st_app_font_custom">خط مخصص</string>
+    <string name="st_app_font_custom_active">يُستخدم بدل الخط المدمج</string>
+    <string name="st_app_font_custom_remove">إزالة الخط المخصص</string>
+    <string name="st_app_font_custom_none">غير محدد</string>
+    <string name="st_app_font_import_failed">تعذّر استيراد هذا الخط. اختر ملف TTF أو OTF أو ZIP</string>
+    <string name="st_app_font_search">بحث في الخطوط</string>
+    <string name="st_app_font_search_empty">لم يتم العثور على خطوط</string>
+    <string name="st_app_font_archive_title">اختر خطًا من الأرشيف</string>
+    <string name="st_app_font_archive_desc">يحتوي الأرشيف على عدة خطوط. اختر الخط الذي تريد استخدامه.</string>
+    <string name="st_app_font_archive_cancel">إلغاء</string>
     <string name="st_theme">السمة</string>
     <string name="st_scale">المقياس</string>
     <string name="st_scale_desc" formatted="false">حجم النص والواجهة من 50% إلى 150% بخطوات 5%. يتبع 100% حجم النظام.</string>

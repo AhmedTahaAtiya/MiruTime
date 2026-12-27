@@ -817,6 +817,24 @@
     <string name="st_language_app">Язык приложения</string>
     <string name="st_language_sheet_desc">Выберите язык или следуйте языку системы.</string>
     <string name="st_language_system">Как в системе</string>
+    <string name="st_app_font">Шрифт приложения</string>
+    <string name="st_app_font_desc">Шрифт интерфейса приложения и видеоплеера. Применяется сразу.</string>
+    <string name="st_app_font_default">По умолчанию (Noto Sans)</string>
+    <string name="st_app_font_custom_unavailable">Файл недоступен</string>
+    <string name="st_app_font_family">Шрифт</string>
+    <string name="st_app_font_serif">С засечками</string>
+    <string name="st_app_font_sans">Без засечек</string>
+    <string name="st_app_font_mono">Моноширинный</string>
+    <string name="st_app_font_custom">Свой шрифт</string>
+    <string name="st_app_font_custom_active">Используется вместо встроенного шрифта</string>
+    <string name="st_app_font_custom_remove">Убрать свой шрифт</string>
+    <string name="st_app_font_custom_none">Не выбран</string>
+    <string name="st_app_font_import_failed">Не удалось импортировать шрифт. Выберите файл TTF, OTF или ZIP</string>
+    <string name="st_app_font_search">Поиск шрифтов</string>
+    <string name="st_app_font_search_empty">Шрифты не найдены</string>
+    <string name="st_app_font_archive_title">Выберите шрифт из архива</string>
+    <string name="st_app_font_archive_desc">В архиве несколько шрифтов. Выберите нужный.</string>
+    <string name="st_app_font_archive_cancel">Отмена</string>
     <string name="st_theme">Тема</string>
     <string name="st_scale">Масштаб</string>
     <string name="st_scale_desc" formatted="false">Размер текста и интерфейса от 50% до 150% с шагом 5%. 100% — системный размер.</string>

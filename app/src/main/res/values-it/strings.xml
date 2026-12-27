@@ -797,6 +797,24 @@
     <string name="st_language_app">Lingua dell\'app</string>
     <string name="st_language_sheet_desc">Scegli una lingua o segui quella di sistema.</string>
     <string name="st_language_system">Predefinita di sistema</string>
+    <string name="st_app_font">Font dell\'app</string>
+    <string name="st_app_font_desc">Font dell\'interfaccia e del lettore video. Si applica subito.</string>
+    <string name="st_app_font_default">Predefinito (Noto Sans)</string>
+    <string name="st_app_font_custom_unavailable">File non disponibile</string>
+    <string name="st_app_font_family">Font</string>
+    <string name="st_app_font_serif">Serif</string>
+    <string name="st_app_font_sans">Sans</string>
+    <string name="st_app_font_mono">Mono</string>
+    <string name="st_app_font_custom">Font personalizzato</string>
+    <string name="st_app_font_custom_active">Usato al posto del font integrato</string>
+    <string name="st_app_font_custom_remove">Rimuovi font personalizzato</string>
+    <string name="st_app_font_custom_none">Non selezionato</string>
+    <string name="st_app_font_import_failed">Impossibile importare questo font. Scegli un file TTF, OTF o ZIP</string>
+    <string name="st_app_font_search">Cerca font</string>
+    <string name="st_app_font_search_empty">Nessun font trovato</string>
+    <string name="st_app_font_archive_title">Scegli un font dall\'archivio</string>
+    <string name="st_app_font_archive_desc">L\'archivio contiene più font. Scegli quello da usare.</string>
+    <string name="st_app_font_archive_cancel">Annulla</string>
     <string name="st_theme">Tema</string>
     <string name="st_scale">Scala</string>
     <string name="st_scale_desc" formatted="false">Dimensione di testo e interfaccia: 50–150%. Passi del 5%. 100%: dimensione di sistema.</string>
