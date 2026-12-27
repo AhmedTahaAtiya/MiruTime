@@ -686,6 +686,20 @@
     <string name="finder_pin_failed">Impossible d\'enregistrer l\'épingle. Réessayez.</string>
     <string name="finder_plugin_base_url">URL de base</string>
     <string name="finder_plugin_base_url_hint">Modifiez-la quand le site change d\'adresse. L\'adresse de l\'API suit, sauf si l\'extension définit la sienne.</string>
+    <string name="finder_plugin_download_delay">Délai de téléchargement</string>
+    <string name="finder_plugin_download_delay_custom">Délai personnalisé</string>
+    <string name="finder_plugin_delay_same_as_global_fmt">Comme global — %1$s</string>
+    <string name="st_percent_fmt">%1$d%%</string>
+    <string name="st_network_jitter">Variation du délai (jitter)</string>
+    <string name="st_network_jitter_desc" formatted="false">Ajoute jusqu\'à 50 % de variation aléatoire aux délais de téléchargement et de pages. 0 % la désactive.</string>
+    <string name="finder_plugin_jitter">Variation du délai de téléchargement</string>
+    <string name="finder_plugin_jitter_custom">Variation personnalisée</string>
+    <string name="finder_plugin_jitter_same_as_global_fmt">Comme global — %1$s</string>
+    <string name="finder_plugin_jitter_hint">S\'applique uniquement au délai de téléchargement de cette extension. Le délai d\'ouverture d\'un chapitre est toujours exact.</string>
+    <string name="finder_plugin_download_delay_hint">Entre les chapitres lors du téléchargement. Les pages de manga et images utilisent toujours le délai global des pages. Cette pause s\'ajoute au délai propre de l\'extension (p. ex. le délai de chapitre WTR-Lab).</string>
+    <string name="finder_plugin_chapter_open_delay">Délai d\'ouverture du chapitre</string>
+    <string name="finder_plugin_chapter_open_delay_slider">Délai avant récupération</string>
+    <string name="finder_plugin_chapter_open_delay_hint">Pause avant une récupération réseau de chapitre. Les chapitres en cache et téléchargés n\'attendent pas.</string>
     <string name="finder_action_failed_fmt">Impossible de terminer : %1$s</string>
     <string name="finder_plugin_saved">Paramètres de l\'extension enregistrés</string>
     <string name="finder_plugin_restarted_fmt">%1$s redémarré</string>

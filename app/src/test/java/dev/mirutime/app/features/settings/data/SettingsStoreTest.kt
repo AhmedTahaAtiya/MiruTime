@@ -821,6 +821,209 @@ class SettingsStoreTest {
         }
     }
 
+    @Test
+    fun `plugin delays default to empty`() {
+        val loaded = SettingsStore(InMemoryKeyValueStore()).load()
+
+        assertTrue(loaded.downloadDelayBySource.isEmpty())
+        assertTrue(loaded.chapterOpenDelayBySource.isEmpty())
+    }
+
+    @Test
+    fun `plugin delays round trip including an explicit zero`() {
+        val values = InMemoryKeyValueStore()
+        val settings = PersistedSettings(
+            downloadDelayBySource = mapOf("wtr-lab" to 0, "other:source" to 4_000),
+            chapterOpenDelayBySource = mapOf("wtr-lab" to 1_500),
+        )
+
+        SettingsStore(values).save(settings)
+        val loaded = SettingsStore(values).load()
+
+        assertEquals(settings, loaded)
+        assertEquals(0, loaded.downloadDelayBySource["wtr-lab"])
+        assertEquals(4_000, loaded.downloadDelayBySource["other:source"])
+        assertEquals(1_500, loaded.chapterOpenDelayBySource["wtr-lab"])
+    }
+
+    @Test
+    fun `plugin delays clamp on load and drop blank or malformed entries`() {
+        val values = InMemoryKeyValueStore()
+        values.put(
+            mapOf(
+                "DOWNLOAD_DELAY_BY_SOURCE" to SettingsStore.encodeRecords(
+                    listOf(
+                        listOf("a", "-100"),
+                        listOf("b", "99999"),
+                        listOf("", "500"),
+                        listOf("c", "not-a-number"),
+                    ),
+                ),
+                "CHAPTER_OPEN_DELAY_BY_SOURCE" to SettingsStore.encodeRecords(
+                    listOf(listOf("a", "25000")),
+                ),
+            ),
+        )
+
+        val loaded = SettingsStore(values).load()
+
+        assertEquals(mapOf("a" to 0, "b" to MaxPluginDelayMs), loaded.downloadDelayBySource)
+        assertEquals(mapOf("a" to MaxPluginDelayMs), loaded.chapterOpenDelayBySource)
+    }
+
+    @Test
+    fun `per plugin delay helpers clamp and clear overrides`() {
+        val previous = AppSettings.persistedSnapshot()
+        try {
+            AppSettings.applyPersisted(PersistedSettings())
+            AppSettings.setDownloadDelayOverrideMs("wtr", 0)
+            assertEquals(0, AppSettings.downloadDelayOverrideMs("wtr"))
+            AppSettings.setDownloadDelayOverrideMs("wtr", 99_999)
+            assertEquals(MaxPluginDelayMs, AppSettings.downloadDelayOverrideMs("wtr"))
+            AppSettings.setDownloadDelayOverrideMs("wtr", -1)
+            assertEquals(0, AppSettings.downloadDelayOverrideMs("wtr"))
+            AppSettings.clearDownloadDelayOverride("wtr")
+            assertNull(AppSettings.downloadDelayOverrideMs("wtr"))
+
+            AppSettings.setChapterOpenDelayMs("wtr", 0)
+            assertTrue(AppSettings.chapterOpenDelayBySource.isEmpty())
+            AppSettings.setChapterOpenDelayMs("wtr", 2_000)
+            assertEquals(2_000, AppSettings.chapterOpenDelayMs("wtr"))
+            AppSettings.setChapterOpenDelayMs("wtr", 50_000)
+            assertEquals(MaxPluginDelayMs, AppSettings.chapterOpenDelayMs("wtr"))
+            assertEquals(0, AppSettings.chapterOpenDelayMs("unknown"))
+
+            AppSettings.applyPersisted(
+                PersistedSettings(
+                    downloadDelayBySource = mapOf("wtr" to -5, "x" to 50_000),
+                    chapterOpenDelayBySource = mapOf("wtr" to 50_000),
+                ),
+            )
+            assertEquals(
+                mapOf("wtr" to 0, "x" to MaxPluginDelayMs),
+                AppSettings.downloadDelayBySource.toMap(),
+            )
+            assertEquals(
+                mapOf("wtr" to MaxPluginDelayMs),
+                AppSettings.chapterOpenDelayBySource.toMap(),
+            )
+            assertEquals(
+                AppSettings.downloadDelayBySource.toMap(),
+                AppSettings.persistedSnapshot().downloadDelayBySource,
+            )
+        } finally {
+            AppSettings.applyPersisted(previous)
+        }
+    }
+
+    @Test
+    fun `jitter defaults to 25 percent and round trips including explicit zero`() {
+        val defaults = SettingsStore(InMemoryKeyValueStore()).load()
+        assertEquals(DefaultDelayJitterPercent, defaults.delayJitterPercent)
+        assertTrue(defaults.downloadJitterBySource.isEmpty())
+
+        val values = InMemoryKeyValueStore()
+        val settings = PersistedSettings(
+            delayJitterPercent = 40,
+            downloadJitterBySource = mapOf("wtr-lab" to 0, "other:source" to 50),
+        )
+        SettingsStore(values).save(settings)
+        val loaded = SettingsStore(values).load()
+
+        assertEquals(settings, loaded)
+        assertEquals(40, loaded.delayJitterPercent)
+        assertEquals(0, loaded.downloadJitterBySource["wtr-lab"])
+        assertEquals(50, loaded.downloadJitterBySource["other:source"])
+    }
+
+    @Test
+    fun `jitter settings clamp on load and drop blank or malformed entries`() {
+        val values = InMemoryKeyValueStore()
+        values.put(
+            mapOf(
+                "DELAY_JITTER_PERCENT" to 999,
+                "DOWNLOAD_JITTER_BY_SOURCE" to SettingsStore.encodeRecords(
+                    listOf(
+                        listOf("a", "-5"),
+                        listOf("b", "999"),
+                        listOf("", "10"),
+                        listOf("c", "not-a-number"),
+                    ),
+                ),
+            ),
+        )
+
+        val loaded = SettingsStore(values).load()
+
+        assertEquals(MaxDelayJitterPercent, loaded.delayJitterPercent)
+        assertEquals(mapOf("a" to 0, "b" to MaxDelayJitterPercent), loaded.downloadJitterBySource)
+    }
+
+    @Test
+    fun `per plugin jitter helpers clamp, inherit and clear overrides`() {
+        val previous = AppSettings.persistedSnapshot()
+        try {
+            AppSettings.applyPersisted(PersistedSettings())
+            assertEquals(DefaultDelayJitterPercent, AppSettings.delayJitterPercent)
+            assertEquals(
+                DefaultDelayJitterPercent,
+                AppSettings.downloadJitterPercentFor("wtr"),
+            )
+
+            AppSettings.setDownloadJitterOverridePercent("wtr", 0)
+            assertEquals(0, AppSettings.downloadJitterOverridePercent("wtr"))
+            assertEquals(0, AppSettings.downloadJitterPercentFor("wtr"))
+            AppSettings.setDownloadJitterOverridePercent("wtr", 999)
+            assertEquals(MaxDelayJitterPercent, AppSettings.downloadJitterOverridePercent("wtr"))
+            AppSettings.setDownloadJitterOverridePercent("wtr", -1)
+            assertEquals(0, AppSettings.downloadJitterOverridePercent("wtr"))
+            AppSettings.clearDownloadJitterOverride("wtr")
+            assertNull(AppSettings.downloadJitterOverridePercent("wtr"))
+            assertEquals(
+                DefaultDelayJitterPercent,
+                AppSettings.downloadJitterPercentFor("wtr"),
+            )
+
+            AppSettings.applyPersisted(
+                PersistedSettings(
+                    delayJitterPercent = 999,
+                    downloadJitterBySource = mapOf("x" to 0, "y" to -5, "z" to 80),
+                ),
+            )
+            assertEquals(MaxDelayJitterPercent, AppSettings.delayJitterPercent)
+            assertEquals(
+                mapOf("x" to 0, "y" to 0, "z" to MaxDelayJitterPercent),
+                AppSettings.downloadJitterBySource.toMap(),
+            )
+            assertEquals(
+                AppSettings.downloadJitterBySource.toMap(),
+                AppSettings.persistedSnapshot().downloadJitterBySource,
+            )
+        } finally {
+            AppSettings.applyPersisted(previous)
+        }
+    }
+
+    @Test
+    fun `applyPersisted drops zero chapter open delays but keeps explicit zero download overrides`() {
+        val previous = AppSettings.persistedSnapshot()
+        try {
+            AppSettings.applyPersisted(
+                PersistedSettings(
+                    downloadDelayBySource = mapOf("x" to 0),
+                    chapterOpenDelayBySource = mapOf("x" to 0, "y" to 700),
+                ),
+            )
+
+            assertEquals(mapOf("x" to 0), AppSettings.downloadDelayBySource.toMap())
+            assertEquals(mapOf("y" to 700), AppSettings.chapterOpenDelayBySource.toMap())
+            assertFalse("x" in AppSettings.persistedSnapshot().chapterOpenDelayBySource)
+            assertEquals(0, AppSettings.persistedSnapshot().downloadDelayBySource["x"])
+        } finally {
+            AppSettings.applyPersisted(previous)
+        }
+    }
+
     private class InMemoryKeyValueStore(
         private val failWrites: Boolean = false,
     ) : KeyValueStore {

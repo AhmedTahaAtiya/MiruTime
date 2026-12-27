@@ -692,6 +692,20 @@
     <string name="finder_pin_failed">Couldn\'t save the pin. Try again.</string>
     <string name="finder_plugin_base_url">Base URL</string>
     <string name="finder_plugin_base_url_hint">Change it when the site moves to a new address. The API address follows it unless the plugin sets its own.</string>
+    <string name="finder_plugin_download_delay">Download delay</string>
+    <string name="finder_plugin_download_delay_custom">Custom delay</string>
+    <string name="finder_plugin_delay_same_as_global_fmt">Same as global — %1$s</string>
+    <string name="st_percent_fmt">%1$d%%</string>
+    <string name="st_network_jitter">Delay jitter</string>
+    <string name="st_network_jitter_desc" formatted="false">Adds up to 50% random spread to download and page delays. 0% disables it.</string>
+    <string name="finder_plugin_jitter">Download delay jitter</string>
+    <string name="finder_plugin_jitter_custom">Custom jitter</string>
+    <string name="finder_plugin_jitter_same_as_global_fmt">Same as global — %1$s</string>
+    <string name="finder_plugin_jitter_hint">Applies only to this plugin\'s download delay. Chapter open delay is always exact.</string>
+    <string name="finder_plugin_download_delay_hint">Between chapters while downloading. Manga pages and images still use the global page delay. This pause is added on top of the plugin\'s own delay (e.g. WTR-Lab chapter delay).</string>
+    <string name="finder_plugin_chapter_open_delay">Chapter open delay</string>
+    <string name="finder_plugin_chapter_open_delay_slider">Delay before fetch</string>
+    <string name="finder_plugin_chapter_open_delay_hint">Pause before a network chapter fetch. Cached and downloaded chapters don\'t wait.</string>
     <string name="finder_action_failed_fmt">Couldn\'t finish: %1$s</string>
     <string name="finder_plugin_restarted_fmt">%1$s restarted</string>
     <string name="finder_plugin_saved">Plugin settings saved</string>

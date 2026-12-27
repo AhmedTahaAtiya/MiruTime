@@ -323,14 +323,65 @@ object AppSettings {
 
     // --- Network ---
     // SCRAPER_USER_AGENT ("" = default), CLOUDFLARE_BYPASS_ENABLED,
-    // MASS_ADD_DELAY_MS, DOWNLOAD_DELAY_MS, DOWNLOAD_PAGE_DELAY_MS. WTR-Lab's options
-    // (wtrlab_mode / wtrlab_chapter_delay) are the plugin's own schema and live
-    // in lua_preferences, never in app prefs.
+    // MASS_ADD_DELAY_MS, DOWNLOAD_DELAY_MS, DOWNLOAD_PAGE_DELAY_MS,
+    // DELAY_JITTER_PERCENT, plus the per-plugin overrides below. WTR-Lab's
+    // options (wtrlab_mode / wtrlab_chapter_delay) are the plugin's own schema
+    // and live in lua_preferences, never in app prefs.
     var userAgent by mutableStateOf("")
     var cloudflareBypass by mutableStateOf(true)
     var massAddDelayMs by mutableIntStateOf(2000)
     var downloadDelayMs by mutableIntStateOf(2000)
     var downloadPageDelayMs by mutableIntStateOf(250)
+    // DELAY_JITTER_PERCENT: additive spread 0..50% for download/page delays.
+    // Chapter open delay is always exact.
+    var delayJitterPercent by mutableIntStateOf(DefaultDelayJitterPercent)
+    // DOWNLOAD_DELAY_BY_SOURCE: key = sourceId. Missing = inherit the global
+    // downloadDelayMs; 0 = explicitly off even when the global one is on.
+    val downloadDelayBySource = mutableStateMapOf<String, Int>()
+    // CHAPTER_OPEN_DELAY_BY_SOURCE: pause before the network chapter fetch.
+    // Missing or 0 = no pause.
+    val chapterOpenDelayBySource = mutableStateMapOf<String, Int>()
+    // DOWNLOAD_JITTER_BY_SOURCE: key = sourceId. Missing = inherit the global
+    // jitter; 0 = explicitly no spread for this plugin's download delay.
+    val downloadJitterBySource = mutableStateMapOf<String, Int>()
+
+    fun downloadDelayOverrideMs(sourceId: String): Int? = downloadDelayBySource[sourceId]
+
+    fun setDownloadDelayOverrideMs(sourceId: String, delayMs: Int) {
+        if (sourceId.isBlank()) return
+        downloadDelayBySource[sourceId] = delayMs.coerceIn(0, MaxPluginDelayMs)
+    }
+
+    fun clearDownloadDelayOverride(sourceId: String) {
+        downloadDelayBySource.remove(sourceId)
+    }
+
+    fun chapterOpenDelayMs(sourceId: String): Int = chapterOpenDelayBySource[sourceId] ?: 0
+
+    fun setChapterOpenDelayMs(sourceId: String, delayMs: Int) {
+        if (sourceId.isBlank()) return
+        val clamped = delayMs.coerceIn(0, MaxPluginDelayMs)
+        if (clamped == 0) {
+            chapterOpenDelayBySource.remove(sourceId)
+        } else {
+            chapterOpenDelayBySource[sourceId] = clamped
+        }
+    }
+
+    fun downloadJitterOverridePercent(sourceId: String): Int? =
+        downloadJitterBySource[sourceId]
+
+    fun setDownloadJitterOverridePercent(sourceId: String, percent: Int) {
+        if (sourceId.isBlank()) return
+        downloadJitterBySource[sourceId] = percent.coerceIn(0, MaxDelayJitterPercent)
+    }
+
+    fun clearDownloadJitterOverride(sourceId: String) {
+        downloadJitterBySource.remove(sourceId)
+    }
+
+    fun downloadJitterPercentFor(sourceId: String): Int =
+        downloadJitterBySource[sourceId] ?: delayJitterPercent
 
     // --- Backup (BACKUP_AUTO_*, EXPORT_DIRECTORY_URI) ---
     var autoBackup by mutableStateOf(false)
@@ -556,6 +607,10 @@ object AppSettings {
         massAddDelayMs = massAddDelayMs,
         downloadDelayMs = downloadDelayMs,
         downloadPageDelayMs = downloadPageDelayMs,
+        downloadDelayBySource = downloadDelayBySource.toMap(),
+        chapterOpenDelayBySource = chapterOpenDelayBySource.toMap(),
+        delayJitterPercent = delayJitterPercent,
+        downloadJitterBySource = downloadJitterBySource.toMap(),
         autoBackup = autoBackup,
         backupDirectory = backupDirectory,
         backupMaxCount = backupMaxCount,
@@ -701,6 +756,26 @@ object AppSettings {
         massAddDelayMs = settings.massAddDelayMs
         downloadDelayMs = settings.downloadDelayMs
         downloadPageDelayMs = settings.downloadPageDelayMs
+        downloadDelayBySource.clear()
+        settings.downloadDelayBySource.forEach { (sourceId, delayMs) ->
+            if (sourceId.isNotBlank()) {
+                downloadDelayBySource[sourceId] = delayMs.coerceIn(0, MaxPluginDelayMs)
+            }
+        }
+        chapterOpenDelayBySource.clear()
+        settings.chapterOpenDelayBySource.forEach { (sourceId, delayMs) ->
+            val clamped = delayMs.coerceIn(0, MaxPluginDelayMs)
+            if (sourceId.isNotBlank() && clamped > 0) {
+                chapterOpenDelayBySource[sourceId] = clamped
+            }
+        }
+        delayJitterPercent = settings.delayJitterPercent.coerceIn(0, MaxDelayJitterPercent)
+        downloadJitterBySource.clear()
+        settings.downloadJitterBySource.forEach { (sourceId, percent) ->
+            if (sourceId.isNotBlank()) {
+                downloadJitterBySource[sourceId] = percent.coerceIn(0, MaxDelayJitterPercent)
+            }
+        }
         autoBackup = settings.autoBackup
         backupDirectory = settings.backupDirectory
         backupMaxCount = settings.backupMaxCount

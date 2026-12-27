@@ -994,7 +994,8 @@ class BackupRestoreServiceTest {
 
     @Test
     fun `recovery restores covers when the journal was never written`() = runBlocking {
-        val env = environment()
+        // The settings JSON counts against the archive budget; give the fixture room.
+        val env = environment(maxTotalBytes = 8192)
         val archive = archive(
             files = listOf(
                 fileEntry("files/covers/1/cover", "stored-cover", kind = "cover", bookId = 1),
@@ -1008,6 +1009,7 @@ class BackupRestoreServiceTest {
             importDatabase = { _, _, _, _, _ -> LibraryImportReport(bookIdMap = mapOf(1L to 7L)) },
             journalExists = { true },
             restoreBookIdMap = { _, _ -> mapOf(1L to 7L) },
+            maxTotalBytes = 8192,
         )
 
         val result = env.service.recoverInterruptedRestore()
@@ -1042,7 +1044,8 @@ class BackupRestoreServiceTest {
 
     @Test
     fun `restore works when image files are not included`() {
-        val env = environment()
+        // The settings JSON counts against the archive budget; give the fixture room.
+        val env = environment(maxTotalBytes = 8192)
         val archive = archive(
             imagesIncluded = false,
             files = listOf(
@@ -1071,6 +1074,9 @@ class BackupRestoreServiceTest {
                 LibraryImportReport(bookIdMap = mapOf(1L to 1L))
             },
             reloadPlugins = { reloads++ },
+            // The default narrow budget is mostly consumed by the settings
+            // JSON; this test only needs room for its three plugin files.
+            maxTotalBytes = 8192,
         )
         val archive = archive(
             plugins = listOf(

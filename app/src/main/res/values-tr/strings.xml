@@ -675,6 +675,20 @@
     <string name="finder_pin_failed">Sabitleme kaydedilemedi. Yeniden deneyin.</string>
     <string name="finder_plugin_base_url">Temel URL</string>
     <string name="finder_plugin_base_url_hint">Site yeni bir adrese taşındığında değiştirin. Eklenti kendi adresini belirtmedikçe API adresi bunu izler.</string>
+    <string name="finder_plugin_download_delay">İndirme gecikmesi</string>
+    <string name="finder_plugin_download_delay_custom">Özel gecikme</string>
+    <string name="finder_plugin_delay_same_as_global_fmt">Genel ile aynı — %1$s</string>
+    <string name="st_percent_fmt">%1$d%%</string>
+    <string name="st_network_jitter">Gecikme sapması (jitter)</string>
+    <string name="st_network_jitter_desc" formatted="false">İndirme ve sayfa gecikmelerine %50\'ye kadar rastgele sapma ekler. %0 bunu kapatır.</string>
+    <string name="finder_plugin_jitter">İndirme gecikmesi sapması</string>
+    <string name="finder_plugin_jitter_custom">Özel sapma</string>
+    <string name="finder_plugin_jitter_same_as_global_fmt">Genel ile aynı — %1$s</string>
+    <string name="finder_plugin_jitter_hint">Yalnızca bu eklentinin indirme gecikmesine uygulanır. Bölüm açma gecikmesi her zaman tamdır.</string>
+    <string name="finder_plugin_download_delay_hint">İndirirken bölümler arasında. Manga sayfaları ve görseller hâlâ genel sayfa gecikmesini kullanır. Bu duraklama eklentinin kendi gecikmesine eklenir (ör. WTR-Lab bölüm gecikmesi).</string>
+    <string name="finder_plugin_chapter_open_delay">Bölüm açma gecikmesi</string>
+    <string name="finder_plugin_chapter_open_delay_slider">Getirmeden önceki gecikme</string>
+    <string name="finder_plugin_chapter_open_delay_hint">Ağdan bölüm getirmeden önce duraklama. Önbellekteki ve indirilen bölümler beklemez.</string>
     <string name="finder_action_failed_fmt">Tamamlanamadı: %1$s</string>
     <string name="finder_plugin_saved">Eklenti ayarları kaydedildi</string>
     <string name="finder_plugin_restarted_fmt">%1$s yeniden başlatıldı</string>

@@ -686,6 +686,20 @@
     <string name="finder_pin_failed">Impossibile salvare il fissaggio. Riprova.</string>
     <string name="finder_plugin_base_url">URL di base</string>
     <string name="finder_plugin_base_url_hint">Cambialo quando il sito si sposta. L\'indirizzo dell\'API lo segue, a meno che l\'estensione non ne imposti uno proprio.</string>
+    <string name="finder_plugin_download_delay">Ritardo di download</string>
+    <string name="finder_plugin_download_delay_custom">Ritardo personalizzato</string>
+    <string name="finder_plugin_delay_same_as_global_fmt">Come globale — %1$s</string>
+    <string name="st_percent_fmt">%1$d%%</string>
+    <string name="st_network_jitter">Jitter del ritardo</string>
+    <string name="st_network_jitter_desc" formatted="false">Aggiunge fino al 50% di variazione casuale ai ritardi di download e pagine. Lo 0% lo disattiva.</string>
+    <string name="finder_plugin_jitter">Jitter del ritardo di download</string>
+    <string name="finder_plugin_jitter_custom">Jitter personalizzato</string>
+    <string name="finder_plugin_jitter_same_as_global_fmt">Come globale — %1$s</string>
+    <string name="finder_plugin_jitter_hint">Si applica solo al ritardo di download di questa estensione. Il ritardo di apertura capitolo è sempre esatto.</string>
+    <string name="finder_plugin_download_delay_hint">Tra i capitoli durante il download. Le pagine manga e le immagini usano ancora il ritardo globale delle pagine. Questa pausa si aggiunge al ritardo proprio dell\'estensione (es. ritardo capitolo WTR-Lab).</string>
+    <string name="finder_plugin_chapter_open_delay">Ritardo apertura capitolo</string>
+    <string name="finder_plugin_chapter_open_delay_slider">Ritardo prima del recupero</string>
+    <string name="finder_plugin_chapter_open_delay_hint">Pausa prima del recupero di un capitolo dalla rete. I capitoli in cache e scaricati non attendono.</string>
     <string name="finder_action_failed_fmt">Impossibile completare: %1$s</string>
     <string name="finder_plugin_saved">Impostazioni dell\'estensione salvate</string>
     <string name="finder_plugin_restarted_fmt">%1$s riavviato</string>

@@ -45,6 +45,7 @@ import dev.mirutime.app.features.downloads.data.DownloadNotifications
 import dev.mirutime.app.features.downloads.data.LocalDownloadFileStore
 import dev.mirutime.app.features.downloads.data.RoomDownloadStore
 import dev.mirutime.app.features.downloads.data.WorkManagerDownloadScheduler
+import dev.mirutime.app.features.downloads.data.effectiveDelayMs
 import dev.mirutime.app.features.downloads.data.jitteredDelayMs
 import dev.mirutime.app.features.finder.data.AndroidSafResolver
 import dev.mirutime.app.features.finder.data.CatalogSessionRegistry
@@ -265,6 +266,10 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
                 val loader = SingletonImageLoader.get(this@MiruApp)
                 loader.enqueue(coil3.request.ImageRequest.Builder(this@MiruApp).data(url).build())
             },
+            // Chapter open delay is exact: no jitter is applied to it.
+            chapterOpenDelayMs = { sourceId ->
+                AppSettings.chapterOpenDelayMs(sourceId).toLong()
+            },
         )
     }
     // One Finder provider shared by the Finder tab and migration search; it
@@ -427,12 +432,33 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             logEnricher = translationLogStore::enrichMetadata,
         )
     }
-    // One shared delay for the download and download-translation lanes, read per
-    // request so a settings change applies to an already-running queue.
+    // Global delay for the download-translation runner, read per request so a
+    // settings change applies to an already-running queue. The download engine
+    // uses the per-plugin downloadChapterDelayMs below instead.
     private val downloadDelayMs: () -> Long =
-        { jitteredDelayMs(AppSettings.downloadDelayMs.toLong()) }
+        {
+            effectiveDelayMs(
+                overrideMs = null,
+                globalMs = AppSettings.downloadDelayMs,
+                jitterPercent = AppSettings.delayJitterPercent,
+            )
+        }
+    // Download engine only: a per-plugin override replaces the global base,
+    // while translation downloads keep the global delay above.
+    private val downloadChapterDelayMs: (String) -> Long = { sourceId ->
+        effectiveDelayMs(
+            overrideMs = AppSettings.downloadDelayOverrideMs(sourceId),
+            globalMs = AppSettings.downloadDelayMs,
+            jitterPercent = AppSettings.downloadJitterPercentFor(sourceId),
+        )
+    }
     private val downloadPageDelayMs: () -> Long =
-        { jitteredDelayMs(AppSettings.downloadPageDelayMs.toLong()) }
+        {
+            jitteredDelayMs(
+                AppSettings.downloadPageDelayMs.toLong(),
+                jitterPercent = AppSettings.delayJitterPercent,
+            )
+        }
 
     /** One book downloads at a time; other workers wait without FGS/wake lock. */
     internal val downloadGate = DownloadGate()
@@ -471,7 +497,7 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
                     DownloadNotifications.clearStatus(this@MiruApp, bookId)
                 }
             },
-            chapterDelayMs = downloadDelayMs,
+            chapterDelayMs = downloadChapterDelayMs,
             pageDelayMs = downloadPageDelayMs,
             mangaTranslate = { bookUrl, chapterIndex, chapterUrl ->
                 dev.mirutime.app.features.manga.MangaFeature.translateChapter(

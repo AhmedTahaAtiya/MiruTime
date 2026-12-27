@@ -686,6 +686,20 @@
     <string name="finder_pin_failed">No se pudo guardar la fijación. Inténtalo de nuevo.</string>
     <string name="finder_plugin_base_url">URL base</string>
     <string name="finder_plugin_base_url_hint">Cámbiala cuando el sitio se mueva a una dirección nueva. La dirección de la API la sigue salvo que el complemento defina la suya.</string>
+    <string name="finder_plugin_download_delay">Retardo de descarga</string>
+    <string name="finder_plugin_download_delay_custom">Retardo personalizado</string>
+    <string name="finder_plugin_delay_same_as_global_fmt">Como global — %1$s</string>
+    <string name="st_percent_fmt">%1$d%%</string>
+    <string name="st_network_jitter">Variación del retardo (jitter)</string>
+    <string name="st_network_jitter_desc" formatted="false">Añade hasta un 50 % de variación aleatoria a los retardos de descarga y de páginas. El 0 % la desactiva.</string>
+    <string name="finder_plugin_jitter">Variación del retardo de descarga</string>
+    <string name="finder_plugin_jitter_custom">Variación personalizada</string>
+    <string name="finder_plugin_jitter_same_as_global_fmt">Como global — %1$s</string>
+    <string name="finder_plugin_jitter_hint">Solo se aplica al retardo de descarga de este complemento. El retardo al abrir un capítulo siempre es exacto.</string>
+    <string name="finder_plugin_download_delay_hint">Entre capítulos al descargar. Las páginas de manga y las imágenes siguen usando el retardo global de páginas. Esta pausa se suma al retardo propio del complemento (p. ej. el retardo de capítulo de WTR-Lab).</string>
+    <string name="finder_plugin_chapter_open_delay">Retardo al abrir un capítulo</string>
+    <string name="finder_plugin_chapter_open_delay_slider">Retardo antes de la descarga</string>
+    <string name="finder_plugin_chapter_open_delay_hint">Pausa antes de una descarga de capítulo por red. Los capítulos en caché y descargados no esperan.</string>
     <string name="finder_action_failed_fmt">No se pudo terminar: %1$s</string>
     <string name="finder_plugin_saved">Ajustes del complemento guardados</string>
     <string name="finder_plugin_restarted_fmt">%1$s reiniciado</string>

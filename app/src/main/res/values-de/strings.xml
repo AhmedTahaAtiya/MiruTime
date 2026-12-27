@@ -675,6 +675,20 @@
     <string name="finder_pin_failed">Anheften konnte nicht gespeichert werden. Versuche es erneut.</string>
     <string name="finder_plugin_base_url">Basis-URL</string>
     <string name="finder_plugin_base_url_hint">Ändere sie, wenn die Seite auf eine neue Adresse umzieht. Die API-Adresse folgt ihr, außer die Erweiterung legt eine eigene fest.</string>
+    <string name="finder_plugin_download_delay">Download-Verzögerung</string>
+    <string name="finder_plugin_download_delay_custom">Eigene Verzögerung</string>
+    <string name="finder_plugin_delay_same_as_global_fmt">Wie global — %1$s</string>
+    <string name="st_percent_fmt">%1$d%%</string>
+    <string name="st_network_jitter">Verzögerungs-Jitter</string>
+    <string name="st_network_jitter_desc" formatted="false">Fügt Download- und Seitenverzögerungen bis zu 50 % zufällige Streuung hinzu. 0 % deaktiviert sie.</string>
+    <string name="finder_plugin_jitter">Jitter der Download-Verzögerung</string>
+    <string name="finder_plugin_jitter_custom">Eigener Jitter</string>
+    <string name="finder_plugin_jitter_same_as_global_fmt">Wie global — %1$s</string>
+    <string name="finder_plugin_jitter_hint">Gilt nur für die Download-Verzögerung dieser Erweiterung. Die Verzögerung beim Öffnen eines Kapitels ist immer exakt.</string>
+    <string name="finder_plugin_download_delay_hint">Zwischen Kapiteln beim Herunterladen. Manga-Seiten und Bilder nutzen weiterhin die globale Seitenverzögerung. Diese Pause kommt zusätzlich zur eigenen Verzögerung der Erweiterung hinzu (z. B. WTR-Lab-Kapitelverzögerung).</string>
+    <string name="finder_plugin_chapter_open_delay">Verzögerung beim Öffnen eines Kapitels</string>
+    <string name="finder_plugin_chapter_open_delay_slider">Verzögerung vor dem Abruf</string>
+    <string name="finder_plugin_chapter_open_delay_hint">Pause vor dem Netzwerkabruf eines Kapitels. Gecachte und heruntergeladene Kapitel warten nicht.</string>
     <string name="finder_action_failed_fmt">Konnte nicht abgeschlossen werden: %1$s</string>
     <string name="finder_plugin_saved">Erweiterungseinstellungen gespeichert</string>
     <string name="finder_plugin_restarted_fmt">%1$s neu gestartet</string>

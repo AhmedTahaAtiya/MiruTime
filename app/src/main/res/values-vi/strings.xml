@@ -664,6 +664,20 @@
     <string name="finder_pin_failed">Không lưu được ghim. Thử lại.</string>
     <string name="finder_plugin_base_url">URL gốc</string>
     <string name="finder_plugin_base_url_hint">Đổi khi trang chuyển sang địa chỉ mới. Địa chỉ API theo đó trừ khi tiện ích tự đặt.</string>
+    <string name="finder_plugin_download_delay">Độ trễ tải xuống</string>
+    <string name="finder_plugin_download_delay_custom">Độ trễ tùy chỉnh</string>
+    <string name="finder_plugin_delay_same_as_global_fmt">Như toàn cục — %1$s</string>
+    <string name="st_percent_fmt">%1$d%%</string>
+    <string name="st_network_jitter">Độ lệch trễ (jitter)</string>
+    <string name="st_network_jitter_desc" formatted="false">Thêm tối đa 50% biến thiên ngẫu nhiên vào độ trễ tải xuống và trang. 0% sẽ tắt.</string>
+    <string name="finder_plugin_jitter">Độ lệch trễ tải xuống</string>
+    <string name="finder_plugin_jitter_custom">Độ lệch tùy chỉnh</string>
+    <string name="finder_plugin_jitter_same_as_global_fmt">Như toàn cục — %1$s</string>
+    <string name="finder_plugin_jitter_hint">Chỉ áp dụng cho độ trễ tải xuống của tiện ích này. Độ trễ mở chương luôn chính xác.</string>
+    <string name="finder_plugin_download_delay_hint">Giữa các chương khi tải xuống. Trang truyện và hình ảnh vẫn dùng độ trễ trang toàn cục. Độ trễ này cộng thêm vào độ trễ riêng của tiện ích (ví dụ độ trễ chương của WTR-Lab).</string>
+    <string name="finder_plugin_chapter_open_delay">Độ trễ mở chương</string>
+    <string name="finder_plugin_chapter_open_delay_slider">Độ trễ trước khi tải</string>
+    <string name="finder_plugin_chapter_open_delay_hint">Tạm dừng trước khi tải chương qua mạng. Chương trong bộ nhớ đệm và đã tải không chờ.</string>
     <string name="finder_action_failed_fmt">Không hoàn tất được: %1$s</string>
     <string name="finder_plugin_saved">Đã lưu cài đặt tiện ích</string>
     <string name="finder_plugin_restarted_fmt">%1$s đã được khởi động lại</string>

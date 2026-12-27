@@ -82,6 +82,7 @@ import dev.mirutime.app.features.downloads.data.DownloadBookUi
 import dev.mirutime.app.features.downloads.data.DownloadState
 import dev.mirutime.app.features.downloads.data.DownloadUiMapper
 import dev.mirutime.app.features.settings.data.AppSettings
+import dev.mirutime.app.features.settings.data.MaxDelayJitterPercent
 import dev.mirutime.app.features.settings.data.StorageBucket
 import dev.mirutime.app.features.settings.data.StorageUsage
 import dev.mirutime.app.features.settings.ui.formatBytes
@@ -944,6 +945,16 @@ private fun DownloadSettingsSheet(
             range = 0f..5_000f,
             steps = 19,
             onChange = { s.downloadPageDelayMs = it.toInt() },
+            horizontalPadding = 0.dp,
+        )
+        SettingsSliderRow(
+            title = stringResource(R.string.st_network_jitter),
+            subtitle = stringResource(R.string.st_network_jitter_desc),
+            valueText = stringResource(R.string.st_percent_fmt, s.delayJitterPercent),
+            value = s.delayJitterPercent.toFloat(),
+            range = 0f..MaxDelayJitterPercent.toFloat(),
+            steps = MaxDelayJitterPercent - 1,
+            onChange = { s.delayJitterPercent = it.toInt() },
             horizontalPadding = 0.dp,
         )
         Spacer(modifier = Modifier.height(MiruSpace.S))

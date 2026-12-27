@@ -49,7 +49,7 @@ class DownloadEngineTest {
 
     private fun engine(
         pageFetcher: suspend (String, String) -> ByteArray? = { _, _ -> null },
-        chapterDelayMs: () -> Long = { 0L },
+        chapterDelayMs: (String) -> Long = { 0L },
         pageDelayMs: () -> Long = { 0L },
         sleep: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
         fileStore: DownloadFileStore = files,
@@ -1097,6 +1097,30 @@ class DownloadEngineTest {
         assertEquals(DownloadState.COMPLETED.wire, byChapter[1L]!!.state)
         assertEquals(DownloadState.PAUSED.wire, byChapter[2L]!!.state)
         assertTrue(logs.any { it.contains("chapterDelayMs=2500") })
+    }
+
+    @Test
+    fun `chapter delay asks for the book install id so a per-plugin override wins`() = runTest {
+        store.bookRow = testBook().copy(installId = "plugin-a")
+        provider.contents[1] = FakeProvider.Update("<p>one</p>")
+        provider.contents[2] = FakeProvider.Update("<p>two</p>")
+        val requestedSources = mutableListOf<String>()
+        var delays = 0
+        val engine = engine(
+            chapterDelayMs = { sourceId ->
+                requestedSources += sourceId
+                if (sourceId == "plugin-a") 0L else 9_999L
+            },
+            sleep = { delays++ },
+        )
+        engine.enqueueNow(bookUrl, listOf(1, 2))
+
+        val outcome = engine.run(1, attempt = 1)
+
+        assertEquals(2, outcome.completed)
+        assertEquals(listOf("plugin-a"), requestedSources)
+        assertEquals(0, delays)
+        assertFalse(logs.any { it.contains("chapterDelayMs=") })
     }
 
     @Test

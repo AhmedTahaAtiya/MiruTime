@@ -28,6 +28,11 @@ val defaultTranslationLogProviders: List<String> = ProviderId.entries.map { it.n
 const val DefaultTranslationLogMaxEntries: Int = 1000
 const val MinTranslationLogMaxEntries: Int = 100
 const val MaxTranslationLogMaxEntries: Int = 5000
+// Per-plugin delays share this ceiling; the global download delay keeps its own.
+const val MaxPluginDelayMs: Int = 10_000
+// Additive jitter: default preserves the previous 25% spread, 0 disables it.
+const val DefaultDelayJitterPercent: Int = 25
+const val MaxDelayJitterPercent: Int = 50
 
 internal fun canonicalTranslationLogProviders(values: Collection<String>): List<String> {
     val known = values.mapNotNull { raw -> ProviderId.from(raw)?.name }.toSet()
@@ -132,6 +137,10 @@ data class PersistedSettings(
     val massAddDelayMs: Int = 2000,
     val downloadDelayMs: Int = 2000,
     val downloadPageDelayMs: Int = 250,
+    val downloadDelayBySource: Map<String, Int> = emptyMap(),
+    val chapterOpenDelayBySource: Map<String, Int> = emptyMap(),
+    val delayJitterPercent: Int = DefaultDelayJitterPercent,
+    val downloadJitterBySource: Map<String, Int> = emptyMap(),
     val autoBackup: Boolean = false,
     val backupDirectory: String = "",
     val backupMaxCount: Int = 5,
@@ -470,6 +479,18 @@ class SettingsStore(private val values: KeyValueStore) {
             downloadDelayMs = values.getInt(KEY_DOWNLOAD_DELAY_MS) ?: defaults.downloadDelayMs,
             downloadPageDelayMs = values.getInt(KEY_DOWNLOAD_PAGE_DELAY_MS)
                 ?: defaults.downloadPageDelayMs,
+            downloadDelayBySource = values.getString(KEY_DOWNLOAD_DELAY_BY_SOURCE)
+                ?.let { decodeSourceIntMap(it, MaxPluginDelayMs) }
+                ?: defaults.downloadDelayBySource,
+            chapterOpenDelayBySource = values.getString(KEY_CHAPTER_OPEN_DELAY_BY_SOURCE)
+                ?.let { decodeSourceIntMap(it, MaxPluginDelayMs) }
+                ?: defaults.chapterOpenDelayBySource,
+            delayJitterPercent = (
+                values.getInt(KEY_DELAY_JITTER_PERCENT) ?: defaults.delayJitterPercent
+                ).coerceIn(0, MaxDelayJitterPercent),
+            downloadJitterBySource = values.getString(KEY_DOWNLOAD_JITTER_BY_SOURCE)
+                ?.let { decodeSourceIntMap(it, MaxDelayJitterPercent) }
+                ?: defaults.downloadJitterBySource,
             autoBackup = values.getBoolean(KEY_AUTO_BACKUP) ?: defaults.autoBackup,
             backupDirectory = values.getString(KEY_BACKUP_DIRECTORY) ?: defaults.backupDirectory,
             backupMaxCount = values.getInt(KEY_BACKUP_MAX_COUNT) ?: defaults.backupMaxCount,
@@ -598,6 +619,12 @@ class SettingsStore(private val values: KeyValueStore) {
                 KEY_MASS_ADD_DELAY_MS to settings.massAddDelayMs,
                 KEY_DOWNLOAD_DELAY_MS to settings.downloadDelayMs,
                 KEY_DOWNLOAD_PAGE_DELAY_MS to settings.downloadPageDelayMs,
+                KEY_DOWNLOAD_DELAY_BY_SOURCE to encodeSourceIntMap(settings.downloadDelayBySource),
+                KEY_CHAPTER_OPEN_DELAY_BY_SOURCE to
+                    encodeSourceIntMap(settings.chapterOpenDelayBySource),
+                KEY_DELAY_JITTER_PERCENT to settings.delayJitterPercent,
+                KEY_DOWNLOAD_JITTER_BY_SOURCE to
+                    encodeSourceIntMap(settings.downloadJitterBySource),
                 KEY_AUTO_BACKUP to settings.autoBackup,
                 KEY_BACKUP_DIRECTORY to settings.backupDirectory,
                 KEY_BACKUP_MAX_COUNT to settings.backupMaxCount,
@@ -718,6 +745,10 @@ class SettingsStore(private val values: KeyValueStore) {
         private const val KEY_MASS_ADD_DELAY_MS = "MASS_ADD_DELAY_MS"
         private const val KEY_DOWNLOAD_DELAY_MS = "DOWNLOAD_DELAY_MS"
         private const val KEY_DOWNLOAD_PAGE_DELAY_MS = "DOWNLOAD_PAGE_DELAY_MS"
+        private const val KEY_DOWNLOAD_DELAY_BY_SOURCE = "DOWNLOAD_DELAY_BY_SOURCE"
+        private const val KEY_CHAPTER_OPEN_DELAY_BY_SOURCE = "CHAPTER_OPEN_DELAY_BY_SOURCE"
+        private const val KEY_DELAY_JITTER_PERCENT = "DELAY_JITTER_PERCENT"
+        private const val KEY_DOWNLOAD_JITTER_BY_SOURCE = "DOWNLOAD_JITTER_BY_SOURCE"
         private const val KEY_AUTO_BACKUP = "BACKUP_AUTO_ENABLED"
         private const val KEY_BACKUP_DIRECTORY = "BACKUP_DIRECTORY_URI"
         private const val KEY_BACKUP_MAX_COUNT = "BACKUP_MAX_COUNT"
@@ -790,6 +821,19 @@ class SettingsStore(private val values: KeyValueStore) {
             decodeRecords(raw).forEach { fields ->
                 if (fields.size < 2 || fields[0].isBlank()) return@forEach
                 result[fields[0]] = fields[1]
+            }
+            return result
+        }
+
+        internal fun encodeSourceIntMap(map: Map<String, Int>): String =
+            encodeRecords(map.map { (sourceId, value) -> listOf(sourceId, value.toString()) })
+
+        internal fun decodeSourceIntMap(raw: String, maxValue: Int): Map<String, Int> {
+            val result = linkedMapOf<String, Int>()
+            decodeRecords(raw).forEach { fields ->
+                if (fields.size < 2 || fields[0].isBlank()) return@forEach
+                val value = fields[1].toIntOrNull() ?: return@forEach
+                result[fields[0]] = value.coerceIn(0, maxValue)
             }
             return result
         }

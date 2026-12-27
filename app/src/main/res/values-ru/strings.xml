@@ -705,6 +705,20 @@
     <string name="finder_pin_failed">Не удалось сохранить закрепление. Попробуйте снова.</string>
     <string name="finder_plugin_base_url">Базовый URL</string>
     <string name="finder_plugin_base_url_hint">Меняйте, когда сайт переехал на новый адрес. Адрес API следует за ним, если плагин не задаёт свой.</string>
+    <string name="finder_plugin_download_delay">Задержка скачивания</string>
+    <string name="finder_plugin_download_delay_custom">Своя задержка</string>
+    <string name="finder_plugin_delay_same_as_global_fmt">Как глобально — %1$s</string>
+    <string name="st_percent_fmt">%1$d%%</string>
+    <string name="st_network_jitter">Разброс задержки (jitter)</string>
+    <string name="st_network_jitter_desc" formatted="false">Случайная добавка до 50% к задержкам скачивания и страниц. 0% выключает разброс.</string>
+    <string name="finder_plugin_jitter">Разброс задержки скачивания</string>
+    <string name="finder_plugin_jitter_custom">Свой разброс</string>
+    <string name="finder_plugin_jitter_same_as_global_fmt">Как глобально — %1$s</string>
+    <string name="finder_plugin_jitter_hint">Применяется только к задержке скачивания этого плагина. Задержка открытия главы всегда точная.</string>
+    <string name="finder_plugin_download_delay_hint">Действует между главами при скачивании. Страницы манги и картинки по-прежнему используют глобальную задержку страниц. Эта пауза складывается с собственной задержкой плагина (например, wtrlab_chapter_delay у WTR-Lab).</string>
+    <string name="finder_plugin_chapter_open_delay">Задержка открытия главы</string>
+    <string name="finder_plugin_chapter_open_delay_slider">Пауза перед запросом</string>
+    <string name="finder_plugin_chapter_open_delay_hint">Пауза перед сетевым запросом главы. Кэшированные и скачанные главы не ждут.</string>
     <string name="finder_action_failed_fmt">Не удалось выполнить: %1$s</string>
     <string name="finder_plugin_restarted_fmt">Перезапущено: %1$s</string>
     <string name="finder_plugin_saved">Настройки плагина сохранены</string>

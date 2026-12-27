@@ -58,7 +58,7 @@ class DownloadEngine(
     private val clock: () -> Long = System::currentTimeMillis,
     private val log: (String) -> Unit = { MiruLog.i("downloads", it) },
     // Read per request, so a settings change applies to an already-running queue.
-    private val chapterDelayMs: () -> Long = { 0L },
+    private val chapterDelayMs: (sourceId: String) -> Long = { 0L },
     private val pageDelayMs: () -> Long = { 0L },
     private val sleep: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
     // Optional "download + translate": durable intent and its own worker. Null
@@ -492,7 +492,7 @@ class DownloadEngine(
             // NoveLA spaces requests; a paused/cancelled worker cancels this
             // delay, and the next state check skips rows. Errored rows also wait
             // before the next candidate so retries don't burst.
-            if (!stopped && position < candidates.lastIndex) waitChapterDelay(bookId)
+            if (!stopped && position < candidates.lastIndex) waitChapterDelay(bookId, book.installId)
         }
         val pending = store.tasks(bookId).count {
             DownloadState.from(it.state) in RUNNABLE_STATES
@@ -513,10 +513,10 @@ class DownloadEngine(
         )
     }
 
-    private suspend fun waitChapterDelay(bookId: Long) {
-        val millis = chapterDelayMs().coerceAtLeast(0L)
+    private suspend fun waitChapterDelay(bookId: Long, sourceId: String) {
+        val millis = chapterDelayMs(sourceId).coerceAtLeast(0L)
         if (millis <= 0L) return
-        log("delay bookId=$bookId chapterDelayMs=$millis between=chapters")
+        log("delay bookId=$bookId sourceId=$sourceId chapterDelayMs=$millis between=chapters")
         sleep(millis)
     }
 

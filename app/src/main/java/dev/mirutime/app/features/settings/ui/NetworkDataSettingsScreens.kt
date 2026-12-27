@@ -57,8 +57,9 @@ import kotlinx.coroutines.launch
 
 // Network: scraper identity, Cloudflare and the background-work (battery)
 // switch. Mirrors NoveLA's section; the dead CLOUDFLARE_CHALLENGE_TIMEOUT key
-// is intentionally absent, and WTR-Lab source options and the download delay
-// live elsewhere (the plugin's own sheet and Downloads settings).
+// is intentionally absent. The global download delay lives in Downloads
+// settings, while per-plugin delays and WTR-Lab's own options live in the
+// plugin's sheet.
 @Composable
 fun NetworkSettingsScreen(contentPadding: PaddingValues) {
     val s = AppSettings

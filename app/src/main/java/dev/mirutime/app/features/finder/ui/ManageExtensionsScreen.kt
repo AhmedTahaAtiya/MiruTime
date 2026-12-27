@@ -842,6 +842,7 @@ fun ManageExtensionsScreen(
         // A new plugin must never inherit the previous one's sheet state.
         key(plugin.id) {
             PluginSettingsSheet(
+                pluginId = plugin.id,
                 name = plugin.name,
                 description = stringResource(
                     R.string.finder_source_meta_fmt,

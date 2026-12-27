@@ -664,6 +664,20 @@
     <string name="finder_pin_failed">Tidak dapat menyimpan pin. Coba lagi.</string>
     <string name="finder_plugin_base_url">URL dasar</string>
     <string name="finder_plugin_base_url_hint">Ubah saat situs pindah ke alamat baru. Alamat API mengikutinya kecuali plugin menetapkan alamatnya sendiri.</string>
+    <string name="finder_plugin_download_delay">Jeda unduhan</string>
+    <string name="finder_plugin_download_delay_custom">Jeda khusus</string>
+    <string name="finder_plugin_delay_same_as_global_fmt">Sama seperti global — %1$s</string>
+    <string name="st_percent_fmt">%1$d%%</string>
+    <string name="st_network_jitter">Jitter jeda</string>
+    <string name="st_network_jitter_desc" formatted="false">Menambahkan variasi acak hingga 50% pada jeda unduhan dan halaman. 0% menonaktifkannya.</string>
+    <string name="finder_plugin_jitter">Jitter jeda unduhan</string>
+    <string name="finder_plugin_jitter_custom">Jitter khusus</string>
+    <string name="finder_plugin_jitter_same_as_global_fmt">Sama seperti global — %1$s</string>
+    <string name="finder_plugin_jitter_hint">Hanya berlaku untuk jeda unduhan plugin ini. Jeda buka bab selalu tepat.</string>
+    <string name="finder_plugin_download_delay_hint">Antara bab saat mengunduh. Halaman manga dan gambar tetap memakai jeda halaman global. Jeda ini ditambahkan di atas jeda milik plugin (mis. jeda bab WTR-Lab).</string>
+    <string name="finder_plugin_chapter_open_delay">Jeda buka bab</string>
+    <string name="finder_plugin_chapter_open_delay_slider">Jeda sebelum ambil</string>
+    <string name="finder_plugin_chapter_open_delay_hint">Jeda sebelum pengambilan bab dari jaringan. Bab yang di-cache dan diunduh tidak menunggu.</string>
     <string name="finder_action_failed_fmt">Tidak dapat menyelesaikan: %1$s</string>
     <string name="finder_plugin_saved">Pengaturan plugin disimpan</string>
     <string name="finder_plugin_restarted_fmt">%1$s dimulai ulang</string>

@@ -718,6 +718,20 @@
     <string name="finder_pin_failed">تعذّر حفظ التثبيت. حاول مرة أخرى.</string>
     <string name="finder_plugin_base_url">عنوان URL الأساسي</string>
     <string name="finder_plugin_base_url_hint">غيّره عند انتقال الموقع إلى عنوان جديد. يتبعه عنوان API ما لم تحدد الإضافة عنوانها.</string>
+    <string name="finder_plugin_download_delay">تأخير التنزيل</string>
+    <string name="finder_plugin_download_delay_custom">تأخير مخصص</string>
+    <string name="finder_plugin_delay_same_as_global_fmt">مثل العام — %1$s</string>
+    <string name="st_percent_fmt">%1$d%%</string>
+    <string name="st_network_jitter">تباين التأخير (jitter)</string>
+    <string name="st_network_jitter_desc" formatted="false">يضيف حتى 50% من التباين العشوائي إلى تأخيرات التنزيل والصفحات. 0% يعطّله.</string>
+    <string name="finder_plugin_jitter">تباين تأخير التنزيل</string>
+    <string name="finder_plugin_jitter_custom">تباين مخصص</string>
+    <string name="finder_plugin_jitter_same_as_global_fmt">مثل العام — %1$s</string>
+    <string name="finder_plugin_jitter_hint">ينطبق فقط على تأخير التنزيل لهذه الإضافة. تأخير فتح الفصل دقيق دائمًا.</string>
+    <string name="finder_plugin_download_delay_hint">بين الفصول عند التنزيل. لا تزال صفحات المانغا والصور تستخدم تأخير الصفحات العام. تُضاف هذه الإيقاف المؤقت إلى تأخير الإضافة الخاص (مثل تأخير فصول WTR-Lab).</string>
+    <string name="finder_plugin_chapter_open_delay">تأخير فتح الفصل</string>
+    <string name="finder_plugin_chapter_open_delay_slider">تأخير قبل الجلب</string>
+    <string name="finder_plugin_chapter_open_delay_hint">إيقاف مؤقت قبل جلب الفصل عبر الشبكة. الفصول المخزنة مؤقتًا والمحمّلة لا تنتظر.</string>
     <string name="finder_action_failed_fmt">تعذّر الإكمال: %1$s</string>
     <string name="finder_plugin_saved">حُفظت إعدادات الإضافة</string>
     <string name="finder_plugin_restarted_fmt">تمت إعادة تشغيل %1$s</string>
