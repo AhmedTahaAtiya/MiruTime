@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import dev.mirutime.data.library.bookKeyInstallId
 import dev.mirutime.data.library.bookKeyUrl
+import dev.mirutime.data.library.libraryBookKey
 import java.net.URI
 import java.net.URLDecoder
 
@@ -20,6 +21,7 @@ object PluginBookIndex {
     private val lock = Any()
     private val sourceByBook = LinkedHashMap<String, String>()
     private val titleByBook = LinkedHashMap<String, String>()
+    private val ambiguousRawUrls = LinkedHashSet<String>()
     private var prefs: SharedPreferences? = null
 
     fun attach(context: Context) {
@@ -32,6 +34,10 @@ object PluginBookIndex {
     fun put(bookUrl: String, sourceId: String) {
         if (bookUrl.isBlank() || sourceId.isBlank()) return
         synchronized(lock) {
+            val previous = sourceByBook[bookUrl] ?: prefs?.getString("$SourcePrefix$bookUrl", null)
+            if (isRawUrl(bookUrl) && !previous.isNullOrBlank() && previous != sourceId) {
+                markAmbiguousLocked(bookUrl)
+            }
             boundedPut(sourceByBook, bookUrl, sourceId)
             prefs?.edit()?.putString("$SourcePrefix$bookUrl", sourceId)?.apply()
         }
@@ -54,8 +60,47 @@ object PluginBookIndex {
         }
     }
 
+    /** True when a raw URL itself is already recorded as ambiguous. */
+    fun isAmbiguousTitle(bookUrl: String): Boolean = synchronized(lock) {
+        if (!isRawUrl(bookUrl)) return false
+        ambiguousRawUrls.contains(bookUrl) ||
+            prefs?.getBoolean("$AmbiguousPrefix$bookUrl", false) == true
+    }
+
+    private fun isRawUrl(bookUrl: String): Boolean = bookKeyUrl(bookUrl) == bookUrl
+
+    private fun markAmbiguousLocked(bookUrl: String) {
+        if (ambiguousRawUrls.size >= MaxEntries) {
+            ambiguousRawUrls.firstOrNull()?.let { oldest ->
+                ambiguousRawUrls.remove(oldest)
+                prefs?.edit()?.remove("$AmbiguousPrefix$oldest")?.apply()
+            }
+        }
+        ambiguousRawUrls += bookUrl
+        prefs?.edit()?.putBoolean("$AmbiguousPrefix$bookUrl", true)?.apply()
+    }
+
     fun titleFor(bookUrl: String): String? = synchronized(lock) {
         titleByBook[bookUrl] ?: prefs?.getString("$TitlePrefix$bookUrl", null)
+    }
+
+    /**
+     * Indexed title only (never a URL fallback): checks the route value, its
+     * decoded URL and the library key for the known source.
+     */
+    fun titleForBook(bookUrl: String): String? {
+        if (bookUrl.isBlank()) return null
+        if (isAmbiguousTitle(bookUrl)) return null
+        titleFor(bookUrl)?.takeIf { it.isNotBlank() }?.let { return it }
+        val actualUrl = bookKeyUrl(bookUrl)
+        if (actualUrl != bookUrl) {
+            if (isAmbiguousTitle(actualUrl)) return null
+            titleFor(actualUrl)?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        val installId = sourceForBook(bookUrl) ?: return null
+        val key = libraryBookKey(installId, actualUrl)
+        if (key == bookUrl) return null
+        return titleFor(key)?.takeIf { it.isNotBlank() }
     }
 
     // Synchronous header/screen title: the cached plugin title wins; a miss
@@ -73,6 +118,7 @@ object PluginBookIndex {
     fun clear() = synchronized(lock) {
         sourceByBook.clear()
         titleByBook.clear()
+        ambiguousRawUrls.clear()
         prefs?.edit()?.clear()?.apply()
     }
 
@@ -88,6 +134,7 @@ object PluginBookIndex {
 private const val PrefsName = "plugin_book_index"
 private const val SourcePrefix = "s:"
 private const val TitlePrefix = "t:"
+private const val AmbiguousPrefix = "a:"
 private const val MaxEntries = 500
 
 // Last readable path segment of an http(s) URL: decoded, separators turned

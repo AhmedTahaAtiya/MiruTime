@@ -124,6 +124,19 @@ class PluginBookDataProvider(
     private val pluginSourceFor: suspend (String) -> PluginSource? = { id ->
         graphOrNull?.source(id)
     },
+    // Per-plugin delay before the network chapter fetch; the reader path reads
+    // it per request, tests inject zero. Cached/downloaded chapters skip it.
+    private val chapterOpenDelayMs: (String) -> Long = { 0L },
+    private val sleep: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
+    // Same JVM-test seam for the chapter HTML fetch: production uses the graph.
+    private val fetchTextResult: suspend (
+        sourceId: String,
+        url: String,
+        charset: String?,
+    ) -> TextFetchResult = { sourceId, url, charset ->
+        requireNotNull(graphOrNull) { "plugin graph is not configured" }
+            .fetchTextResult(sourceId, url, charset)
+    },
     private val bookLocks: BookWriteLocks = BookWriteLocks(),
     // Catalogue add/resolve for an entry that is not a library row yet. Narrow
     // on purpose: the book layer never sees the finder or the OPDS controller.
@@ -1901,10 +1914,14 @@ class PluginBookDataProvider(
                 message = "Chapter not found",
                 pluginError = PluginError.ScriptError("Chapter not found"),
             )
+        // Per-plugin pause before the network request; cached/downloaded
+        // chapters returned above never wait. Cancellation passes straight
+        // through sleep().
+        waitChapterOpenDelay(sourceId, chapterIndex)
         // Typed transport failures replace the old silent null: the reader
         // must say WHAT failed (HTTP 403 / Timeout / host+path), not show a
         // blank page.
-        val fetched = graph.fetchTextResult(sourceId, chapterUrl, source.metadata.charset)
+        val fetched = fetchTextResult(sourceId, chapterUrl, source.metadata.charset)
         val html = fetched.body ?: throw fetchFailure(
             fetched,
             chapterUrl,
@@ -2042,6 +2059,7 @@ class PluginBookDataProvider(
                 library?.chapterByIndex(row.bookId, chapterIndex)?.url
             }
             ?: return Outcome.Err(PluginError.ScriptError("Chapter not found"))
+        waitChapterOpenDelay(sourceId, chapterIndex)
         val parsed = try {
             source.chapterContent("", chapterUrl)
         } catch (e: CancellationException) {
@@ -2061,6 +2079,19 @@ class PluginBookDataProvider(
                 )
             }
         }
+    }
+
+    // Per-plugin pause before the chapter's network work. Shared by the text
+    // reader path and the video/streams path; cached/downloaded chapters never
+    // reach this call. Cancellation passes straight through sleep().
+    private suspend fun waitChapterOpenDelay(sourceId: String, chapterIndex: Int) {
+        val millis = chapterOpenDelayMs(sourceId).coerceAtLeast(0L)
+        if (millis <= 0L) return
+        MiruLog.d(
+            "reader",
+            "event=chapter-open-delay source=$sourceId chapter=$chapterIndex delayMs=$millis",
+        )
+        sleep(millis)
     }
 
     // Reading must continue when the cache write fails (read-only storage, a
@@ -2430,7 +2461,7 @@ class PluginBookDataProvider(
         // The chapter page must be decoded with the plugin's declared charset
         // (69shuba/GKB); the HTTP default is UTF-8 only for undeclared sources.
         val source = pluginSourceFor(sourceId)
-        val fetched = graph.fetchTextResult(sourceId, chapterUrl, source?.metadata?.charset)
+        val fetched = fetchTextResult(sourceId, chapterUrl, source?.metadata?.charset)
         fetched.body?.let { return it }
         throw fetchFailure(fetched, chapterUrl, sourceId, source?.metadata?.name)
     }

@@ -23,20 +23,15 @@
 
 
     <!-- ورقة الشاشات الإضافية -->
-    <string name="more_managers_title">المديرون</string>
-    <string name="more_managers_stub">ستظهر هنا مديرو التنزيلات والإضافات.</string>
     <string name="extra_regex">التعبيرات النمطية</string>
     <string name="extra_extensions">إدارة الإضافات</string>
 
     <!-- مدير التنزيلات -->
-    <string name="dl_in_progress_fmt">قيد التقدم (%1$d)</string>
-    <string name="dl_completed_fmt">مكتمل (%1$d)</string>
     <string name="dl_empty_active">لا شيء يُنزَّل الآن.</string>
     <string name="dl_empty_done">لم يُنزَّل شيء بعد.</string>
     <string name="dl_status_queued">في الانتظار</string>
     <string name="dl_status_downloading_fmt">جارٍ التنزيل %1$d%%</string>
     <string name="dl_cancel_cd">إلغاء التنزيل</string>
-    <string name="dl_delete_cd">حذف من القائمة</string>
     <string name="dl_tab_downloaded">تم تنزيله</string>
     <string name="dl_tab_queue">قائمة الانتظار</string>
     <string name="dl_storage_title">تخزين الجهاز</string>
@@ -45,11 +40,12 @@
     <string name="dl_storage_manga_translations">ترجمات المانغا</string>
     <string name="dl_storage_images">الصور</string>
     <string name="dl_storage_texts">النصوص الأصلية</string>
-    <string name="dl_storage_translations">الترجمات</string>
     <string name="dl_storage_video">الفيديو</string>
     <string name="dl_settings">إعدادات التنزيل</string>
-    <string name="dl_settings_sub">ذاكرة الصفحات والتنظيف</string>
-    <string name="dl_settings_desc">ذاكرة صفحات المانغا المؤقتة والتنظيف</string>
+    <string name="dl_settings_sub">التأخيرات وذاكرة الصفحات والتنظيف</string>
+    <string name="dl_settings_desc">التأخيرات وذاكرة الصفحات والتنظيف</string>
+    <string name="dl_page_delay">تأخير بين الصفحات والصور</string>
+    <string name="dl_page_delay_desc">بين صفحات المانغا والصور المضمّنة، لتجنب تحديد المعدل</string>
     <string name="dl_cleanup_section">التنظيف</string>
     <string name="dl_cleanup_cache">ذاكرة المانغا فقط</string>
     <string name="dl_cleanup_cache_sub">ذاكرة الصفحات؛ الفصول المنزّلة تبقى</string>
@@ -64,32 +60,22 @@
     <string name="dl_cleanup_toast_fmt">تم تحرير %1$s</string>
     <string name="dl_confirm_delete_desc">إزالة الفصول المنزّلة من هذا الجهاز؟</string>
     <string name="dl_confirm_cleanup_desc">لا يمكن التراجع عن ذلك. سيُحرَّر %1$s.</string>
-    <string name="dl_source_summary_fmt">نُزّل %1$d من %2$d فصل</string>
     <string name="dl_work_chapters_fmt">%1$d من %2$d فصل</string>
     <string name="dl_translation_pending_fmt">%1$d ترجمة في الانتظار</string>
     <string name="dl_translation_failed_fmt">%1$d خطأ في الترجمة</string>
     <string name="dl_translation_queue_fmt">الترجمات: %1$d في الانتظار · %2$d فشلت</string>
-    <string name="dl_work_translations_fmt">%1$d ترجمة</string>
     <string name="dl_more_cd">مزيد من الإجراءات</string>
     <string name="dl_action_delete">حذف</string>
     <string name="dl_action_delete_sub">إزالة الفصول المنزّلة من هذا الجهاز</string>
     <string name="dl_action_download_all">تنزيل الكل</string>
     <string name="dl_action_download_all_sub">إضافة الفصول المتبقية إلى قائمة الانتظار</string>
-    <string name="dl_action_download_translated">تنزيل الكل مع الترجمة</string>
-    <string name="dl_action_download_translated_sub">إضافة الفصول ذات الترجمة النشطة إلى قائمة الانتظار</string>
-    <string name="dl_action_translate_all">ترجمة الكل</string>
-    <string name="dl_action_translate_all_sub">ترجمة الفصول المنزّلة</string>
     <string name="dl_action_more_chapters">+100 فصل</string>
     <string name="dl_action_more_chapters_sub">تنزيل 100 فصل إضافي</string>
     <string name="dl_toast_queued">أُضيف إلى قائمة الانتظار</string>
-    <string name="dl_toast_translated">أُضيفت الترجمة إلى قائمة الانتظار</string>
     <string name="dl_toast_more_chapters">تم تنزيل 100 فصل إضافي</string>
     <string name="dl_toast_deleted">أُزيل من التنزيلات</string>
-    <string name="dl_queue_paused">متوقف مؤقتًا</string>
     <string name="dl_queue_pause_cd">إيقاف التنزيل مؤقتًا</string>
     <string name="dl_queue_resume_cd">استئناف التنزيل</string>
-    <string name="dl_job_chapters_fmt">الفصول %1$d–%2$d</string>
-    <string name="dl_job_with_translation">مع الترجمة</string>
     <string name="dl_channel_name">التنزيلات</string>
     <string name="dl_channel_desc">تقدم تنزيل الفصول والصفحات</string>
     <string name="dl_notification_downloading">جارٍ التنزيل</string>
@@ -117,25 +103,15 @@
     <string name="dl_status_waiting_network">بانتظار الشبكة</string>
     <string name="dl_status_waiting_network_fmt">بانتظار الشبكة: %1$s</string>
     <string name="dl_book_progress_fmt">%1$d من %2$d فصل في الانتظار · %3$d%%</string>
-    <string name="dl_error_fmt">آخر خطأ: %1$s</string>
 
     <!-- الإعدادات -->
-    <string name="settings_appearance">المظهر</string>
     <string name="settings_appearance_desc">كيف يبدو التطبيق أثناء القراءة</string>
-    <string name="settings_data">القراءة والبيانات</string>
-    <string name="settings_data_desc">ستصل هنا إعدادات القارئ والترجمة والتنزيلات والنسخ الاحتياطي</string>
-    <string name="settings_nothing">لا شيء هنا بعد.</string>
 
     <!-- المستكشف -->
-    <string name="finder_import_title">استيراد ملف محلي</string>
-    <string name="finder_import_desc">EPUB أو FB2 أو TXT أو PDF من جهازك.</string>
-    <string name="finder_import_button">استيراد كتب محلية</string>
-    <string name="finder_imported_fmt">استُورد %1$s — تجده في القراءة</string>
 
     <!-- شاشة الكتاب -->
     <string name="book_plugin">إضافة</string>
     <string name="book_by_author_fmt">بقلم %1$s</string>
-    <string name="book_came_from_search">البحث الشامل يأتي مع شاشة المستكشف</string>
     <string name="book_title_copied">نُسخ العنوان</string>
     <string name="book_title_show_full">إظهار الكل</string>
     <string name="book_title_collapse">طيّ</string>
@@ -143,8 +119,6 @@
     <string name="book_move_shelf_empty">لا توجد أرفف متاحة.</string>
     <string name="book_move_shelf_desc">الكتاب على «%1$s». اختر رفًا آخر — يستمر التغيير لهذه الزيارة.</string>
     <string name="book_moved_fmt">نُقل إلى %1$s</string>
-    <string name="book_stat_ongoing">مستمر</string>
-    <string name="book_stat_completed">مكتمل</string>
     <string name="book_stat_none">—</string>
     <string name="book_stat_read_fmt">قُرئ %1$s</string>
     <string name="book_stat_tts_value_fmt">TTS %1$s</string>
@@ -193,7 +167,6 @@
     <string name="book_dl_waiting_network_desc">لا يوجد اتصال يعمل. تعيد قائمة الانتظار المحاولة بفواصل متزايدة.</string>
     <string name="book_dl_paused_desc">قائمة الانتظار متوقفة مؤقتًا؛ الفصول المكتملة تبقى منزّلة.</string>
     <string name="book_dl_failed_desc">فشل بعض الفصول. أعد محاولة الفصول الفاشلة فقط.</string>
-    <string name="tool_translator_note">يبقى وضع الترجمة العام في الإعدادات الرئيسية.</string>
     <string name="book_continue_fmt">متابعة · الفصل %1$d</string>
     <string name="book_start">بدء · الفصل 1</string>
     <string name="book_read_again_fmt">إعادة القراءة · الفصل %1$d</string>
@@ -204,8 +177,6 @@
     <string name="book_library_update_failed">تعذّر تحديث المكتبة. حاول مرة أخرى.</string>
     <string name="book_library_cleanup_failed">أُزيل من المكتبة، لكن تعذّر حذف بعض الملفات المنزّلة.</string>
     <string name="book_library_pending">جارٍ تحديث المكتبة…</string>
-    <string name="book_cd_download_all">تنزيل الكل</string>
-    <string name="book_download_needs_library">أضف الكتاب إلى مكتبتك أولاً — التنزيلات تُحفظ هناك</string>
     <string name="book_read_more">قراءة المزيد</string>
     <string name="book_read_less">قراءة أقل</string>
     <!-- الشخصيات مستبعدة؛ ملاحظات القارئ قسم تجريبي في أسفل الصفحة (النصوص
@@ -213,13 +184,6 @@
     <string name="book_section_tools">أدوات الكتاب</string>
     <string name="tool_translator">مترجم الرواية</string>
     <string name="tool_translator_desc">ترجمة هذه الرواية دون المساس بالوضع العام</string>
-    <string name="tool_translator_mode">الوضع</string>
-    <string name="tool_translator_std">قياسي</string>
-    <string name="tool_translator_std_hint">الأصل أولاً والترجمة تحته</string>
-    <string name="tool_translator_full">كامل</string>
-    <string name="tool_translator_full_hint">يعيد كتابة كل فقرة بالترجمة</string>
-    <string name="tool_run">تشغيل</string>
-    <string name="tool_translator_started">بدأت الترجمة (نسخة تجريبية)</string>
     <string name="tool_epub">تصدير EPUB</string>
     <string name="tool_epub_desc">احفظ هذا الكتاب كملف EPUB تحتفظ به</string>
     <string name="tool_epub_include_translation">تضمين الفصول المترجمة</string>
@@ -251,7 +215,6 @@
     <string name="book_chapters_header_fmt">الفصول (%1$d)</string>
     <string name="book_ch_search_hint">ابحث في الفصول (رقم أو عنوان)…</string>
     <string name="book_ch_empty_no_match">لا فصول مطابقة</string>
-    <string name="book_cd_ch_search">بحث في الفصول</string>
     <string name="book_cd_ch_scrollbar">شريط تمرير قائمة الفصول</string>
     <string name="book_btn_download">تنزيل 100</string>
     <string name="book_btn_select">تحديد</string>
@@ -269,16 +232,7 @@
     <string name="book_select_apply">تطبيق</string>
     <string name="book_select_empty_range">أدخل نطاق فصول موجودًا</string>
     <string name="book_sel_clear">مسح</string>
-    <string name="book_sel_translate_cd">ترجمة المحدد</string>
-    <string name="book_sel_translate_unconfigured_cd">ترجمة المحدد (غير مهيأة)</string>
-    <string name="book_sel_read_cd">تعليم المحدد كمقروء</string>
-    <string name="book_sel_unread_cd">تعليم المحدد كغير مقروء</string>
-    <string name="book_sel_delete_translations_cd">حذف ترجمات المحدد</string>
-    <string name="book_sel_download_cd">تنزيل الفصول المحددة</string>
-    <string name="book_sel_delete_downloads_cd">حذف تنزيلات المحدد</string>
-    <string name="book_sel_download_unavailable_cd">محرك التنزيل غير متاح</string>
     <string name="book_sel_delete_translations_title">حذف الترجمات؟</string>
-    <string name="book_sel_delete_translations_desc">إزالة الترجمات المحفوظة للفصول المحددة (%1$d)؟</string>
     <string name="book_sel_delete_translations_confirm">حذف</string>
     <string name="book_sel_cancel">إلغاء</string>
     <string name="book_sel_no_translations_selected">لا ترجمات في الفصول المحددة</string>
@@ -366,16 +320,12 @@
     <string name="lib_tap_flip">اضغط مرة أخرى لعكس الاتجاه</string>
     <string name="lib_columns_fmt">الأعمدة: %1$d</string>
     <string name="lib_list_note">وضع القائمة يستخدم دائمًا البطاقة الأفقية.</string>
-    <string name="lib_card_a">أ · عنوان الغلاف</string>
-    <string name="lib_card_b">ب · أسفل الغلاف</string>
-    <string name="lib_card_d">د · العنوان والإحصاءات</string>
     <string name="lib_source_title">المصدر</string>
     <string name="lib_source_desc">إظهار كتب المصادر المختارة، أو كلها.</string>
     <string name="lib_genres_title">الأنواع والوسوم</string>
     <string name="lib_genres_desc">إظهار الكتب التي تحمل أيًا منها، في المكانين معًا.</string>
     <string name="lib_sort_title">ترتيب الفرز</string>
     <string name="lib_sort_desc">كيف يُرتَّب الرف. اضغط المحدد مرة أخرى لعكس الاتجاه.</string>
-    <string name="lib_apply">تطبيق</string>
     <string name="lib_done">تم</string>
     <string name="lib_cancel">إلغاء</string>
 
@@ -399,23 +349,12 @@
     <string name="type_manga">مانغا</string>
     <string name="type_video">فيديو</string>
     <string name="type_audio">صوت</string>
-    <string name="badge_novel">رواية قصيرة</string>
-    <string name="badge_manga">مانغا</string>
-    <string name="badge_video">فيديو</string>
 
     <!-- صياغة تقدم البطاقة -->
-    <string name="card_ch_of_fmt">الفصل %1$d من %2$d</string>
-    <string name="card_left_fmt">متبقٍ %1$d</string>
     <string name="card_slash_fmt">%1$d / %2$d ف</string>
     <string name="card_ratio_fmt">%1$d/%2$d</string>
     <string name="card_next_ch_fmt">الفصل %1$d</string>
     <string name="card_more_fmt">متبقٍ %1$d ف</string>
-    <string name="card_stat_total">الإجمالي</string>
-    <string name="card_stat_read">مقروء</string>
-    <string name="card_stat_left">متبقٍ</string>
-    <string name="card_stat_total_short">إجمالي</string>
-    <string name="card_stat_read_short">مقروء</string>
-    <string name="card_stat_left_short">متبقٍ</string>
 
     <!-- الأرفف -->
     <string name="shelf_title">الأرفف</string>
@@ -455,10 +394,8 @@
     <string name="import_from_storage">من التخزين</string>
     <string name="import_choose">اختر ملفات EPUB أو FB2 أو TXT أو PDF</string>
     <string name="import_multi">ملف واحد أو عدة ملفات · يبقى على هذا الجهاز</string>
-    <string name="import_samples">ملفات نموذجية</string>
 
     <!-- تنبيهات المكتبة -->
-    <string name="toast_imported_fmt">استُورد %1$s إلى القراءة</string>
     <string name="toast_imported_one">أُضيف كتاب محلي واحد إلى مكتبتك</string>
     <string name="toast_import_failed">تعذّر استيراد الملفات المحددة</string>
     <string name="import_err_too_large_fmt">الملف كبير جدًا: %1$d م.ب (الحد %2$d م.ب).</string>
@@ -468,26 +405,19 @@
     <string name="import_result_mixed_fmt">%1$s، %2$s</string>
     <string name="import_err_drm">هذا الكتاب محمي بـ DRM ولا يمكن فتحه.</string>
     <string name="import_err_bad_archive">الملف تالف، أو يستخدم ترميزًا غير مدعوم لأسماء الملفات.</string>
-    <string name="book_toast_hint_caps">اضغط العنوان مطوّلاً لنسخه</string>
     <string name="book_ch_cd_downloaded">منزّل</string>
     <string name="book_ch_cd_translated">مترجم</string>
-    <string name="book_genres_more_fmt">+%1$d</string>
-    <string name="book_genres_less">أقل</string>
 
     <!-- لوحة التحكم -->
     <string name="dash_today">اليوم</string>
-    <string name="dash_today_desc">الوقت الذي أمضيته في القراءة والاستماع</string>
     <string name="dash_stat_read">قراءة</string>
     <string name="dash_stat_listened">استماع</string>
-    <string name="dash_stat_today_total">إجمالي اليوم</string>
     <string name="dash_stat_vs_yesterday_fmt">%1$s مقارنة بالأمس</string>
     <string name="dash_week_title">آخر 7 أيام</string>
     <string name="dash_week_avg_fmt">المتوسط %1$s / يوم</string>
     <string name="dash_updates">التحديثات</string>
-    <string name="dash_updates_desc">فصول جديدة في الكتب التي تتابعها</string>
     <string name="dash_updates_history">عرض كل التحديثات</string>
     <string name="dash_history">السجل</string>
-    <string name="dash_history_desc">ما قرأته مؤخرًا</string>
     <string name="dash_history_empty">لا شيء هنا بعد. ستظهر هنا الكتب التي تفتحها.</string>
     <string name="dash_history_clear_all">حذف الكل</string>
     <string name="dash_history_delete_title">حذف السجل؟</string>
@@ -495,7 +425,6 @@
     <string name="dash_history_clear_title">مسح كل السجل؟</string>
     <string name="dash_history_clear_desc">تُزال كل سجلات السجل. تبقى الكتب وتقدم القراءة والتنزيلات.</string>
     <string name="dash_show_history">عرض كل السجل</string>
-    <string name="dash_new">جديد</string>
     <string name="dash_up_to_date">كل شيء محدَّث.</string>
     <string name="dash_open">فتح</string>
     <string name="dash_unit_h">س</string>
@@ -590,7 +519,6 @@
         <item quantity="many">أُضيف %1$d كتابًا محليًا إلى مكتبتك</item>
         <item quantity="other">أُضيف %1$d كتاب محلي إلى مكتبتك</item>
     </plurals>
-    <string name="finder_sources_title">المصادر</string>
     <string name="finder_sources_desc">اختر كتالوجًا للتصفح. المصادر المثبّتة تأتي أولاً.</string>
     <string name="finder_filter_all">الكل</string>
     <string name="finder_type_novel">روايات</string>
@@ -598,22 +526,13 @@
     <string name="finder_type_video">فيديو</string>
     <string name="finder_type_audio">صوت</string>
     <string name="finder_source_meta_fmt">%1$s · %2$s · v%3$s</string>
-    <string name="finder_pin_cd">تثبيت المصدر</string>
     <string name="finder_unpin_cd">إلغاء تثبيت المصدر</string>
     <string name="finder_sources_empty">لا مصادر مطابقة لهذه المرشحات.</string>
-    <string name="finder_add_title">إضافة كتاب</string>
-    <string name="finder_add_desc">من ملف على هذا الجهاز أو عبر رابط.</string>
-    <string name="finder_add_link">إضافة عبر رابط</string>
-    <string name="finder_add_link_sub">الصق عنوان كتاب من مصدر مثبّت</string>
-    <string name="finder_add_link_stub">الإضافة عبر الرابط قريبًا (بيانات تجريبية فقط)</string>
     <string name="finder_catalog_desc">الكتالوج</string>
     <string name="finder_search_hint">ابحث أو صفِّ</string>
     <string name="finder_cd_filters">المرشحات</string>
-    <string name="finder_caption_in_library_fmt">%1$s · في المكتبة</string>
     <string name="finder_badge_in_library">في المكتبة</string>
     <string name="finder_chapters_short_fmt">%1$d ف</string>
-    <string name="finder_added_fmt">أُضيف إلى المكتبة: %1$s</string>
-    <string name="finder_removed_fmt">أُزيل من المكتبة: %1$s</string>
     <string name="finder_no_results">لم يُعثر على شيء</string>
     <string name="finder_no_more">هذا كل شيء</string>
     <string name="finder_reset_filters">إعادة تعيين المرشحات</string>
@@ -622,7 +541,6 @@
     <string name="finder_error_copy">نسخ الخطأ</string>
     <string name="finder_error_copied">نُسخ الخطأ</string>
     <string name="finder_sheet_title">البحث والمرشحات</string>
-    <string name="finder_sheet_desc">طلب واحد: الاستعلام مع المرشحات. إذا لم توفر الإضافة واجهة مرشحات، تُطبَّق المرشحات على الصفحة المحمّلة فقط.</string>
     <string name="finder_sheet_desc_local">ابحث في كتالوج هذا المجلد وصفِّ حسب صيغة الملف.</string>
     <string name="finder_sheet_desc_plugin">مرشحات يعلنها هذا المصدر. اختر المرشحات ثم اضغط تطبيق.</string>
     <string name="finder_filters_search_hint">قد لا تنطبق بعض المرشحات على البحث في هذا المصدر.</string>
@@ -640,9 +558,7 @@
     <string name="finder_sort_title_option">العنوان</string>
     <string name="finder_sort_asc_cd">تصاعدي</string>
     <string name="finder_sort_desc_cd">تنازلي</string>
-    <string name="finder_genres_title">الأنواع</string>
     <string name="finder_status_title">الحالة</string>
-    <string name="finder_ongoing_only">المستمرة فقط</string>
     <string name="finder_filter_loading">جارٍ تحميل المرشحات…</string>
     <string name="finder_filter_empty">هذا المصدر لا يعلن أي مرشحات.</string>
     <string name="finder_filter_error">تعذّر تحميل المرشحات</string>
@@ -651,10 +567,8 @@
     <string name="finder_tag_add_fmt">إضافة: %1$s</string>
     <string name="finder_plugin_translation">الترجمة</string>
     <string name="finder_plugin_from_plugin">من الإضافة</string>
-    <string name="finder_plugin_danger">منطقة الخطر</string>
     <string name="finder_plugin_uninstall">إلغاء تثبيت الإضافة</string>
     <string name="finder_presets_title">الإعدادات المسبقة</string>
-    <string name="finder_preset_summary_fmt">المرشحات: %1$d</string>
     <string name="finder_preset_delete_cd">حذف الإعداد المسبق</string>
     <string name="finder_preset_name_hint">اسم الإعداد المسبق</string>
     <string name="finder_preset_limit_fmt">حتى %1$d إعداد مسبق لكل مصدر. احذف واحدًا لحفظ إعداد جديد.</string>
@@ -709,23 +623,12 @@
     <string name="finder_source_readonly">للقراءة فقط: ثبّت ملفًا أو أعد التعيين من المستودع لتغييره.</string>
     <string name="finder_repo_refresh">تحديث القائمة</string>
     <string name="finder_repo_refreshing">جارٍ تحديث المستودع…</string>
-    <string name="finder_lua_title">استيراد سكربت Lua</string>
-    <string name="finder_lua_sub">إضافة إضافة من ملف .lua</string>
-    <string name="finder_installed_title_fmt">المثبّتة (%1$d)</string>
-    <string name="finder_updates_available_fmt">%1$d تحديث متاح</string>
-    <string name="finder_all_up_to_date">كل شيء محدَّث</string>
     <string name="finder_update_all">تحديث الكل</string>
-    <string name="finder_loading">جارٍ التحميل…</string>
     <string name="finder_installed_empty">لا إضافات مثبّتة بعد.</string>
-    <string name="finder_available_title_fmt">المتاحة (%1$d)</string>
-    <string name="finder_available_desc">إضافات من المستودع</string>
     <string name="finder_available_empty">كل ما في المستودع مثبّت.</string>
     <string name="finder_version_update_fmt">v%1$s → v%2$s</string>
     <string name="finder_update">تحديث</string>
     <string name="finder_install">تثبيت</string>
-    <string name="finder_tab_browse">تصفح</string>
-    <string name="finder_tab_extensions">الإضافات</string>
-    <string name="finder_tab_extensions_updates_fmt">الإضافات · %1$d</string>
     <string name="finder_gs_entry">البحث في كل المصادر</string>
     <string name="finder_gs_title">بحث</string>
     <string name="finder_gs_desc">كل المصادر المثبّتة دفعة واحدة</string>
@@ -761,7 +664,6 @@
     <string name="finder_action_restart_sub">إسقاط النسخة المحمّلة وبدءها من جديد</string>
     <string name="finder_action_uninstall_sub">إزالتها من هذا الجهاز</string>
     <string name="finder_add_extension">إضافة ملحق</string>
-    <string name="finder_add_extension_sub">إضافة ملحق محليًا من ملف</string>
     <string name="finder_big_add_url">إضافة عبر URL</string>
     <string name="finder_big_import">استيراد كتب محلية</string>
     <string name="finder_btn_language">اللغة</string>
@@ -772,7 +674,6 @@
     <string name="finder_bulk_title_fmt">إلغاء تثبيت %1$d إضافات؟</string>
     <string name="finder_cd_cancel_selection">إلغاء التحديد</string>
     <string name="finder_cd_more">مزيد من الإجراءات</string>
-    <string name="finder_cd_source_settings">إعدادات المصدر</string>
     <string name="finder_cd_plugin_translation">ترجمة الإضافة</string>
     <string name="finder_ext_no_match">لا إضافات مطابقة لهذه المرشحات.</string>
     <string name="finder_ext_query_hint">بحث في الإضافات</string>
@@ -782,9 +683,6 @@
     <string name="finder_ext_status_disabled">معطّلة</string>
     <string name="finder_ext_status_enabled">مفعّلة</string>
     <string name="finder_ext_status_updates">فيه تحديثات</string>
-    <string name="finder_extensions_desc">تجلب إضافات Lua كتالوجات المصادر إلى المستكشف. تبقى المصادر المدمجة منفصلة.</string>
-    <string name="finder_info_fmt">%1$d مثبّتة</string>
-    <string name="finder_info_updates_fmt">%1$d مثبّتة · %2$d تحديث متاح</string>
     <string name="finder_installed_label">مثبّتة</string>
     <string name="finder_local_add_folder">إضافة مجلد</string>
     <string name="finder_local_books_title">كتب محلية</string>
@@ -802,11 +700,8 @@
     <string name="finder_local_not_imported">ليس في المكتبة</string>
     <string name="finder_local_importing">جارٍ الاستيراد…</string>
     <string name="finder_local_import_failed">تعذّر استيراد هذا الملف</string>
-    <string name="finder_local_import_failed_fmt">تعذّر الاستيراد: %1$s</string>
     <string name="finder_local_import_failed_count_fmt">فشل: %1$d</string>
     <string name="finder_local_import_done_fmt">المستورد: %1$d</string>
-    <string name="finder_local_import_open">فتح الملف</string>
-    <string name="finder_local_open">فتح</string>
     <string name="finder_local_pages_short_fmt">%1$d صفحة</string>
     <string name="finder_local_catalog_empty">لا ملفات محلية</string>
     <string name="finder_local_catalog_empty_desc">أضف مجلدًا يضم ملفات EPUB أو FB2 أو TXT أو CBZ، أو تحقق من أن مجلداتك ما زالت متاحة.</string>
@@ -823,6 +718,20 @@
     <string name="finder_pin_failed">تعذّر حفظ التثبيت. حاول مرة أخرى.</string>
     <string name="finder_plugin_base_url">عنوان URL الأساسي</string>
     <string name="finder_plugin_base_url_hint">غيّره عند انتقال الموقع إلى عنوان جديد. يتبعه عنوان API ما لم تحدد الإضافة عنوانها.</string>
+    <string name="finder_plugin_download_delay">تأخير التنزيل</string>
+    <string name="finder_plugin_download_delay_custom">تأخير مخصص</string>
+    <string name="finder_plugin_delay_same_as_global_fmt">مثل العام — %1$s</string>
+    <string name="st_percent_fmt">%1$d%%</string>
+    <string name="st_network_jitter">تباين التأخير (jitter)</string>
+    <string name="st_network_jitter_desc" formatted="false">يضيف حتى 50% من التباين العشوائي إلى تأخيرات التنزيل والصفحات. 0% يعطّله.</string>
+    <string name="finder_plugin_jitter">تباين تأخير التنزيل</string>
+    <string name="finder_plugin_jitter_custom">تباين مخصص</string>
+    <string name="finder_plugin_jitter_same_as_global_fmt">مثل العام — %1$s</string>
+    <string name="finder_plugin_jitter_hint">ينطبق فقط على تأخير التنزيل لهذه الإضافة. تأخير فتح الفصل دقيق دائمًا.</string>
+    <string name="finder_plugin_download_delay_hint">بين الفصول عند التنزيل. لا تزال صفحات المانغا والصور تستخدم تأخير الصفحات العام. تُضاف هذه الإيقاف المؤقت إلى تأخير الإضافة الخاص (مثل تأخير فصول WTR-Lab).</string>
+    <string name="finder_plugin_chapter_open_delay">تأخير فتح الفصل</string>
+    <string name="finder_plugin_chapter_open_delay_slider">تأخير قبل الجلب</string>
+    <string name="finder_plugin_chapter_open_delay_hint">إيقاف مؤقت قبل جلب الفصل عبر الشبكة. الفصول المخزنة مؤقتًا والمحمّلة لا تنتظر.</string>
     <string name="finder_action_failed_fmt">تعذّر الإكمال: %1$s</string>
     <string name="finder_plugin_saved">حُفظت إعدادات الإضافة</string>
     <string name="finder_plugin_restarted_fmt">تمت إعادة تشغيل %1$s</string>
@@ -841,7 +750,6 @@
     <string name="finder_sheet_sort_title">الفرز</string>
     <string name="finder_sheet_type_desc">إظهار أنواع المحتوى هذه فقط. لا اختيار = الكل.</string>
     <string name="finder_sheet_type_title">نوع المحتوى</string>
-    <string name="finder_source_management">إدارة المصادر</string>
     <string name="finder_source_row_fmt">%1$s · %2$d في المكتبة · %3$s</string>
     <string name="finder_source_sort_language">اللغة</string>
     <string name="finder_source_sort_library">العناوين في المكتبة</string>
@@ -894,25 +802,6 @@
     <string name="st_reader">القارئ</string>
     <string name="st_reader_header_desc">الطباعة والتخطيط والسمة</string>
     <string name="st_reader_summary_fmt">%1$d sp · %2$d%%</string>
-    <string name="st_reader_typography">الطباعة</string>
-    <string name="st_reader_font">عائلة الخط</string>
-    <string name="st_reader_font_serif">بحواف</string>
-    <string name="st_reader_font_sans">بلا حواف</string>
-    <string name="st_reader_font_system">النظام</string>
-    <string name="st_reader_font_size">حجم الخط</string>
-    <string name="st_reader_line_height">تباعد الأسطر</string>
-    <string name="st_reader_paragraph_spacing">تباعد الفقرات</string>
-    <string name="st_reader_layout">التخطيط</string>
-    <string name="st_reader_margins">هوامش الصفحة</string>
-    <string name="st_reader_align">محاذاة النص</string>
-    <string name="st_reader_align_left">يسار</string>
-    <string name="st_reader_align_justify">ضبط</string>
-    <string name="st_reader_theme">سمة القارئ</string>
-    <string name="st_reader_theme_section">السمة</string>
-    <string name="st_reader_theme_system">النظام</string>
-    <string name="st_reader_theme_light">فاتحة</string>
-    <string name="st_reader_theme_sepia">سيبيا</string>
-    <string name="st_reader_theme_dark">داكنة</string>
     <string name="st_translation">الترجمة العامة</string>
     <string name="st_translation_enable">تفعيل الترجمة</string>
     <string name="st_translation_header_desc">المزوّدون والتعليمات وأزواج اللغات</string>
@@ -922,7 +811,7 @@
     <string name="st_regex_header_desc">استبدال المصطلحات وتنظيف النص</string>
     <string name="st_regex_summary_fmt">%1$d من %2$d قاعدة مفعّلة</string>
     <string name="st_network">الشبكة</string>
-    <string name="st_network_header_desc">الطلبات والتأخيرات والعمل في الخلفية</string>
+    <string name="st_network_header_desc">الطلبات والعمل في الخلفية</string>
     <string name="st_network_summary_on">تجاوز Cloudflare مفعّل</string>
     <string name="st_network_summary_off">تجاوز Cloudflare معطّل</string>
     <string name="db_error_title">قاعدة البيانات غير متوافقة</string>
@@ -942,20 +831,36 @@
     <string name="st_save">حفظ</string>
     <string name="st_apply">تطبيق</string>
     <string name="st_delete">حذف</string>
-    <string name="st_clear">مسح</string>
     <string name="st_copied">نُسخ إلى الحافظة</string>
     <string name="st_on">مفعّل</string>
     <string name="st_off">معطّل</string>
     <string name="st_status_ok">موافق</string>
     <string name="st_status_fix">إصلاح</string>
     <string name="st_status_unavailable">غير متاح</string>
-    <string name="st_seconds_fmt">%1$.1f ث</string>
     <string name="st_ms_fmt">%1$d مللي ث</string>
     <string name="st_language">اللغة</string>
     <string name="st_language_desc">لغة واجهة التطبيق</string>
     <string name="st_language_app">لغة التطبيق</string>
     <string name="st_language_sheet_desc">اختر لغة أو اتبع لغة النظام.</string>
     <string name="st_language_system">افتراضي النظام</string>
+    <string name="st_app_font">خط التطبيق</string>
+    <string name="st_app_font_desc">خط واجهة التطبيق ومشغل الفيديو. يُطبّق فورًا.</string>
+    <string name="st_app_font_default">الافتراضي (Noto Sans)</string>
+    <string name="st_app_font_custom_unavailable">الملف غير متاح</string>
+    <string name="st_app_font_family">الخط</string>
+    <string name="st_app_font_serif">بحواف</string>
+    <string name="st_app_font_sans">بلا حواف</string>
+    <string name="st_app_font_mono">ثابت العرض</string>
+    <string name="st_app_font_custom">خط مخصص</string>
+    <string name="st_app_font_custom_active">يُستخدم بدل الخط المدمج</string>
+    <string name="st_app_font_custom_remove">إزالة الخط المخصص</string>
+    <string name="st_app_font_custom_none">غير محدد</string>
+    <string name="st_app_font_import_failed">تعذّر استيراد هذا الخط. اختر ملف TTF أو OTF أو ZIP</string>
+    <string name="st_app_font_search">بحث في الخطوط</string>
+    <string name="st_app_font_search_empty">لم يتم العثور على خطوط</string>
+    <string name="st_app_font_archive_title">اختر خطًا من الأرشيف</string>
+    <string name="st_app_font_archive_desc">يحتوي الأرشيف على عدة خطوط. اختر الخط الذي تريد استخدامه.</string>
+    <string name="st_app_font_archive_cancel">إلغاء</string>
     <string name="st_theme">السمة</string>
     <string name="st_scale">المقياس</string>
     <string name="st_scale_desc" formatted="false">حجم النص والواجهة من 50% إلى 150% بخطوات 5%. يتبع 100% حجم النظام.</string>
@@ -970,8 +875,6 @@
     <string name="st_library_layout_desc">الكتب كشبكة أغلفة أو كقائمة.</string>
     <string name="st_library_columns">الأعمدة</string>
     <string name="st_library_columns_desc">من 2 إلى 6</string>
-    <string name="st_library_strip">نمط البطاقة</string>
-    <string name="st_library_strip_desc">كيف تُظهر بطاقة الكتاب عنوانها ومصدرها وإحصاءاتها</string>
     <string name="st_library_chapters">الفصول</string>
     <string name="st_library_chapters_desc">الترتيب الافتراضي لقائمة الفصول</string>
     <string name="st_library_chapter_order">ترتيب الفصول</string>
@@ -1035,8 +938,6 @@
     <string name="st_interval_24h">يوم واحد</string>
     <string name="st_interval_72h">3 أيام</string>
     <string name="st_interval_week">أسبوع</string>
-    <string name="st_tr_mode">وضع الترجمة</string>
-    <string name="st_tr_mode_desc">زوج واحد لكل رواية، أو زوج لكل رواية</string>
     <string name="st_tr_global_title">الترجمة العامة</string>
     <string name="st_tr_global_desc">تُستخدم لكل الروايات ما لم تُستبدل لرواية (صفحة الكتاب) أو لإضافة (إعدادات الإضافة).</string>
     <string name="st_tr_global_switch">تفعيل الترجمة</string>
@@ -1046,8 +947,6 @@
     <string name="st_tr_source">لغة المصدر</string>
     <string name="st_tr_target">اللغة الهدف</string>
     <string name="st_tr_not_set">غير محددة</string>
-    <string name="st_tr_pair_desc">اختر لغة.</string>
-    <string name="st_tr_levels_hint">تُفعّل الترجمة عندما تطلبها الرواية أو إضافتها أو المفتاح العام. يُؤخذ الزوج من الرواية أولاً، ثم الإضافة، ثم هنا.</string>
     <string name="st_tr_provider">خدمة الترجمة</string>
     <string name="st_tr_service_header_desc">المفاتيح والنماذج والتوجيهات والحدود</string>
     <string name="st_tr_provider_choose">اختيار الخدمة</string>
@@ -1174,12 +1073,9 @@
     <string name="st_tr_display">الترجمة أثناء القراءة</string>
     <string name="st_tr_display_desc">إظهار الترجمة مع الأصل واختيار النص الذي يأتي أولاً</string>
     <string name="st_glossary">المسرد</string>
-    <string name="st_tr_parallel">إظهار الترجمة والأصل معًا</string>
     <string name="st_tr_parallel_desc">تظهر كل فقرة مرتين، واحدة تحت الأخرى</string>
     <string name="st_tr_parallel_title">ترجمة متوازية</string>
     <string name="st_tr_parallel_hint">عام لكل الكتب · يُطبَّق فورًا</string>
-    <string name="st_tr_parallel_order">أي النص يأتي أولاً</string>
-    <string name="st_tr_parallel_order_desc">في الوضع المتوازي تظهر كل فقرة مرتين؛ هذا يحدد ما يُعرض أولاً.</string>
     <string name="st_tr_order_translation">الترجمة أولاً</string>
     <string name="st_tr_order_original">الأصل أولاً</string>
     <string name="st_tr_plugins">الترجمة حسب الإضافة</string>
@@ -1205,12 +1101,10 @@
     <string name="st_pt_summary_fmt">%1$s → %2$s · %3$s</string>
     <string name="st_pt_sheet_desc">إعدادات ترجمة هذا المصدر.</string>
     <string name="st_pt_enable">ترجمة هذا المصدر</string>
-    <string name="st_tr_novel_enable">ترجمة هذا الكتاب</string>
     <string name="st_tr_novel_sheet_desc">إعدادات الترجمة لهذا الكتاب.</string>
     <string name="st_pt_inherit_fmt">عام — %1$s</string>
     <string name="st_pt_pair">زوج اللغات</string>
     <string name="st_pt_pair_fmt">%1$s → %2$s</string>
-    <string name="st_pt_swap">تبديل اللغتين</string>
     <string name="st_pt_pair_same">يجب أن تختلف لغة المصدر عن اللغة الهدف</string>
     <string name="st_pt_global_pair_fmt">الزوج الحالي: %1$s → %2$s</string>
     <string name="st_pt_scope">النطاق</string>
@@ -1289,9 +1183,8 @@
     <string name="st_net_local_network_denied">الوصول مرفوض. تفشل مستودعات LAN والترجمة والفيديو حتى تسمح به.</string>
     <string name="st_net_local_network_repo_required">الوصول إلى الشبكة المحلية مطلوب لعنوان هذا المستودع. اسمح به في الإعدادات ← الشبكة.</string>
     <string name="st_network_delays">التأخيرات</string>
-    <string name="st_network_delays_desc">كن مهذبًا مع المصادر لتجنب الحظر</string>
-    <string name="st_network_download_delay">تأخير التنزيل</string>
-    <string name="st_network_download_delay_desc">بين تنزيل الفصول، لتجنب تحديد المعدل</string>
+    <string name="st_network_download_delay">تأخير بين الفصول</string>
+    <string name="st_network_download_delay_desc">بين طلبات الفصول، لتجنب الحظر</string>
     <string name="st_network_background">العمل في الخلفية</string>
     <string name="st_network_battery">تعطيل تحسين البطارية</string>
     <string name="st_network_battery_desc">مطلوب لتنزيل الفصول والشاشة مطفأة. بعض الهواتف (MIUI/HyperOS) تحظر الشبكة في الخلفية.</string>
@@ -1348,7 +1241,6 @@
     <string name="backup_channel_desc">تقدم النسخ الاحتياطي ودمج المكتبة</string>
     <string name="backup_notification_backup_title">جارٍ نسخ المكتبة احتياطيًا</string>
     <string name="backup_notification_restore_title">جارٍ دمج النسخة الاحتياطية</string>
-    <string name="backup_notification_starting">جارٍ البدء…</string>
     <string name="backup_notification_result_fmt">الكتب: %1$d (المكتبة: %2$d)، الملفات: %3$d، الإضافات: %4$d</string>
     <string name="backup_notification_result_same_fmt">الكتب: %1$d، الملفات: %2$d، الإضافات: %3$d</string>
     <string name="backup_notification_auto_done_fmt">اكتمل النسخ التلقائي؛ أُزيلت نسخ قديمة: %1$d</string>
@@ -1422,106 +1314,13 @@
     <string name="st_support_logs_failed">تعذّر تصدير السجلات</string>
 
     <!-- القارئ -->
-    <string name="rd_chapter_fmt">الفصل %1$d / %2$d</string>
-    <string name="rd_gap_next_fmt">التالي: %1$s</string>
-    <string name="rd_gap_loading">جارٍ تحميل الفصل التالي…</string>
-    <string name="rd_all_read">لقد أنهيت هذا الكتاب</string>
-    <string name="rd_start_over">البدء من جديد</string>
-    <string name="rd_tts">TTS</string>
-    <string name="rd_mode">وضع القراءة</string>
-    <string name="rd_mode_feed">تدفق</string>
-    <string name="rd_mode_paged">صفحات</string>
-    <string name="rd_menu_opens_with">تُفتح القائمة بـ</string>
-    <string name="rd_tap_one">نقرة واحدة</string>
-    <string name="rd_tap_two">نقرتان</string>
-    <string name="rd_percent_fmt">%1$d%%</string>
-    <string name="rd_manga_page_fmt">الصفحة %1$d / %2$d</string>
-    <string name="rd_manga_settings">إعدادات المانغا</string>
-    <string name="rd_manga">مانغا</string>
-    <string name="rd_manga_settings_desc">وضع القراءة والاتجاه وعرض الصور</string>
-    <string name="rd_manga_last_chapter">الفصل الأخير</string>
-    <string name="rd_manga_end_of_chapter">نهاية الفصل</string>
-    <string name="rd_manga_next_chapter">الفصل التالي</string>
-    <string name="rd_manga_prev_chapter">الفصل السابق</string>
-    <string name="rd_style">النمط</string>
     <string name="rd_translation">الترجمة</string>
-    <string name="rd_prev_chapter">الفصل السابق</string>
-    <string name="rd_next_chapter">الفصل التالي</string>
-    <string name="rd_open_web">فتح الفصل في المتصفح</string>
-    <string name="rd_keep_screen_on">إبقاء الشاشة مضاءة</string>
-    <string name="rd_fullscreen">ملء الشاشة</string>
-    <string name="rd_selectable_text">نص قابل للتحديد</string>
-    <string name="rd_single_tap">نقرة واحدة</string>
-    <string name="rd_autoscroll">تمرير تلقائي</string>
-    <string name="rd_autoscroll_speed">سرعة التمرير التلقائي</string>
-    <string name="rd_autoscroll_speed_value">%1$d dp/s</string>
-    <string name="rd_autoscroll_feed_only">متاح في وضع التدفق</string>
-    <string name="rd_autoscroll_end">توقف التمرير التلقائي عند النهاية</string>
-    <string name="rd_reading">القراءة</string>
-    <string name="rd_fullscreen_desc">يخفي أشرطة النظام أثناء إغلاق القائمة</string>
-    <string name="rd_selectable_text_desc">اضغط مطوّلاً لتحديد النص ونسخه</string>
-    <string name="rd_loading">جارٍ التحميل…</string>
-    <string name="rd_chapter_error">تعذّر تحميل هذا الفصل</string>
-    <string name="rd_retry">إعادة المحاولة</string>
-    <string name="rd_reset_style">إعادة تعيين النمط</string>
-    <string name="rd_reset_confirm_title">إعادة تعيين النمط؟</string>
-    <string name="rd_reset_confirm_desc">ستعود كل إعدادات القارئ إلى قيمها الافتراضية.</string>
-    <string name="rd_manual_highlight">تمييز يدوي</string>
-    <string name="rd_highlight_color">لون التمييز</string>
-    <string name="rd_tts_later">يأتي مع التشغيل الصوتي للنصوص</string>
-    <string name="rd_tts_settings">إعدادات التشغيل الصوتي للنصوص</string>
-    <string name="rd_tts_settings_desc">الصوت والمحرك والسرعة والطبقة. تُطبَّق التغييرات على الجملة المنطوقة التالية.</string>
-    <string name="rd_tts_voice">الصوت</string>
-    <string name="rd_tts_end_of_book">نهاية الكتاب.</string>
-    <string name="tts_notifications_off">الإشعارات معطّلة: تستمر القراءة بصوت عالٍ داخل التطبيق، لكن أدوات التحكم مخفية.</string>
     <string name="rd_translation_level_fmt">مستوى الترجمة: %1$s</string>
-    <string name="rd_translation_on">الترجمة مفعّلة</string>
-    <string name="rd_translation_loading">جارٍ الترجمة…</string>
-    <string name="rd_translation_failed">فشلت الترجمة</string>
     <string name="rd_level_novel">هذه الرواية</string>
     <string name="rd_level_plugin">الإضافة</string>
     <string name="rd_level_global">عام</string>
     <string name="rd_level_none">معطّل</string>
-    <string name="rd_text_color">لون النص</string>
-    <string name="rd_background">الخلفية</string>
-    <string name="rd_custom_background">خلفية مخصصة</string>
-    <string name="rd_custom_background_active">تُستخدم بدل اللون المحدد</string>
-    <string name="rd_custom_background_remove">إزالة الخلفية المخصصة</string>
-    <string name="rd_background_import_failed">تعذّر استيراد هذه الصورة</string>
-    <string name="rd_color_auto">تلقائي</string>
-    <string name="rd_letter_spacing">تباعد الحروف</string>
-    <string name="rd_paragraph_indent">إزاحة الفقرة</string>
-    <string name="rd_first_letter">تكبير الحرف الأول</string>
-    <string name="rd_split_sentences">تقسيم الجمل</string>
-    <string name="rd_bold">عريض</string>
-    <string name="rd_italic">مائل</string>
-    <string name="rd_underline">تسطير</string>
-    <string name="rd_shadow">ظل</string>
-    <string name="rd_justify">ضبط</string>
-    <string name="rd_hyphenation">فصل المقاطع</string>
-    <string name="rd_font_serif">بحواف</string>
-    <string name="rd_font_sans">بلا حواف</string>
-    <string name="rd_font_mono">ثابت العرض</string>
-    <string name="rd_margin_start">الهامش الأيسر</string>
-    <string name="rd_margin_end">الهامش الأيمن</string>
-    <string name="rd_margin_top">الهامش العلوي</string>
-    <string name="rd_margin_bottom">الهامش السفلي</string>
-    <string name="rd_font">الخط</string>
-    <string name="rd_custom_font">خط مخصص</string>
-    <string name="rd_custom_font_active">يُستخدم بدل الخط المدمج</string>
-    <string name="rd_custom_font_remove">إزالة الخط المخصص</string>
-    <string name="rd_font_import_failed">تعذّر استيراد هذا الخط. اختر ملف TTF أو OTF</string>
-    <string name="rd_custom_asset_none">غير محدد</string>
-    <string name="rd_font_size">حجم الخط</string>
-    <string name="rd_line_spacing">تباعد الأسطر</string>
-    <string name="rd_paragraph_spacing">تباعد الفقرات</string>
-    <string name="rd_typography">الطباعة</string>
-    <string name="rd_layout">التخطيط</string>
-    <string name="rd_colors">الألوان</string>
-    <string name="rd_style_desc">الخط والتباعد والهوامش وألوان النص</string>
-    <string name="rd_more_desc">وضع القراءة، التحكم، التمييز والأدوات</string>
     <string name="rd_translation_desc">الترجمة لهذه الرواية</string>
-    <string name="rd_selection_search">بحث في الويب</string>
 
     <string name="finder_local_manage">إدارة المجلدات المحلية</string>
     <!-- WebView -->
@@ -1600,15 +1399,11 @@
     <string name="migration_sheet_title">النقل إلى مصدر آخر</string>
     <string name="migration_sheet_desc">ابحث في المصدر الجديد، وتحقق من تطابق الفصول، ثم انقل. لا يُحذف شيء ما لم تطلب.</string>
     <string name="migration_old_book_fmt">كتاب المصدر: %1$s</string>
-    <string name="migration_unknown_source_fmt">مصدر غير معروف (%1$s)</string>
-    <string name="migration_source_line_fmt">المصدر: %1$s</string>
     <string name="migration_not_in_library">هذا الكتاب ليس في المكتبة</string>
     <string name="migration_unknown_error">خطأ غير معروف</string>
     <string name="migration_loading">جارٍ التحميل…</string>
     <string name="migration_loading_sources">جارٍ تحميل المصادر الهدف…</string>
     <string name="migration_loading_target">جارٍ تحميل فصول الهدف…</string>
-    <string name="migration_target_sources">المصادر الهدف</string>
-    <string name="migration_all_sources">كل المصادر</string>
     <string name="migration_search_query">عنوان الكتاب في المصدر الجديد</string>
     <string name="migration_search_action">بحث</string>
     <string name="migration_search_progress_fmt">%1$d/%2$d</string>
@@ -1640,7 +1435,6 @@
     <string name="migration_tab_single">فردي</string>
     <string name="migration_tab_mass">جماعي</string>
     <string name="migration_tab_history">السجل</string>
-    <string name="migration_pick_book">اختر كتابًا من المكتبة</string>
     <string name="migration_change_target">اختر نتيجة أخرى</string>
     <string name="migration_change_book">تغيير الكتاب</string>
     <string name="migration_filter_books">تصفية كتب المكتبة</string>
@@ -1649,7 +1443,6 @@
     <string name="migration_no_sources">لا مصدر هدف مثبّت. أضف ملحقًا في المستكشف أولاً.</string>
     <string name="migration_select_books">كتب للنقل</string>
     <string name="migration_results_title">نتائج البحث</string>
-    <string name="migration_mass_match_fmt">%1$s · %2$s · %3$d من %4$d فصل</string>
     <string name="migration_mass_not_found">لم يُعثر على كتاب هدف</string>
     <plurals name="migration_bulk_action">
         <item quantity="zero">نقل الكتب</item>
@@ -1673,10 +1466,6 @@
     <string name="migration_status_failed">فشل</string>
     <string name="migration_status_cancelled">ملغى</string>
     <string name="migration_status_unknown">غير معروف</string>
-    <string name="migration_source_book_title">كتاب المصدر</string>
-    <string name="migration_source_book_desc">نسخة المكتبة التي تنقلها.</string>
-    <string name="migration_pick_book_desc">ابحث في مكتبتك، ثم اضغط الكتاب لنقله.</string>
-    <string name="migration_target_sources_desc">يُبحث في المصادر التي تُبقيها مفعّلة فقط.</string>
     <string name="migration_source_meta_fmt">%1$s · %2$d في المكتبة</string>
     <string name="migration_filter_action_fmt">المصادر · %1$d/%2$d</string>
     <string name="migration_filter_title">خيارات النقل</string>
@@ -1710,9 +1499,7 @@
     <string name="migration_selected_short_fmt">%1$d محدد</string>
     <string name="migration_select_all">تحديد الكل</string>
     <string name="migration_clear_all">مسح الكل</string>
-    <string name="migration_source_meta_unknown_fmt">%1$s · الفصول: —</string>
     <string name="migration_meta_join_fmt">%1$s · %2$s</string>
-    <string name="migration_library_title">في مكتبتك</string>
     <plurals name="migration_library_count">
         <item quantity="zero">لا توجد كتب</item>
         <item quantity="one">كتاب واحد</item>
@@ -1727,9 +1514,7 @@
     <string name="migration_history_title">سجل النقل</string>
     <string name="migration_history_empty_desc">شغّل عملية نقل وستظهر هنا.</string>
     <string name="migration_unmatched_title">غير مطابق</string>
-    <string name="migration_results_desc">تحقق من تطابق الفصول قبل البدء.</string>
     <string name="migration_target_desc">النسخة التي ستحل محل القديمة.</string>
-    <string name="migration_options_desc">اختر ما ينتقل مع الكتاب.</string>
     <string name="migration_option_progress_desc">حيث توقفت عن القراءة.</string>
     <string name="migration_option_body_desc">نص الفصول المنزّل.</string>
     <string name="migration_option_translations_desc">ترجمات الفصول المحفوظة.</string>
@@ -1760,14 +1545,7 @@
     <string name="video_variant_checking">جارٍ الفحص…</string>
     <string name="video_variant_fallback">النسخة %1$d</string>
     <string name="video_subtitle_track">مسار الترجمة النصية</string>
-    <string name="video_episodes">الحلقات</string>
-    <string name="video_episodes_desc_fmt">%1$s · %2$d حلقة</string>
-    <string name="video_episode_fmt">الحلقة %1$d</string>
-    <string name="video_episode_current">الحالية</string>
-    <string name="video_episode_watched">شوهدت</string>
-    <string name="video_playback">التشغيل</string>
     <string name="video_speed">السرعة</string>
-    <string name="video_current_fmt">الحالي: %1$s</string>
     <string name="video_quality">الجودة</string>
     <string name="video_voiceover">التعليق الصوتي</string>
     <string name="video_audio">المسار الصوتي</string>
@@ -1775,12 +1553,10 @@
     <string name="video_subtitles">الترجمة النصية</string>
     <string name="video_subtitles_off">معطّلة</string>
     <string name="video_subtitles_none">لا ترجمة نصية لهذا البث.</string>
-    <string name="video_screen">الشاشة</string>
     <string name="video_keep_screen">إبقاء الشاشة مضاءة أثناء التشغيل</string>
     <string name="video_keep_screen_desc">أثناء تشغيل الفيديو فقط</string>
     <string name="video_auto_next">تشغيل الحلقة التالية تلقائيًا</string>
     <string name="video_auto_next_desc">المتابعة عند انتهاء هذه الحلقة</string>
-    <string name="video_gestures">الإيماءات</string>
     <string name="video_gesture_double_tap">النقر المزدوج للتنقل</string>
     <string name="video_gesture_vertical_swipe">السحب لتغيير السطوع ومستوى الصوت</string>
     <string name="video_gesture_long_press">الضغط المطوّل لسرعة 2x</string>
@@ -1793,7 +1569,6 @@
     <string name="video_seconds_value">%1$s ث</string>
     <string name="video_gesture_sensitivity">حساسية السحب</string>
     <string name="video_gesture_sensitivity_desc">أقل يبدأ التنقل أسرع</string>
-    <string name="video_quality_choose">اختيار الجودة</string>
     <string name="video_quality_choose_desc">تُستخدم لكل حلقات هذا الكتاب. يمكنك تغييرها لاحقًا في إعدادات المشغّل.</string>
     <string name="video_source_fmt">المصدر %1$d</string>
     <string name="video_track_fmt">المسار %1$d</string>
@@ -1843,7 +1618,6 @@
     <string name="book_source_open_page">فتح صفحة المصدر</string>
     <string name="book_source_login_webview">تسجيل الدخول (WebView)</string>
     <string name="book_source_login_desc">فصول VIP وملفات تعريف الارتباط</string>
-    <string name="book_source_page_desc">فتح صفحة المصدر في المتصفح المدمج</string>
     <string name="book_download_panel_desc">الفصول التالية من موضعك</string>
     <string name="book_download_next_desc">من موضعك الحالي</string>
     <string name="book_download_all_unread_desc">كل فصل غير مقروء</string>
@@ -1851,8 +1625,6 @@
     <string name="book_tool_source">المصدر</string>
     <string name="book_tools_scope">هذا العنوان فقط</string>
     <string name="book_tool_epub_no_chapters">لا فصول منزّلة</string>
-    <string name="rd_book_not_found">الكتاب غير موجود</string>
-    <string name="rd_no_chapters">لا توجد فصول</string>
     <string name="updates_remaining_hm_fmt">%1$d س %2$d د</string>
     <string name="updates_remaining_m_fmt">%1$d د</string>
     <string name="dash_load_error">تعذّر تحميل بيانات لوحة التحكم</string>
@@ -1915,8 +1687,6 @@
     <string name="st_manga_ahead_desc">How many pages after the visible one are prepared in advance</string>
     <string name="st_manga_ahead_safe">على 4 جيجابايت احتفظ بـ 2–5 صفحات؛ وعلى 8 جيجابايت حتى 10.</string>
     <string name="st_manga_not_supported">Manga translation needs a device with at least 4 GB of RAM</string>
-    <string name="st_manga_clear">Clear manga translations</string>
-    <string name="st_manga_clear_value">%1$d MB</string>
     <string name="tool_translator_manga">Manga translator</string>
     <string name="tool_translator_desc_manga">Language, provider and lettering for this title</string>
     <string name="st_manga_ocr_models">OCR models</string>
@@ -1928,7 +1698,6 @@
     <string name="st_manga_models_progress">%1$d%%</string>
     <string name="st_manga_models_failed">Download failed. Check your connection and try again.</string>
     <string name="st_manga_models_confirm">The on-device engine needs about 70 MB of models (text erasing). They are downloaded once and stay in the app storage. Download now?</string>
-    <string name="st_manga_clear_confirm">Every lettered manga page is deleted. Pages are translated again on the next reading.</string>
     <string name="st_tr_pair_missing_toast">Translation is on for this book, but the language pair is not set. Choose both languages in the book translator.</string>
     <string name="st_manga_engine_stopped">Manga translation engine stopped: %1$s</string>
     <string name="st_manga_engine_stage_unknown">no stage recorded</string>
@@ -1964,6 +1733,8 @@
     <string name="gl_toggle_underline_desc">اضغط مصطلحًا مسطّرًا لفتح بطاقته.</string>
     <string name="gl_show_original">إظهار الأصل</string>
     <string name="gl_show_original_desc">يضيف الأصل بين قوسين بعد المصطلح.</string>
+    <string name="gl_original_block">الفقرة الأصلية</string>
+    <string name="gl_candidates_hint">اختر عبارة أصلية من هذه الفقرة أو أدخلها أدناه</string>
     <string name="gl_original_off">أبدًا</string>
     <string name="gl_original_first">أول مرة في الفصل</string>
     <string name="gl_original_every">كل مرة</string>
@@ -2219,6 +1990,29 @@
     <string name="st_tr_logs_no_matches_desc">جرّب بحثاً أو تصفية مختلفة.</string>
     <string name="st_tr_logs_load_error_desc">تعذّرت قراءة ملف السجل. أعد المحاولة أو امسحه.</string>
     <string name="st_tr_logs_payload_fmt">%1$d · %2$d حرف</string>
+    <string name="st_tr_logs_settings">إعدادات السجلات</string>
+    <string name="st_tr_logs_settings_desc">اختر المزوّدين الذين يكتبون السجلات وعدد أحدث الإدخالات المحفوظة.</string>
+    <string name="st_tr_logs_limit">الحد الأقصى للإدخالات</string>
+    <string name="st_tr_logs_limit_desc">مشترك بين كل المزوّدين. خفض الحد يحذف الإدخالات الأقدم فورًا.</string>
+    <string name="st_tr_logs_providers_fmt">المزوّدون (%1$d/%2$d)</string>
+    <string name="st_tr_logs_disable_all">تعطيل الكل</string>
+    <string name="st_tr_logs_enable_all">تفعيل الكل</string>
+    <string name="st_tr_logs_disabled_title">تسجيل السجلات متوقف</string>
+    <string name="st_tr_logs_disabled_desc">لا تُحفظ أحداث جديدة. افتح إعدادات السجلات لتفعيل المزوّدين.</string>
+    <string name="st_tr_logs_disabled_empty_title">تسجيل السجلات متوقف</string>
+    <string name="st_tr_logs_disabled_empty_desc">فعّل مزوّدًا واحدًا على الأقل في إعدادات السجلات لحفظ الطلبات.</string>
+    <string name="st_tr_logs_open_settings">إعدادات السجلات</string>
+    <string name="st_tr_logs_book">الكتاب</string>
+    <string name="st_tr_logs_books">الكتب</string>
+    <string name="st_tr_logs_chapter">الفصل</string>
+    <string name="st_tr_logs_chapter_number">رقم الفصل</string>
+    <string name="st_tr_logs_page">صفحة</string>
+    <string name="st_tr_logs_pages">صفحات</string>
+    <string name="st_tr_logs_translated_book">الكتاب المترجم</string>
+    <string name="st_tr_logs_translated_books">الكتب المترجمة</string>
+    <string name="st_tr_logs_translated_status">الحالة المترجمة</string>
+    <string name="st_tr_logs_translated_genres">الأنواع المترجمة</string>
+    <string name="st_tr_logs_translated_chapters">الفصول المترجمة</string>
     <string name="st_tr_dur_ms_fmt">%1$d مللي ثانية</string>
     <string name="st_tr_dur_s_fmt">%1$s ث</string>
     <string name="st_tr_log_kind_chapter">فصل</string>

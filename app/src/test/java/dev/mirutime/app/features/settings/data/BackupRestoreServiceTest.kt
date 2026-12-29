@@ -78,6 +78,32 @@ class BackupRestoreServiceTest {
     }
 
     @Test
+    fun `valid archive restores translation log settings`() {
+        val env = environment()
+        env.settingsStore.save(
+            PersistedSettings(
+                translationLogEnabledProviders = listOf("GEMINI"),
+                translationLogMaxEntries = 100,
+            ),
+        )
+        val settings = PersistedSettings(
+            translationLogEnabledProviders = listOf("GOOGLE_FREE"),
+            translationLogMaxEntries = 500,
+        )
+        val archive = archive(settings = settings)
+
+        val result = env.service.restoreNow(archive.inputStream())
+
+        assertTrue(result.error, result.applied)
+        assertEquals(listOf("GOOGLE_FREE"), result.settings?.translationLogEnabledProviders)
+        assertEquals(500, result.settings?.translationLogMaxEntries)
+        val loaded = env.settingsStore.load()
+        assertEquals(listOf("GOOGLE_FREE"), loaded.translationLogEnabledProviders)
+        assertEquals(500, loaded.translationLogMaxEntries)
+        assertFalse(env.stagingRoot.exists())
+    }
+
+    @Test
     fun `schema mismatch is rejected and leaves no staging`() {
         val env = environment()
         val archive = archive(schemaVersion = LibrarySchema)
@@ -968,7 +994,8 @@ class BackupRestoreServiceTest {
 
     @Test
     fun `recovery restores covers when the journal was never written`() = runBlocking {
-        val env = environment()
+        // The settings JSON counts against the archive budget; give the fixture room.
+        val env = environment(maxTotalBytes = 8192)
         val archive = archive(
             files = listOf(
                 fileEntry("files/covers/1/cover", "stored-cover", kind = "cover", bookId = 1),
@@ -982,6 +1009,7 @@ class BackupRestoreServiceTest {
             importDatabase = { _, _, _, _, _ -> LibraryImportReport(bookIdMap = mapOf(1L to 7L)) },
             journalExists = { true },
             restoreBookIdMap = { _, _ -> mapOf(1L to 7L) },
+            maxTotalBytes = 8192,
         )
 
         val result = env.service.recoverInterruptedRestore()
@@ -1016,7 +1044,8 @@ class BackupRestoreServiceTest {
 
     @Test
     fun `restore works when image files are not included`() {
-        val env = environment()
+        // The settings JSON counts against the archive budget; give the fixture room.
+        val env = environment(maxTotalBytes = 8192)
         val archive = archive(
             imagesIncluded = false,
             files = listOf(
@@ -1045,6 +1074,9 @@ class BackupRestoreServiceTest {
                 LibraryImportReport(bookIdMap = mapOf(1L to 1L))
             },
             reloadPlugins = { reloads++ },
+            // The default narrow budget is mostly consumed by the settings
+            // JSON; this test only needs room for its three plugin files.
+            maxTotalBytes = 8192,
         )
         val archive = archive(
             plugins = listOf(
@@ -1137,7 +1169,7 @@ class BackupRestoreServiceTest {
 
     @Test
     fun `reader preferences and assets roundtrip`() {
-        val env = environment()
+        val env = environment(maxTotalBytes = 8192)
         val prefs = ReaderBackupPrefs(
             theme = mapOf("mode" to "Night", "custom_bg" to "/files/backgrounds/bg.jpg"),
             readerConfig = mapOf("mode" to "Paged", "style" to "{}"),
@@ -1162,6 +1194,38 @@ class BackupRestoreServiceTest {
         assertEquals("background", env.file("backgrounds/bg.jpg").readText())
         assertFalse(env.stagingRoot.exists())
         assertFalse(env.rollbackRoot.exists())
+    }
+
+    @Test
+    fun `app font settings and custom font file restore into a fresh files dir`() {
+        val env = environment(maxTotalBytes = 8192)
+        val settings = PersistedSettings(
+            appFontFamily = "serif",
+            appCustomFontFile = "font-abc123-Inter.ttf",
+            appCustomFontName = "Inter",
+        )
+        val archive = archive(
+            settings = settings,
+            reader = ReaderBackupPrefs(),
+            readerAssets = listOf(
+                ManifestReaderAsset(
+                    "reader/assets/fonts/font-abc123-Inter.ttf",
+                    "restored-font".encodeToByteArray(),
+                ),
+            ),
+        )
+
+        val result = env.service.restoreNow(archive.inputStream())
+
+        assertTrue(result.error, result.applied)
+        val loaded = env.settingsStore.load()
+        assertEquals("serif", loaded.appFontFamily)
+        assertEquals("font-abc123-Inter.ttf", loaded.appCustomFontFile)
+        assertEquals("Inter", loaded.appCustomFontName)
+        val restored = dev.mirutime.app.design.appFontFile(env.filesDir, loaded.appCustomFontFile)
+        assertTrue(restored != null && restored.isFile)
+        assertEquals("restored-font", restored!!.readText())
+        assertEquals(File(env.filesDir, "reader/fonts/font-abc123-Inter.ttf").canonicalFile, restored)
     }
 
     @Test

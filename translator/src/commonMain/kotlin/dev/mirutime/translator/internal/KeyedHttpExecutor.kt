@@ -10,6 +10,8 @@ import dev.mirutime.translator.TranslationOperationKind
 import dev.mirutime.translator.TranslationRequestMeta
 import dev.mirutime.translator.maskApiKey
 import dev.mirutime.translator.redactedMessage
+import dev.mirutime.translator.sanitizeLogTitle
+import dev.mirutime.translator.sanitizeLogTitles
 import dev.mirutime.translator.statusCode
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -98,6 +100,13 @@ internal fun emitPreExecutorFailure(
                 },
                 error = error.redactedMessage,
                 isFinal = true,
+                bookTitle = sanitizeLogTitle(resolvedMeta.bookTitle),
+                bookTitles = sanitizeLogTitles(resolvedMeta.bookTitles),
+                bookCount = resolvedMeta.bookCount,
+                chapterTitle = sanitizeLogTitle(resolvedMeta.chapterTitle),
+                chapterIndex = resolvedMeta.chapterIndex,
+                pageIndex = resolvedMeta.pageIndex,
+                pageIndexes = resolvedMeta.pageIndexes,
             ),
         )
     }
@@ -436,6 +445,20 @@ internal class KeyedHttpExecutor(
 
         private fun host(): String? = logHost
 
+        private fun bookTitle(): String? = sanitizeLogTitle(context?.meta?.bookTitle)
+
+        private fun bookTitles(): List<String> = sanitizeLogTitles(context?.meta?.bookTitles)
+
+        private fun bookCount(): Int? = context?.meta?.bookCount
+
+        private fun chapterTitle(): String? = sanitizeLogTitle(context?.meta?.chapterTitle)
+
+        private fun chapterIndex(): Int? = context?.meta?.chapterIndex
+
+        private fun pageIndex(): Int? = context?.meta?.pageIndex
+
+        private fun pageIndexes(): List<Int> = context?.meta?.pageIndexes.orEmpty()
+
         suspend fun emitRunning(attempt: Int, keyLabel: String?) {
             val listener = eventListener ?: return
             val reqId = id()
@@ -455,6 +478,13 @@ internal class KeyedHttpExecutor(
                         attempt = attempt,
                         outcome = TranslationLogOutcome.RUNNING,
                         isFinal = false,
+                        bookTitle = bookTitle(),
+                        bookTitles = bookTitles(),
+                        bookCount = bookCount(),
+                        chapterTitle = chapterTitle(),
+                        chapterIndex = chapterIndex(),
+                        pageIndex = pageIndex(),
+                        pageIndexes = pageIndexes(),
                     ),
                 )
             }
@@ -482,6 +512,13 @@ internal class KeyedHttpExecutor(
                         totalDurationMs = started.elapsedNow().inWholeMilliseconds,
                         outcome = TranslationLogOutcome.SUCCESS,
                         isFinal = true,
+                        bookTitle = bookTitle(),
+                        bookTitles = bookTitles(),
+                        bookCount = bookCount(),
+                        chapterTitle = chapterTitle(),
+                        chapterIndex = chapterIndex(),
+                        pageIndex = pageIndex(),
+                        pageIndexes = pageIndexes(),
                     ),
                 )
             }
@@ -510,6 +547,13 @@ internal class KeyedHttpExecutor(
                             outcome = TranslationLogOutcome.CANCELLED,
                             error = "cancelled",
                             isFinal = true,
+                            bookTitle = bookTitle(),
+                            bookTitles = bookTitles(),
+                            bookCount = bookCount(),
+                            chapterTitle = chapterTitle(),
+                            chapterIndex = chapterIndex(),
+                            pageIndex = pageIndex(),
+                            pageIndexes = pageIndexes(),
                         ),
                     )
                 }
@@ -553,6 +597,13 @@ internal class KeyedHttpExecutor(
                         outcome = outcome,
                         error = error.redactedMessage,
                         isFinal = isFinal,
+                        bookTitle = bookTitle(),
+                        bookTitles = bookTitles(),
+                        bookCount = bookCount(),
+                        chapterTitle = chapterTitle(),
+                        chapterIndex = chapterIndex(),
+                        pageIndex = pageIndex(),
+                        pageIndexes = pageIndexes(),
                     ),
                 )
             }

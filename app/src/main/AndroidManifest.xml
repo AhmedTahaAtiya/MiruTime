@@ -7,13 +7,6 @@
     <!-- Android 17+ gates private-network addresses (local LLM servers) behind
     a runtime grant; the settings screen asks when the endpoint is local. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-    <!-- Shared-storage file paths typed as custom backgrounds (API-gated;
-    SAF content URIs need no permission). Runtime grant is requested by the
-    system on first read attempt outside app-private dirs. -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />

@@ -136,6 +136,10 @@ data class CatalogBook(
     // OPDS only: the library key of the imported book behind this card. A tap
     // opens it instead of downloading the entry again.
     val libraryBookKey: String? = null,
+    // Plugin-supplied short labels for the cover corners (see the plugin guide).
+    val topRightBadge: String? = null,
+    val bottomRightBadge: String? = null,
+    val bottomLeftBadge: String? = null,
 ) {
     val bookKey: String = libraryBookKey(installId, bookUrl)
 }

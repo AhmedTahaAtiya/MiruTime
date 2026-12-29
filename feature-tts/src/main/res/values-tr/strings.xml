@@ -78,6 +78,8 @@
     <string name="rd_tts_saved_delete_confirm">Sil</string>
     <string name="rd_tts_saved_detail_fmt">%1$.2f× · perde %2$.2f</string>
     <string name="rd_tts_floating_player">Yüzen oynatıcı</string>
+    <string name="rd_tts_image_signal">Görsel sinyali</string>
+    <string name="rd_tts_image_signal_desc">Ekran kapalıyken veya uygulama arka plandayken okuma bir görsele ulaştığında kısa ve hafif bir ses çal.</string>
     <string name="rd_tts_mini_player">Mini oynatıcı</string>
     <string name="rd_tts_mini_player_desc">TTS durdurulduğunda bile mini oynatıcıyı okuyucu menüsünde tut.</string>
     <string name="rd_tts_floating_open">Yüzen TTS oynatıcısını aç</string>

@@ -21,9 +21,27 @@ enum class NoiseReason {
  */
 object SpeechText {
 
+    private const val ESC = '\u001B'
+    private const val BEL = '\u0007'
+    private const val CSI_C1 = '\u009B'
+    private const val OSC_C1 = '\u009D'
+    private const val DCS_C1 = '\u0090'
+    private const val SOS_C1 = '\u0098'
+    private const val ST_C1 = '\u009C'
+    private const val PM_C1 = '\u009E'
+    private const val APC_C1 = '\u009F'
+    private const val KEYCAP = '\u20E3'
+    private const val VS16 = '\uFE0F'
+
+    /** Payload bound for OSC/DCS/etc., so a stray introducer never eats a paragraph. */
+    private const val MAX_STRING_SEQUENCE = 512
+
     /** Null when the block carries something worth speaking. */
     fun noiseReason(text: String): NoiseReason? {
-        val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        // ANSI sequences must not break line/status/divider shapes. Only ANSI
+        // is blanked here: masking emoji/symbols first would turn prose like
+        // "He said: 5 😀" into a stat line and silence it.
+        val lines = maskAnsiCopy(text).lines().map { it.trim() }.filter { it.isNotEmpty() }
         if (lines.isEmpty()) return NoiseReason.EMPTY
         if (lines.all { TextStructure.isDecorationOnly(it) }) return NoiseReason.DECORATION
         if (lines.all { TextStructure.isStatusDividerLine(it) || TextStructure.isRepeatedCharDivider(it) }) {
@@ -49,10 +67,12 @@ object SpeechText {
 
     fun isNoiseBlock(text: String): Boolean = noiseReason(text) != null
 
-    /** Same-length copy with whitespace controls and edge decoration blanked. */
+    /** Same-length copy with ANSI, silent code points, whitespace controls and edge decoration blanked. */
     fun mask(text: String): String {
         if (text.isEmpty()) return text
         val chars = text.toCharArray()
+        // Order matters: ANSI/silent first so wrapped edge decoration is still stripped.
+        maskSilent(chars)
         var start = 0
         while (start <= chars.size) {
             val newline = text.indexOf('\n', start)
@@ -65,6 +85,133 @@ object SpeechText {
             if (isWhitespaceControl(chars[index])) chars[index] = ' '
         }
         return String(chars)
+    }
+
+    private fun maskAnsiCopy(text: String): String {
+        if (text.isEmpty()) return text
+        val chars = text.toCharArray()
+        maskAnsi(chars)
+        return String(chars)
+    }
+
+    /** Blanks ANSI escape sequences and speech-silent code points in place. */
+    private fun maskSilent(chars: CharArray) {
+        maskAnsi(chars)
+        var index = 0
+        while (index < chars.size) {
+            val keycap = keycapLength(chars, index)
+            if (keycap > 0) {
+                // Whole keycap sequence, leading digit/#/* included, else "1" is spoken.
+                blank(chars, index, index + keycap)
+                index += keycap
+                continue
+            }
+            val codePoint = Character.codePointAt(chars, index)
+            val count = Character.charCount(codePoint)
+            if (TextStructure.isSpeechSilentCodePoint(codePoint)) {
+                // A supplementary code point is two UTF-16 units; blank both to keep length.
+                blank(chars, index, index + count)
+            }
+            index += count
+        }
+    }
+
+    /** Length of `[0-9#*] FE0F? 20E3` starting at [index], or 0. */
+    private fun keycapLength(chars: CharArray, index: Int): Int {
+        val base = chars[index]
+        if (base !in '0'..'9' && base != '#' && base != '*') return 0
+        var next = index + 1
+        if (next < chars.size && chars[next] == VS16) next++
+        return if (next < chars.size && chars[next] == KEYCAP) next + 1 - index else 0
+    }
+
+    private fun maskAnsi(chars: CharArray) {
+        var index = 0
+        while (index < chars.size) {
+            index = when (chars[index]) {
+                ESC -> maskEscape(chars, index)
+                CSI_C1 -> maskCsi(chars, index, index + 1)
+                OSC_C1 -> maskStringSequence(chars, index, index + 1, belTerminated = true)
+                DCS_C1, SOS_C1, PM_C1, APC_C1 ->
+                    maskStringSequence(chars, index, index + 1, belTerminated = false)
+                else -> index + 1
+            }
+        }
+    }
+
+    private fun maskEscape(chars: CharArray, start: Int): Int {
+        val next = start + 1
+        if (next >= chars.size) {
+            blank(chars, start, next)
+            return next
+        }
+        return when (chars[next]) {
+            '[' -> maskCsi(chars, start, next + 1)
+            ']' -> maskStringSequence(chars, start, next + 1, belTerminated = true)
+            'P', 'X', '^', '_' -> maskStringSequence(chars, start, next + 1, belTerminated = false)
+            else -> maskSingleEscape(chars, start, next)
+        }
+    }
+
+    /** CSI: introducer + params 0x30..0x3F* + intermediates 0x20..0x2F* + final 0x40..0x7E. */
+    private fun maskCsi(chars: CharArray, start: Int, scanFrom: Int): Int {
+        var i = scanFrom
+        while (i < chars.size && chars[i] in '\u0030'..'\u003F') i++
+        while (i < chars.size && chars[i] in '\u0020'..'\u002F') i++
+        if (i < chars.size && chars[i] in '\u0040'..'\u007E') {
+            blank(chars, start, i + 1)
+            return i + 1
+        }
+        // Incomplete/malformed: mask only the recognized prefix (never crosses \n or \r).
+        blank(chars, start, i)
+        return i
+    }
+
+    /** Single ESC: ESC + intermediates 0x20..0x2F* + final 0x30..0x7E; otherwise just ESC. */
+    private fun maskSingleEscape(chars: CharArray, start: Int, scanFrom: Int): Int {
+        var i = scanFrom
+        while (i < chars.size && chars[i] in '\u0020'..'\u002F') i++
+        if (i < chars.size && chars[i] in '\u0030'..'\u007E') {
+            blank(chars, start, i + 1)
+            return i + 1
+        }
+        blank(chars, start, scanFrom)
+        return scanFrom
+    }
+
+    /** OSC/DCS/SOS/PM/APC payload until BEL (OSC only), ST, newline or the length limit. */
+    private fun maskStringSequence(
+        chars: CharArray,
+        start: Int,
+        scanFrom: Int,
+        belTerminated: Boolean,
+    ): Int {
+        val limit = minOf(chars.size, start + MAX_STRING_SEQUENCE)
+        var i = scanFrom
+        while (i < limit) {
+            val ch = chars[i]
+            if (ch == '\n' || ch == '\r') break
+            if (belTerminated && ch == BEL) {
+                blank(chars, start, i + 1)
+                return i + 1
+            }
+            if (ch == ST_C1) {
+                blank(chars, start, i + 1)
+                return i + 1
+            }
+            if (ch == ESC && i + 1 < limit && chars[i + 1] == '\\') {
+                blank(chars, start, i + 2)
+                return i + 2
+            }
+            i++
+        }
+        // Unclosed/stretched: mask only what was recognized before the break or limit.
+        blank(chars, start, i)
+        return i
+    }
+
+    private fun blank(chars: CharArray, from: Int, to: Int) {
+        for (index in from until to) chars[index] = ' '
     }
 
     private fun stripEdges(line: String): String {

@@ -7,6 +7,7 @@ import android.view.Window
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
@@ -36,6 +37,10 @@ internal fun readerExitKeepsSystemBarsHidden(): Boolean = false
  * back while it is visible leaves the reader instead of just hiding the menu.
  */
 internal fun readerBackClosesOverlay(panelOpen: Boolean): Boolean = panelOpen
+
+// Reader panels own Back while open, so an active text selection underneath
+// must not steal it.
+internal val LocalReaderSelectionBackEnabled = compositionLocalOf { true }
 
 /**
  * Synchronous exit path for the reader's own back buttons: show the bars

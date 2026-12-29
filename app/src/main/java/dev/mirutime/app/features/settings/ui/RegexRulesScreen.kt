@@ -42,6 +42,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -217,7 +218,7 @@ fun RegexRulesScreen(
     // A term carried in from the reader selection menu: seed a literal,
     // whole-word rule in this book's list so only the replacement is left.
     var seededTerm by rememberSaveable { mutableStateOf(false) }
-    var seededRuleId by rememberSaveable { mutableStateOf(0L) }
+    var seededRuleId by rememberSaveable { mutableLongStateOf(0L) }
     LaunchedEffect(initialFind) {
         // Blocks are replaced one at a time, so only the selection's first line
         // can be a term.

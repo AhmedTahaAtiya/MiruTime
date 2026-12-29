@@ -49,7 +49,8 @@ class DownloadEngineTest {
 
     private fun engine(
         pageFetcher: suspend (String, String) -> ByteArray? = { _, _ -> null },
-        chapterDelayMs: () -> Long = { 0L },
+        chapterDelayMs: (String) -> Long = { 0L },
+        pageDelayMs: () -> Long = { 0L },
         sleep: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
         fileStore: DownloadFileStore = files,
         mangaTranslate: ((String, Int, String) -> Unit)? = null,
@@ -63,6 +64,7 @@ class DownloadEngineTest {
         clock = { 100L },
         log = { logs += it },
         chapterDelayMs = chapterDelayMs,
+        pageDelayMs = pageDelayMs,
         sleep = sleep,
         onTextChapterDownloaded = onTextChapterDownloaded,
         mangaTranslate = mangaTranslate,
@@ -1098,6 +1100,30 @@ class DownloadEngineTest {
     }
 
     @Test
+    fun `chapter delay asks for the book install id so a per-plugin override wins`() = runTest {
+        store.bookRow = testBook().copy(installId = "plugin-a")
+        provider.contents[1] = FakeProvider.Update("<p>one</p>")
+        provider.contents[2] = FakeProvider.Update("<p>two</p>")
+        val requestedSources = mutableListOf<String>()
+        var delays = 0
+        val engine = engine(
+            chapterDelayMs = { sourceId ->
+                requestedSources += sourceId
+                if (sourceId == "plugin-a") 0L else 9_999L
+            },
+            sleep = { delays++ },
+        )
+        engine.enqueueNow(bookUrl, listOf(1, 2))
+
+        val outcome = engine.run(1, attempt = 1)
+
+        assertEquals(2, outcome.completed)
+        assertEquals(listOf("plugin-a"), requestedSources)
+        assertEquals(0, delays)
+        assertFalse(logs.any { it.contains("chapterDelayMs=") })
+    }
+
+    @Test
     fun `no delay after the last successful chapter`() = runTest {
         provider.contents[1] = FakeProvider.Update("<p>one</p>")
         var delays = 0
@@ -1169,6 +1195,225 @@ class DownloadEngineTest {
         val chapterId = store.chapterRows.first { it.idx == 1 }.chapterId
         assertEquals(jpeg.size, files.readChapterImage(1L, chapterId, goodUrl)?.size)
         assertEquals(null, files.readChapterImage(1L, chapterId, badUrl))
+    }
+
+    @Test
+    fun `manga pages are spaced by pageDelayMs not chapterDelayMs`() = runTest {
+        store.bookRow = testBook(contentType = "Manga")
+        provider.pageUrls[1] = listOf(
+            "https://cdn.test/1.jpg",
+            "https://cdn.test/2.png",
+            "https://cdn.test/3.jpg",
+        )
+        val delays = mutableListOf<Long>()
+        val engine = engine(
+            pageFetcher = { _, url -> url.toByteArray() },
+            chapterDelayMs = { 9_999L },
+            pageDelayMs = { 1_500L },
+            sleep = { delays += it },
+        )
+
+        engine.enqueueNow(bookUrl, listOf(1))
+        val outcome = engine.run(1)
+
+        assertEquals(1, outcome.completed)
+        assertEquals(listOf(1_500L, 1_500L), delays)
+        assertTrue(
+            logs.any { it.contains("pageDelayMs=1500") && it.contains("between=manga-pages") },
+        )
+        assertFalse(logs.any { it.contains("chapterDelayMs=") })
+    }
+
+    @Test
+    fun `a single manga page runs without delay`() = runTest {
+        store.bookRow = testBook(contentType = "Manga")
+        provider.pageUrls[1] = listOf("https://cdn.test/1.jpg")
+        val delays = mutableListOf<Long>()
+        val engine = engine(
+            pageFetcher = { _, url -> url.toByteArray() },
+            chapterDelayMs = { 9_999L },
+            pageDelayMs = { 1_500L },
+            sleep = { delays += it },
+        )
+
+        engine.enqueueNow(bookUrl, listOf(1))
+
+        assertEquals(1, engine.run(1).completed)
+        assertTrue(delays.isEmpty())
+    }
+
+    @Test
+    fun `pause during manga page delay stops before the next page`() = runTest {
+        store.bookRow = testBook(contentType = "Manga")
+        val urls = listOf("https://cdn.test/1.jpg", "https://cdn.test/2.png")
+        provider.pageUrls[1] = urls
+        val fetches = mutableMapOf<String, Int>()
+        var engine: DownloadEngine? = null
+        engine = engine(
+            pageFetcher = { _, url ->
+                fetches[url] = (fetches[url] ?: 0) + 1
+                url.toByteArray()
+            },
+            pageDelayMs = { 500L },
+            sleep = { engine!!.pauseNow(1) },
+        )
+
+        engine.enqueueNow(bookUrl, listOf(1))
+        val outcome = engine.run(1)
+
+        assertEquals(0, outcome.completed)
+        assertEquals(1, fetches[urls[0]])
+        assertEquals(null, fetches[urls[1]])
+        assertTrue(store.pages.isEmpty())
+        assertTrue(logs.any { it.contains("pageDelayMs=500") && it.contains("between=manga-pages") })
+    }
+
+    @Test
+    fun `inline images are spaced between uncached fetches by pageDelayMs`() = runTest {
+        val urls = listOf(
+            "https://cdn.example/1.jpg",
+            "https://cdn.example/2.jpg",
+            "https://cdn.example/3.jpg",
+        )
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0x00, 0x10)
+        provider.contents[1] = FakeProvider.Update(
+            urls.joinToString(prefix = "<p>", postfix = "</p>") { "<img src=\"$it\"/>" },
+        )
+        val delays = mutableListOf<Long>()
+        val engine = engine(
+            pageFetcher = { _, _ -> jpeg },
+            chapterDelayMs = { 9_999L },
+            pageDelayMs = { 1_250L },
+            sleep = { delays += it },
+        )
+
+        engine.enqueueNow(bookUrl, listOf(1))
+        val outcome = engine.run(1)
+
+        assertEquals(1, outcome.completed)
+        assertEquals(listOf(1_250L, 1_250L), delays)
+        assertTrue(
+            logs.any { it.contains("pageDelayMs=1250") && it.contains("between=inline-images") },
+        )
+        assertFalse(logs.any { it.contains("chapterDelayMs=") })
+    }
+
+    @Test
+    fun `a single uncached inline image runs without delay`() = runTest {
+        val url = "https://cdn.example/only.jpg"
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0x00, 0x10)
+        provider.contents[1] = FakeProvider.Update("<p><img src=\"$url\"/></p>")
+        val delays = mutableListOf<Long>()
+        val engine = engine(
+            pageFetcher = { _, _ -> jpeg },
+            chapterDelayMs = { 9_999L },
+            pageDelayMs = { 1_250L },
+            sleep = { delays += it },
+        )
+
+        engine.enqueueNow(bookUrl, listOf(1))
+        val outcome = engine.run(1)
+
+        assertEquals(1, outcome.completed)
+        assertTrue(delays.isEmpty())
+    }
+
+    @Test
+    fun `cached inline images run without delay`() = runTest {
+        val urls = listOf(
+            "https://cdn.example/cached-1.jpg",
+            "https://cdn.example/cached-2.jpg",
+        )
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0x00, 0x10)
+        provider.contents[1] = FakeProvider.Update(
+            urls.joinToString(prefix = "<p>", postfix = "</p>") { "<img src=\"$it\"/>" },
+        )
+        val chapterId = store.chapterRows.first { it.idx == 1 }.chapterId
+        files.registerChapterImages(1L, chapterId, urls)
+        urls.forEach { files.writeChapterImage(1L, chapterId, it, jpeg) }
+        val delays = mutableListOf<Long>()
+        val engine = engine(
+            pageFetcher = { _, _ -> error("cached images must not be fetched") },
+            chapterDelayMs = { 9_999L },
+            pageDelayMs = { 1_250L },
+            sleep = { delays += it },
+        )
+
+        engine.enqueueNow(bookUrl, listOf(1))
+        val outcome = engine.run(1)
+
+        assertEquals(1, outcome.completed)
+        assertTrue(delays.isEmpty())
+    }
+
+    @Test
+    fun `pause during inline image delay stops before fetching the next image`() = runTest {
+        val urls = listOf(
+            "https://cdn.example/1.jpg",
+            "https://cdn.example/2.jpg",
+        )
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0x00, 0x10)
+        provider.contents[1] = FakeProvider.Update(
+            urls.joinToString(prefix = "<p>", postfix = "</p>") { "<img src=\"$it\"/>" },
+        )
+        val fetches = mutableMapOf<String, Int>()
+        var engine: DownloadEngine? = null
+        engine = engine(
+            pageFetcher = { _, url ->
+                fetches[url] = (fetches[url] ?: 0) + 1
+                jpeg
+            },
+            pageDelayMs = { 500L },
+            sleep = { engine!!.pauseNow(1) },
+        )
+
+        engine.enqueueNow(bookUrl, listOf(1))
+        val outcome = engine.run(1)
+
+        assertEquals(0, outcome.completed)
+        assertEquals(1, fetches[urls[0]])
+        assertEquals(null, fetches[urls[1]])
+        assertFalse(logs.any { it.contains("novel-image-download-failed") })
+        assertTrue(store.bodies.isEmpty())
+        assertTrue(logs.any { it.contains("pageDelayMs=500") && it.contains("between=inline-images") })
+    }
+
+    @Test
+    fun `chapter delay runs after a failed chapter before the next candidate`() = runTest {
+        provider.contents[2] = FakeProvider.Update("<p>two</p>")
+        val delays = mutableListOf<Long>()
+        val engine = engine(
+            chapterDelayMs = { 1_500L },
+            sleep = { delays += it },
+        )
+        engine.enqueueNow(bookUrl, listOf(1, 2))
+
+        val outcome = engine.run(1)
+
+        assertEquals(1, outcome.failed)
+        assertEquals(1, outcome.completed)
+        assertEquals(listOf(1_500L), delays)
+        assertTrue(
+            logs.any { it.contains("chapterDelayMs=1500") && it.contains("between=chapters") },
+        )
+    }
+
+    @Test
+    fun `no chapter delay after a stopped chapter`() = runTest {
+        provider.contents[1] = FakeProvider.Update("<p>one</p>")
+        provider.contents[2] = FakeProvider.Update("<p>two</p>")
+        provider.onContent = { store.bookRow = null }
+        val delays = mutableListOf<Long>()
+        val engine = engine(
+            chapterDelayMs = { 1_500L },
+            sleep = { delays += it },
+        )
+        engine.enqueueNow(bookUrl, listOf(1, 2))
+
+        val outcome = engine.run(1)
+
+        assertEquals(0, outcome.completed)
+        assertTrue(delays.isEmpty())
     }
 }
 

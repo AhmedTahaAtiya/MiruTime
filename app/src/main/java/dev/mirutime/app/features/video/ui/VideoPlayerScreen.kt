@@ -564,9 +564,6 @@ private fun VideoSurface(
                         ?.height
                         ?: 0
                 },
-                onToggleControls = { playerView ->
-                    (playerView as? PlayerView)?.toggleController()
-                },
                 onHud = { gestureHud.value = it },
             )
         }

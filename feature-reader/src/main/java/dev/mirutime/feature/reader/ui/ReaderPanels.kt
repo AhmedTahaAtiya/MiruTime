@@ -207,6 +207,9 @@ private fun ReaderStylePanel(
 ) {
     var resetConfirm by remember { mutableStateOf(false) }
     var fontSheetOpen by remember { mutableStateOf(false) }
+    // Created before the early returns so a ZIP candidate choice survives the
+    // reset confirmation and the family picker round trip.
+    val archiveState = remember { FontArchiveChoiceState<PendingFontArchive>() }
 
     if (resetConfirm) {
         AppBottomSheet(
@@ -218,6 +221,7 @@ private fun ReaderStylePanel(
             closeLabel = stringResource(R.string.lib_cancel),
             onDone = {
                 resetConfirm = false
+                archiveState.clearPending()
                 onStylePreview(ReaderStyle.Default)
             },
             content = {},
@@ -228,6 +232,7 @@ private fun ReaderStylePanel(
         ReaderFontChoiceSheet(
             selectedFontFamily = style.fontFamily,
             onSelect = {
+                archiveState.clearPending()
                 onStylePreview(
                     style.copy(
                         fontFamily = it,
@@ -270,6 +275,7 @@ private fun ReaderStylePanel(
             hostedInSheet = true,
             deferAssetDeletion = true,
             onOpenFontPicker = { fontSheetOpen = true },
+            archiveState = archiveState,
         )
     }
 }

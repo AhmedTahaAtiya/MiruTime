@@ -8,6 +8,7 @@ import dev.mirutime.app.features.finder.domain.LocalSources
 import dev.mirutime.app.features.library.domain.CardStyle
 import dev.mirutime.core.text.RegexRule
 import dev.mirutime.core.text.RegexRuleScope
+import dev.mirutime.translator.ProviderId
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
@@ -23,12 +24,30 @@ val defaultPromptPresets: List<Pair<String, String>> = listOf(
 // Only a missing pref falls back here; an explicit empty list stays empty.
 val defaultPinnedSources: List<String> = listOf(LocalSources.Books, LocalSources.Manga)
 
+val defaultTranslationLogProviders: List<String> = ProviderId.entries.map { it.name }
+const val DefaultTranslationLogMaxEntries: Int = 1000
+const val MinTranslationLogMaxEntries: Int = 100
+const val MaxTranslationLogMaxEntries: Int = 5000
+// Per-plugin delays share this ceiling; the global download delay keeps its own.
+const val MaxPluginDelayMs: Int = 10_000
+// Additive jitter: default preserves the previous 25% spread, 0 disables it.
+const val DefaultDelayJitterPercent: Int = 25
+const val MaxDelayJitterPercent: Int = 50
+
+internal fun canonicalTranslationLogProviders(values: Collection<String>): List<String> {
+    val known = values.mapNotNull { raw -> ProviderId.from(raw)?.name }.toSet()
+    return ProviderId.entries.map { it.name }.filter { it in known }
+}
+
 // ReaderStyle is intentionally absent: PrefsReaderConfigStore owns it in its
 // own preferences file. The download manager's fake work list and the
 // selection/dialog/draft state of settings screens are also not settings.
 @Serializable
 data class PersistedSettings(
     val appLanguage: String = "system",
+    val appFontFamily: String = AppFontDefault,
+    val appCustomFontFile: String? = null,
+    val appCustomFontName: String? = null,
     val downloadKeepMangaCache: Boolean = true,
     val downloadPagesAfterView: Boolean = false,
     val videoVariantByBook: Map<String, String> = emptyMap(),
@@ -117,6 +136,11 @@ data class PersistedSettings(
     val cloudflareBypass: Boolean = true,
     val massAddDelayMs: Int = 2000,
     val downloadDelayMs: Int = 2000,
+    val downloadPageDelayMs: Int = 250,
+    val downloadDelayBySource: Map<String, Int> = emptyMap(),
+    val chapterOpenDelayBySource: Map<String, Int> = emptyMap(),
+    val delayJitterPercent: Int = DefaultDelayJitterPercent,
+    val downloadJitterBySource: Map<String, Int> = emptyMap(),
     val autoBackup: Boolean = false,
     val backupDirectory: String = "",
     val backupMaxCount: Int = 5,
@@ -131,6 +155,8 @@ data class PersistedSettings(
     // Schema version of `book_search` content written by this build. 0 = the
     // index predates genres in `books.genresJson`, so startup backfills it.
     val searchIndexVersion: Int = 0,
+    val translationLogEnabledProviders: List<String> = defaultTranslationLogProviders,
+    val translationLogMaxEntries: Int = DefaultTranslationLogMaxEntries,
 ) {
     // API keys must never reach a log line. The generated data-class toString
     // would print every field, so keep only non-secret values here.
@@ -162,7 +188,9 @@ data class PersistedSettings(
             "backupIncludePlugins=$backupIncludePlugins, " +
             "backupIncludeHistoryOnly=$backupIncludeHistoryOnly, " +
             "backupLastTimestamp=$backupLastTimestamp, " +
-            "autoBackupLastTimestamp=$autoBackupLastTimestamp)"
+            "autoBackupLastTimestamp=$autoBackupLastTimestamp, " +
+            "translationLogProviders=${translationLogEnabledProviders.size}, " +
+            "translationLogMaxEntries=$translationLogMaxEntries)"
 }
 
 // JVM-testable seam over SharedPreferences. Values are String/Int/Long/Boolean.
@@ -269,6 +297,13 @@ class SettingsStore(private val values: KeyValueStore) {
         val defaults = PersistedSettings()
         val loaded = PersistedSettings(
             appLanguage = values.getString(KEY_APP_LANGUAGE) ?: defaults.appLanguage,
+            appFontFamily = values.getString(KEY_APP_FONT_FAMILY)
+                ?.takeIf { it.isNotBlank() }
+                ?: defaults.appFontFamily,
+            appCustomFontFile = values.getString(KEY_APP_FONT_CUSTOM_FILE)
+                ?.takeIf { it.isNotBlank() },
+            appCustomFontName = values.getString(KEY_APP_FONT_CUSTOM_NAME)
+                ?.takeIf { it.isNotBlank() },
             downloadKeepMangaCache = values.getBoolean(KEY_DOWNLOAD_KEEP_MANGA_CACHE)
                 ?: defaults.downloadKeepMangaCache,
             downloadPagesAfterView = values.getBoolean(KEY_DOWNLOAD_PAGES_AFTER_VIEW)
@@ -442,6 +477,20 @@ class SettingsStore(private val values: KeyValueStore) {
                 ?: defaults.catalogCoverBackfill,
             massAddDelayMs = values.getInt(KEY_MASS_ADD_DELAY_MS) ?: defaults.massAddDelayMs,
             downloadDelayMs = values.getInt(KEY_DOWNLOAD_DELAY_MS) ?: defaults.downloadDelayMs,
+            downloadPageDelayMs = values.getInt(KEY_DOWNLOAD_PAGE_DELAY_MS)
+                ?: defaults.downloadPageDelayMs,
+            downloadDelayBySource = values.getString(KEY_DOWNLOAD_DELAY_BY_SOURCE)
+                ?.let { decodeSourceIntMap(it, MaxPluginDelayMs) }
+                ?: defaults.downloadDelayBySource,
+            chapterOpenDelayBySource = values.getString(KEY_CHAPTER_OPEN_DELAY_BY_SOURCE)
+                ?.let { decodeSourceIntMap(it, MaxPluginDelayMs) }
+                ?: defaults.chapterOpenDelayBySource,
+            delayJitterPercent = (
+                values.getInt(KEY_DELAY_JITTER_PERCENT) ?: defaults.delayJitterPercent
+                ).coerceIn(0, MaxDelayJitterPercent),
+            downloadJitterBySource = values.getString(KEY_DOWNLOAD_JITTER_BY_SOURCE)
+                ?.let { decodeSourceIntMap(it, MaxDelayJitterPercent) }
+                ?: defaults.downloadJitterBySource,
             autoBackup = values.getBoolean(KEY_AUTO_BACKUP) ?: defaults.autoBackup,
             backupDirectory = values.getString(KEY_BACKUP_DIRECTORY) ?: defaults.backupDirectory,
             backupMaxCount = values.getInt(KEY_BACKUP_MAX_COUNT) ?: defaults.backupMaxCount,
@@ -462,6 +511,13 @@ class SettingsStore(private val values: KeyValueStore) {
             exportDirectory = values.getString(KEY_EXPORT_DIRECTORY) ?: defaults.exportDirectory,
             searchIndexVersion = values.getInt(KEY_SEARCH_INDEX_VERSION)
                 ?: defaults.searchIndexVersion,
+            translationLogEnabledProviders = values.getString(KEY_TRANSLATION_LOG_ENABLED_PROVIDERS)
+                ?.let(::decodeStringListStrict)
+                ?.let(::canonicalTranslationLogProviders)
+                ?: defaults.translationLogEnabledProviders,
+            translationLogMaxEntries = values.getInt(KEY_TRANSLATION_LOG_MAX_ENTRIES)
+                ?.coerceIn(MinTranslationLogMaxEntries, MaxTranslationLogMaxEntries)
+                ?: defaults.translationLogMaxEntries,
         )
         lastPersisted = loaded
         return loaded
@@ -472,6 +528,9 @@ class SettingsStore(private val values: KeyValueStore) {
         val written = values.put(
             mapOf(
                 KEY_APP_LANGUAGE to settings.appLanguage,
+                KEY_APP_FONT_FAMILY to settings.appFontFamily,
+                KEY_APP_FONT_CUSTOM_FILE to settings.appCustomFontFile.orEmpty(),
+                KEY_APP_FONT_CUSTOM_NAME to settings.appCustomFontName.orEmpty(),
                 KEY_DOWNLOAD_KEEP_MANGA_CACHE to settings.downloadKeepMangaCache,
                 KEY_DOWNLOAD_PAGES_AFTER_VIEW to settings.downloadPagesAfterView,
                 KEY_VIDEO_VARIANT_BY_BOOK to encodeVideoVariants(settings.videoVariantByBook),
@@ -559,6 +618,13 @@ class SettingsStore(private val values: KeyValueStore) {
                 KEY_CATALOG_COVER_BACKFILL to settings.catalogCoverBackfill,
                 KEY_MASS_ADD_DELAY_MS to settings.massAddDelayMs,
                 KEY_DOWNLOAD_DELAY_MS to settings.downloadDelayMs,
+                KEY_DOWNLOAD_PAGE_DELAY_MS to settings.downloadPageDelayMs,
+                KEY_DOWNLOAD_DELAY_BY_SOURCE to encodeSourceIntMap(settings.downloadDelayBySource),
+                KEY_CHAPTER_OPEN_DELAY_BY_SOURCE to
+                    encodeSourceIntMap(settings.chapterOpenDelayBySource),
+                KEY_DELAY_JITTER_PERCENT to settings.delayJitterPercent,
+                KEY_DOWNLOAD_JITTER_BY_SOURCE to
+                    encodeSourceIntMap(settings.downloadJitterBySource),
                 KEY_AUTO_BACKUP to settings.autoBackup,
                 KEY_BACKUP_DIRECTORY to settings.backupDirectory,
                 KEY_BACKUP_MAX_COUNT to settings.backupMaxCount,
@@ -571,6 +637,9 @@ class SettingsStore(private val values: KeyValueStore) {
                 KEY_AUTO_BACKUP_LAST_TIMESTAMP to settings.autoBackupLastTimestamp,
                 KEY_EXPORT_DIRECTORY to settings.exportDirectory,
                 KEY_SEARCH_INDEX_VERSION to settings.searchIndexVersion,
+                KEY_TRANSLATION_LOG_ENABLED_PROVIDERS to
+                    encodeStringList(settings.translationLogEnabledProviders),
+                KEY_TRANSLATION_LOG_MAX_ENTRIES to settings.translationLogMaxEntries,
             ),
         )
         if (written) lastPersisted = settings
@@ -581,6 +650,9 @@ class SettingsStore(private val values: KeyValueStore) {
         const val PREFS_NAME = "mirutime_settings"
 
         private const val KEY_APP_LANGUAGE = "APP_LANGUAGE_CODE"
+        private const val KEY_APP_FONT_FAMILY = "APP_FONT_FAMILY"
+        private const val KEY_APP_FONT_CUSTOM_FILE = "APP_FONT_CUSTOM_FILE"
+        private const val KEY_APP_FONT_CUSTOM_NAME = "APP_FONT_CUSTOM_NAME"
         private const val KEY_DOWNLOAD_KEEP_MANGA_CACHE = "DOWNLOAD_KEEP_MANGA_CACHE"
         private const val KEY_DOWNLOAD_PAGES_AFTER_VIEW = "DOWNLOAD_PAGES_AFTER_VIEW"
         private const val KEY_VIDEO_VARIANT_BY_BOOK = "VIDEO_VARIANT_BOOK_QUALITY_MAP"
@@ -672,6 +744,11 @@ class SettingsStore(private val values: KeyValueStore) {
         private const val KEY_CATALOG_COVER_BACKFILL = "CATALOG_COVER_BACKFILL"
         private const val KEY_MASS_ADD_DELAY_MS = "MASS_ADD_DELAY_MS"
         private const val KEY_DOWNLOAD_DELAY_MS = "DOWNLOAD_DELAY_MS"
+        private const val KEY_DOWNLOAD_PAGE_DELAY_MS = "DOWNLOAD_PAGE_DELAY_MS"
+        private const val KEY_DOWNLOAD_DELAY_BY_SOURCE = "DOWNLOAD_DELAY_BY_SOURCE"
+        private const val KEY_CHAPTER_OPEN_DELAY_BY_SOURCE = "CHAPTER_OPEN_DELAY_BY_SOURCE"
+        private const val KEY_DELAY_JITTER_PERCENT = "DELAY_JITTER_PERCENT"
+        private const val KEY_DOWNLOAD_JITTER_BY_SOURCE = "DOWNLOAD_JITTER_BY_SOURCE"
         private const val KEY_AUTO_BACKUP = "BACKUP_AUTO_ENABLED"
         private const val KEY_BACKUP_DIRECTORY = "BACKUP_DIRECTORY_URI"
         private const val KEY_BACKUP_MAX_COUNT = "BACKUP_MAX_COUNT"
@@ -684,6 +761,8 @@ class SettingsStore(private val values: KeyValueStore) {
         private const val KEY_AUTO_BACKUP_LAST_TIMESTAMP = "BACKUP_AUTO_LAST_TIMESTAMP"
         private const val KEY_EXPORT_DIRECTORY = "EXPORT_DIRECTORY_URI"
         private const val KEY_SEARCH_INDEX_VERSION = "SEARCH_INDEX_VERSION"
+        private const val KEY_TRANSLATION_LOG_ENABLED_PROVIDERS = "TRANSLATION_LOG_ENABLED_PROVIDERS"
+        private const val KEY_TRANSLATION_LOG_MAX_ENTRIES = "TRANSLATION_LOG_MAX_ENTRIES"
 
         // Length-prefixed encoding keeps arbitrary prompt text (colons,
         // newlines, separators) intact without adding a JSON dependency.
@@ -725,6 +804,15 @@ class SettingsStore(private val values: KeyValueStore) {
         internal fun decodeStringList(raw: String): List<String> =
             decodeRecords(raw).mapNotNull { it.firstOrNull() }
 
+        // Null for truncated/malformed records so a corrupt pref falls back to
+        // defaults instead of silently disabling every provider. Explicit "0;"
+        // decodes to an empty list and stays empty.
+        internal fun decodeStringListStrict(raw: String): List<String>? {
+            val records = decodeRecords(raw)
+            if (encodeRecords(records) != raw) return null
+            return records.mapNotNull { it.firstOrNull() }
+        }
+
         internal fun encodeVideoVariants(map: Map<String, String>): String =
             encodeRecords(map.map { (bookUrl, quality) -> listOf(bookUrl, quality) })
 
@@ -733,6 +821,19 @@ class SettingsStore(private val values: KeyValueStore) {
             decodeRecords(raw).forEach { fields ->
                 if (fields.size < 2 || fields[0].isBlank()) return@forEach
                 result[fields[0]] = fields[1]
+            }
+            return result
+        }
+
+        internal fun encodeSourceIntMap(map: Map<String, Int>): String =
+            encodeRecords(map.map { (sourceId, value) -> listOf(sourceId, value.toString()) })
+
+        internal fun decodeSourceIntMap(raw: String, maxValue: Int): Map<String, Int> {
+            val result = linkedMapOf<String, Int>()
+            decodeRecords(raw).forEach { fields ->
+                if (fields.size < 2 || fields[0].isBlank()) return@forEach
+                val value = fields[1].toIntOrNull() ?: return@forEach
+                result[fields[0]] = value.coerceIn(0, maxValue)
             }
             return result
         }

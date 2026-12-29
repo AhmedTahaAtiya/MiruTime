@@ -23,6 +23,7 @@ class MangaTranslationQueue(
         file: File,
         bookUrl: String,
         force: MangaForce,
+        context: MangaTranslateContext,
     ) -> MangaPageOutcome,
     private val scope: CoroutineScope,
     private val pageFile: suspend (url: String) -> File?,
@@ -33,7 +34,12 @@ class MangaTranslationQueue(
     @Volatile private var stopEpoch: Long = 0L
 
     /** Pages the reader wants plus the book they belong to; replaced as one value on each request. */
-    private data class Window(val urls: List<String>, val book: String)
+    private data class Window(
+        val urls: List<String>,
+        val book: String,
+        val context: MangaTranslateContext = MangaTranslateContext(),
+        val indexByUrl: Map<String, Int> = emptyMap(),
+    )
 
     @Volatile private var window = Window(emptyList(), "")
     private val wakeup = kotlinx.coroutines.channels.Channel<Unit>(1)
@@ -100,9 +106,18 @@ class MangaTranslationQueue(
      * @param currentIndex page the reader is showing
      * @param ahead how many pages after the current one to keep translated
      */
-    fun request(urls: List<String>, currentIndex: Int, ahead: Int, bookUrl: String) {
+    fun request(
+        urls: List<String>,
+        currentIndex: Int,
+        ahead: Int,
+        bookUrl: String,
+        context: MangaTranslateContext = MangaTranslateContext(),
+    ) {
         if (urls.isEmpty()) return
-        val next = Window(pageWindow(urls, currentIndex, ahead), bookUrl)
+        val indexByUrl = LinkedHashMap<String, Int>(urls.size).also { map ->
+            urls.forEachIndexed { index, url -> map.putIfAbsent(url, index) }
+        }
+        val next = Window(pageWindow(urls, currentIndex, ahead), bookUrl, context, indexByUrl)
         window = next
         // A page that fell out of the window may be retried when it comes back.
         failed.retainAll(next.urls.toSet())
@@ -162,7 +177,13 @@ class MangaTranslationQueue(
                 continue
             }
             val outcome = runCatchingCancellable {
-                translatePage(next, file, current.book, MangaForce.NONE)
+                translatePage(
+                    next,
+                    file,
+                    current.book,
+                    MangaForce.NONE,
+                    current.context.copy(pageIndex = current.indexByUrl[next]),
+                )
             }.onFailure {
                 MiruLog.event(TAG, "page-failed", "error" to (it::class.simpleName ?: "unknown"))
             }.getOrDefault(MangaPageOutcome.Failed)

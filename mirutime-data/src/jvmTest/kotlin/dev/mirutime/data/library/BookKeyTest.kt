@@ -1,8 +1,11 @@
 package dev.mirutime.data.library
 
+import dev.mirutime.core.reader.sameBookKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class BookKeyTest {
     @Test
@@ -22,5 +25,17 @@ class BookKeyTest {
         assertNull(decodeLibraryBookKey("https://site/book"))
         assertEquals("https://site/book", bookKeyUrl("https://site/book"))
         assertEquals("https://site/book", libraryBookKey("", "https://site/book"))
+    }
+
+    @Test
+    fun `data key and core sameBookKey agree on route key and raw url`() {
+        val raw = "https://site.example/book"
+        val key = libraryBookKey("install-a", raw)
+
+        assertEquals(key, libraryBookKey("install-a", raw))
+        assertTrue(sameBookKey(key, raw))
+        assertTrue(sameBookKey(raw, key))
+        assertTrue(sameBookKey(libraryBookKey("install-b", raw), raw))
+        assertFalse(sameBookKey(key, libraryBookKey("install-b", raw)))
     }
 }

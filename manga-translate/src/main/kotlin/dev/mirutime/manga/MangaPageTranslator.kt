@@ -20,10 +20,23 @@ data class MangaUnit(val id: String, val text: String, val maxChars: Int)
 /** One input page for multi-page batch processing. */
 data class PageInput(val pageUrl: String, val pageFile: File, val index: Int = 0)
 
+/** Diagnostic context attached to manga translation calls; never used as a cache key. */
+data class MangaTranslateContext(
+    val bookTitle: String? = null,
+    val chapterIndex: Int? = null,
+    val chapterTitle: String? = null,
+    val pageIndex: Int? = null,
+    val pageIndexes: List<Int> = emptyList(),
+)
+
 /** Translation port: implemented by the app on top of the existing translator module. */
 fun interface MangaTranslatePort {
     /** Returns bubble id → translated text. Empty map means the provider gave nothing usable. */
-    suspend fun translate(units: List<MangaUnit>, bookUrl: String): Map<String, String>
+    suspend fun translate(
+        units: List<MangaUnit>,
+        bookUrl: String,
+        context: MangaTranslateContext,
+    ): Map<String, String>
 }
 
 enum class MangaForce {
@@ -68,8 +81,9 @@ class MangaPageTranslator(
         bookUrl: String,
         force: MangaForce = MangaForce.NONE,
         index: Int = 0,
+        context: MangaTranslateContext = MangaTranslateContext(),
     ): MangaPageOutcome = lock.withLock {
-        runPage(pageUrl, pageFile, bookUrl, force, index)
+        runPage(pageUrl, pageFile, bookUrl, force, index, context = context)
     }
 
     /**
@@ -82,14 +96,24 @@ class MangaPageTranslator(
         bookUrl: String,
         force: MangaForce = MangaForce.NONE,
         maxBatchPages: Int = DEFAULT_BATCH_PAGES,
+        context: MangaTranslateContext = MangaTranslateContext(),
     ): Map<String, MangaPageOutcome> {
         if (pages.isEmpty()) return emptyMap()
         if (pages.size == 1) {
             val p = pages[0]
-            return mapOf(p.pageUrl to process(p.pageUrl, p.pageFile, bookUrl, force, p.index))
+            return mapOf(
+                p.pageUrl to process(
+                    p.pageUrl,
+                    p.pageFile,
+                    bookUrl,
+                    force,
+                    p.index,
+                    context = context.copy(pageIndex = p.index),
+                ),
+            )
         }
         return lock.withLock {
-            runBatch(pages, bookUrl, force, maxBatchPages.coerceAtLeast(1))
+            runBatch(pages, bookUrl, force, maxBatchPages.coerceAtLeast(1), context)
         }
     }
 
@@ -98,6 +122,7 @@ class MangaPageTranslator(
         bookUrl: String,
         force: MangaForce,
         maxBatchPages: Int,
+        context: MangaTranslateContext,
     ): Map<String, MangaPageOutcome> {
         val version = pipelineVersion(bookUrl)
         val outcomes = LinkedHashMap<String, MangaPageOutcome>(pages.size)
@@ -137,6 +162,7 @@ class MangaPageTranslator(
                     runPage(
                         item.input.pageUrl, item.input.pageFile, bookUrl, force, item.input.index,
                         knownKey = item.key,
+                        context = context.copy(pageIndex = item.input.index),
                     )
                 continue
             }
@@ -204,7 +230,14 @@ class MangaPageTranslator(
                     var txMap: Map<String, String> = emptyMap()
                     try {
                         txMap = runCatchingCancellable {
-                            translate.translate(units, bookUrl)
+                            translate.translate(
+                                units,
+                                bookUrl,
+                                context.copy(
+                                    pageIndex = null,
+                                    pageIndexes = entries.map { it.input.index },
+                                ),
+                            )
                         }.onFailure {
                             MiruLog.event(TAG, "translate-failed", "error" to (it::class.simpleName ?: "unknown"))
                         }.getOrDefault(emptyMap())
@@ -322,6 +355,7 @@ class MangaPageTranslator(
         index: Int,
         /** Already-computed cache key; re-hashing a multi-MB page costs 30-100 ms. */
         knownKey: String? = null,
+        context: MangaTranslateContext = MangaTranslateContext(),
     ): MangaPageOutcome {
         val key = knownKey ?: store.keyFor(pageFile, pipelineVersion(bookUrl))
         // isReady checks both the JSON key and that the image is non-empty; the old
@@ -365,7 +399,11 @@ class MangaPageTranslator(
                 }
                 var txResult: Map<String, String> = emptyMap()
                 try {
-                    txResult = translateUnits(prep.bubbles, bookUrl)
+                    txResult = translateUnits(
+                        prep.bubbles,
+                        bookUrl,
+                        context.copy(pageIndex = index, pageIndexes = emptyList()),
+                    )
                     if (txResult.isEmpty()) aotJob?.cancel()
                 } catch (t: Throwable) {
                     aotJob?.cancel()
@@ -423,10 +461,14 @@ class MangaPageTranslator(
         }
     }
 
-    private suspend fun translateUnits(bubbles: List<MangaBubble>, bookUrl: String): Map<String, String> {
+    private suspend fun translateUnits(
+        bubbles: List<MangaBubble>,
+        bookUrl: String,
+        context: MangaTranslateContext,
+    ): Map<String, String> {
         val started = android.os.SystemClock.elapsedRealtime()
         val map = runCatchingCancellable {
-            translate.translate(bubbles.map { MangaUnit(it.id, it.sourceText, it.maxChars) }, bookUrl)
+            translate.translate(bubbles.map { MangaUnit(it.id, it.sourceText, it.maxChars) }, bookUrl, context)
         }.onFailure {
             MiruLog.event(TAG, "translate-failed", "error" to (it::class.simpleName ?: "unknown"))
         }.getOrDefault(emptyMap())

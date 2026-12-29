@@ -254,4 +254,124 @@ class TranslationLogEventTest {
         assertEquals(TranslationLogOutcome.SUCCESS, last.outcome)
         assertTrue(last.isFinal)
     }
+
+    @Test
+    fun `request metadata book and chapter reach every event sanitized`() = runBlocking {
+        val events = mutableListOf<TranslationLogEvent>()
+        var calls = 0
+        val engine = MockEngine {
+            calls++
+            val content = if (calls == 1) {
+                """[[["Hello","Привет",null,null,1]],null,"en"]"""
+            } else {
+                """[[["Hello","Привет",null,null,1]]]"""
+            }
+            respond(
+                content = content,
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val manager = TranslationManagerImpl(
+            client = HttpClient(engine),
+            configs = listOf(TranslationProviderConfig(provider = ProviderId.GOOGLE_FREE, maxAttempts = 1)),
+            eventListener = { events += it },
+        )
+        val meta = TranslationRequestMeta(
+            sessionId = "sess-ctx",
+            kind = TranslationOperationKind.CHAPTER,
+            bookTitle = "My Novel https://example.com/book?key=secret",
+            bookTitles = listOf("First", "Second", "Third", "Fourth"),
+            bookCount = 4,
+            chapterTitle = "Chapter 1\nAIza1234567890secret",
+            chapterIndex = 7,
+        )
+        // Missing source forces GoogleFree detect(), which must forward the meta too.
+        val outcome = manager.translateBatch(
+            BatchTranslationRequest(
+                bookId = 1,
+                chapterKey = "c1",
+                units = listOf(TranslationUnit("1", "Hello")),
+                source = null,
+                target = LanguageCode.parse("ru"),
+                provider = ProviderId.GOOGLE_FREE,
+                meta = meta,
+            ),
+        )
+        assertIs<Outcome.Ok<*>>(outcome)
+        assertTrue(events.isNotEmpty())
+        events.forEach { event ->
+            assertEquals("sess-ctx", event.sessionId)
+            assertEquals("My Novel [url]", event.bookTitle)
+            assertEquals(listOf("First", "Second", "Third"), event.bookTitles)
+            assertEquals(4, event.bookCount)
+            assertEquals("Chapter 1 [redacted]", event.chapterTitle)
+            assertEquals(7, event.chapterIndex)
+        }
+        val detect = events.first { it.kind == TranslationOperationKind.DETECT }
+        assertEquals("sess-ctx", detect.sessionId)
+        assertEquals("My Novel [url]", detect.bookTitle)
+        val final = events.last()
+        assertEquals(TranslationOperationKind.CHAPTER, final.kind)
+        assertEquals(TranslationLogOutcome.SUCCESS, final.outcome)
+        assertTrue(final.isFinal)
+    }
+
+    @Test
+    fun `request metadata page indexes reach provider and pre-executor failure events`() = runBlocking {
+        val events = mutableListOf<TranslationLogEvent>()
+        val meta = TranslationRequestMeta(
+            sessionId = "sess-manga",
+            kind = TranslationOperationKind.MANGA,
+            bookTitle = "Manga",
+            chapterTitle = "Chapter 7",
+            chapterIndex = 7,
+            pageIndexes = listOf(2, 4),
+        )
+        // Unknown provider goes straight through emitPreExecutorFailure with the metadata.
+        val manager = TranslationManagerImpl(
+            client = HttpClient(MockEngine { error("no network expected") }),
+            configs = emptyList(),
+            eventListener = { events += it },
+        )
+        val outcome = manager.translateBatch(
+            BatchTranslationRequest(
+                bookId = 1,
+                chapterKey = "c1",
+                units = listOf(TranslationUnit("1", "Hello")),
+                source = LanguageCode.parse("en"),
+                target = LanguageCode.parse("ru"),
+                provider = ProviderId.GEMINI,
+                meta = meta,
+            ),
+        )
+        assertIs<Outcome.Err>(outcome)
+        val event = events.single()
+        assertEquals("sess-manga", event.sessionId)
+        assertEquals("Manga", event.bookTitle)
+        assertEquals("Chapter 7", event.chapterTitle)
+        assertEquals(7, event.chapterIndex)
+        assertEquals(listOf(2, 4), event.pageIndexes)
+        assertTrue(event.isFinal)
+    }
+
+    @Test
+    fun `sanitizeLogTitle redacts urls keys headers and caps length`() {
+        assertEquals(null, sanitizeLogTitle("   "))
+        assertEquals("Book [url] tail", sanitizeLogTitle("Book https://site.example/a?token=1 tail"))
+        assertEquals("Key [redacted]", sanitizeLogTitle("Key sk-1234567890abcdef"))
+        assertEquals("Hdr [redacted]", sanitizeLogTitle("Hdr Authorization: Bearer SECRET"))
+        assertEquals("Link [url]", sanitizeLogTitle("Link https://x.test/a?token=1&x=2"))
+        assertEquals("Query [redacted] x=2", sanitizeLogTitle("Query token=secret x=2"))
+        val long = sanitizeLogTitle("a".repeat(200), maxChars = 10)
+        assertEquals("aaaaaaaaa…", long)
+        assertEquals(10, long!!.length)
+        // Surrogate pair straddling the cap is dropped instead of splitting the emoji.
+        assertEquals("ab…", sanitizeLogTitle("ab😀cd", maxChars = 4))
+        assertEquals("🌍x…", sanitizeLogTitle("🌍xyzh", maxChars = 4))
+        assertEquals("Key [redacted]", sanitizeLogTitle("Key gsk_1234567890abcdef"))
+        assertEquals("Jwt [redacted]", sanitizeLogTitle("Jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.signature123"))
+        assertEquals(listOf("A", "B", "C"), sanitizeLogTitles(listOf("A", " A ", "B", "C", "D")))
+        assertEquals(listOf("A", "B", "C", "D"), sanitizeLogGenres(listOf("A", " A ", "B", "C", "D")))
+    }
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +35,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.mirutime.feature.reader.R
 import dev.mirutime.app.features.reader.document.BlockKind
@@ -287,7 +291,8 @@ internal fun ReaderFeed(
     // Reading forward never stops at a boundary: approaching the end of the
     // loaded window asks for the next chapter. The store deduplicates the
     // request, so repeated emissions cost nothing.
-    val nextChapterIndex = remember(state.chapters, state.feed.lastChapterIndex) {
+    val nextChapterIndex = remember(state.chapters, state.feed.lastChapterIndex, state.documents.isEmpty()) {
+        if (state.documents.isEmpty()) return@remember null
         val last = state.feed.lastChapterIndex ?: return@remember null
         val position = state.chapters.indexOfFirst { it.index == last }
         if (position < 0) null else state.chapters.getOrNull(position + 1)?.index
@@ -304,6 +309,39 @@ internal fun ReaderFeed(
     if (entries.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = textColor)
+        }
+        return
+    }
+    val standaloneGap = if (state.documents.isEmpty()) {
+        entries.singleOrNull() as? FeedEntry.Gap
+    } else {
+        null
+    }
+    if (standaloneGap != null) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = maxHeight)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                FeedGap(
+                    entry = standaloneGap,
+                    style = style,
+                    title = chapterTitles[standaloneGap.chapterIndex] ?: standaloneGap.title,
+                    standalone = true,
+                    onRetry = { onRetry(standaloneGap.chapterIndex) },
+                    onLoadPrevious = { topGapOnTap(standaloneGap, onLoadPrevious) },
+                    onOpenAuth = onOpenAuth,
+                    onSolveChallenge = onSolveChallenge,
+                )
+            }
         }
         return
     }
@@ -433,6 +471,7 @@ private fun FeedGap(
     entry: FeedEntry.Gap,
     style: ReaderStyle,
     title: String,
+    standalone: Boolean = false,
     onRetry: () -> Unit,
     onLoadPrevious: () -> Unit,
     onOpenAuth: (String) -> Unit,
@@ -445,19 +484,27 @@ private fun FeedGap(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = if (entry.top) {
-                stringResource(R.string.rd_gap_previous_fmt, title)
-            } else {
-                stringResource(R.string.rd_gap_next_fmt, title)
+            text = when {
+                standalone -> title
+                entry.top -> stringResource(R.string.rd_gap_previous_fmt, title)
+                else -> stringResource(R.string.rd_gap_next_fmt, title)
             },
             color = Color(style.effectiveTextColor()),
             style = MaterialTheme.typography.titleSmall,
+            textAlign = TextAlign.Center,
         )
         when (val status = entry.status) {
             // NotLoaded means nothing was requested yet: no spinner until the
             // load actually starts, otherwise the gap looks stuck forever.
             ChapterLoadStatus.NotLoaded -> {
-                if (topGapShowsLoadButton(entry)) {
+                if (standalone) {
+                    TextButton(
+                        onClick = onRetry,
+                        modifier = Modifier.heightIn(min = MiruSize.Touch),
+                    ) {
+                        Text(stringResource(R.string.rd_retry))
+                    }
+                } else if (topGapShowsLoadButton(entry)) {
                     TextButton(
                         onClick = onLoadPrevious,
                         modifier = Modifier.heightIn(min = MiruSize.Touch),
@@ -467,14 +514,16 @@ private fun FeedGap(
                 }
             }
             ChapterLoadStatus.Loading -> {
-                Text(
-                    text = stringResource(
-                        if (entry.top) R.string.rd_gap_loading_previous else R.string.rd_gap_loading,
-                    ),
-                    color = Color(style.effectiveTextColor()).copy(alpha = 0.65f),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
+                if (!standalone) {
+                    Text(
+                        text = stringResource(
+                            if (entry.top) R.string.rd_gap_loading_previous else R.string.rd_gap_loading,
+                        ),
+                        color = Color(style.effectiveTextColor()).copy(alpha = 0.65f),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
                 CircularProgressIndicator(
                     modifier = Modifier.padding(top = 12.dp),
                     color = Color(style.effectiveTextColor()),
@@ -487,6 +536,7 @@ private fun FeedGap(
                         text = failureTitle,
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.titleSmall,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = MiruSpace.S),
                     )
                 }
@@ -501,6 +551,7 @@ private fun FeedGap(
                     },
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 if (status.authUrl != null) {

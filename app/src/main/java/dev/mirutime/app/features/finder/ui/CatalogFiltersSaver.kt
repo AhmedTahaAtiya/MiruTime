@@ -16,6 +16,13 @@ internal val CatalogFiltersSaver: Saver<CatalogFilters, String> = Saver(
     restore = { runCatching { decodeCatalogFilters(it) }.getOrNull() },
 )
 
+// Which filters a back-stack entry last showed: null on a fresh open, a value
+// restored on a return from a book. Null means nothing is stored at all.
+internal val CatalogFiltersVisitSaver: Saver<CatalogFilters?, String> = Saver(
+    save = { it?.encodeCatalogFilters() },
+    restore = { runCatching { decodeCatalogFilters(it) }.getOrNull() },
+)
+
 internal fun CatalogFilters.encodeCatalogFilters(): String = JSONObject()
     .put("q", query)
     .put("sort", sort.name)

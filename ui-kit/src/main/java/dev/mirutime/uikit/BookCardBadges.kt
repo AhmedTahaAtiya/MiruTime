@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import java.util.Locale
@@ -83,9 +84,9 @@ fun MiruContentTypeIcon(
 }
 
 @Composable
-fun MiruRatingLabel(
-    text: String,
+private fun MiruBadgePill(
     modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
 ) {
     val extra = LocalMiruExtraColors.current
     Surface(
@@ -94,6 +95,19 @@ fun MiruRatingLabel(
         color = extra.pillBg,
         border = BorderStroke(0.5.dp, extra.onScrim.copy(alpha = 0.16f)),
     ) {
+        Box(modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
+            content()
+        }
+    }
+}
+
+@Composable
+fun MiruRatingLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    val extra = LocalMiruExtraColors.current
+    MiruBadgePill(modifier = modifier) {
         Text(
             text = buildAnnotatedString {
                 withStyle(SpanStyle(color = extra.scrimStar)) { append("★ ") }
@@ -101,7 +115,23 @@ fun MiruRatingLabel(
             },
             maxLines = 1,
             style = MiruCardType.Rating,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+        )
+    }
+}
+
+@Composable
+fun MiruBadgeLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    val extra = LocalMiruExtraColors.current
+    MiruBadgePill(modifier = modifier) {
+        Text(
+            text = text,
+            color = extra.onScrim,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MiruCardType.Rating,
         )
     }
 }

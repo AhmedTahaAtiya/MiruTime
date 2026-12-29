@@ -46,6 +46,8 @@ data class CatalogPageState(
     val sectionsOnly: Boolean = false,
     /** The current OPDS feed advertises a usable search link. */
     val searchAvailable: Boolean = false,
+    /** OPDS stack depth of the visible feed; 0 before the root lands. */
+    val feedDepth: Int = 0,
 )
 
 /** What the catalogue screen needs from a session; OPDS and plugin sessions differ. */
@@ -59,6 +61,7 @@ internal interface CatalogSessionLike {
     fun retry()
     fun refresh(force: Boolean = false)
     fun saveScroll(bookUrl: String?, offset: Int)
+    fun clearScroll()
     fun updateBook(bookUrl: String, transform: (CatalogBook) -> CatalogBook)
     /** In-place list swap (membership re-read); no emission when nothing changes. */
     fun updateBooks(transform: (List<CatalogBook>) -> List<CatalogBook>)
@@ -130,6 +133,11 @@ internal class CatalogSession(
     override fun saveScroll(bookUrl: String?, offset: Int) {
         scrollBookUrl = bookUrl
         scrollOffsetPx = offset
+    }
+
+    override fun clearScroll() {
+        scrollBookUrl = null
+        scrollOffsetPx = 0
     }
 
     /** In-place card update (membership badge) without reloading the page. */

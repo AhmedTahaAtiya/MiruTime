@@ -526,6 +526,42 @@ class OpdsCatalogSessionTest {
     }
 
     @Test
+    fun `feed depth follows the stack and clearScroll forgets every layer`() = runTest {
+        val harness = Harness(this)
+        harness.feeds[null] = feed(
+            url = "https://c.test/root",
+            books = listOf(book("Root"), book("Second")),
+            links = listOf(OpdsCatalogLink("Authors", "https://c.test/authors")),
+        )
+        harness.feeds["https://c.test/authors"] = feed(
+            url = "https://c.test/authors",
+            books = listOf(book("Writer")),
+        )
+
+        assertEquals(0, harness.session.state.value.feedDepth)
+        harness.session.ensureLoaded()
+        advanceUntilIdle()
+        assertEquals(1, harness.session.state.value.feedDepth)
+        harness.session.saveScroll("https://c.test/Second.epub", 40)
+
+        harness.session.openSection("https://c.test/authors")
+        advanceUntilIdle()
+        assertEquals(2, harness.session.state.value.feedDepth)
+        harness.session.saveScroll("https://c.test/Writer.epub", 7)
+
+        harness.session.clearScroll()
+        assertEquals(0, harness.session.scrollIndex(harness.session.state.value.books))
+        assertEquals(0, harness.session.scrollOffset())
+
+        harness.session.goBack()
+        advanceUntilIdle()
+        assertEquals(1, harness.session.state.value.feedDepth)
+        val books = harness.session.state.value.books
+        assertEquals(0, harness.session.scrollIndex(books))
+        assertEquals(0, harness.session.scrollOffset())
+    }
+
+    @Test
     fun `one opds session serves every query of a source`() = runTest {
         val registry = CatalogSessionRegistry(
             page = { _, _, _ -> error("opds sessions never page through the provider") },

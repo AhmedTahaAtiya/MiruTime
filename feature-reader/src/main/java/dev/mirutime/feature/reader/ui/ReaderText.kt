@@ -1,6 +1,6 @@
 package dev.mirutime.feature.reader.ui
 
-import android.graphics.Typeface
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.contextmenu.builder.item
 import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
+import androidx.compose.foundation.text.contextmenu.modifier.filterTextContextMenuComponents
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.foundation.text.selection.rememberSelectionState
@@ -56,6 +57,7 @@ import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import dev.mirutime.core.log.MiruLog
 import dev.mirutime.feature.reader.api.MIRU_BYPASS_LOCAL_IMAGE_HEADER
 import androidx.compose.ui.res.stringResource
@@ -94,7 +96,6 @@ import dev.mirutime.glossary.OffsetMap
 import dev.mirutime.glossary.RenderedTermRange
 import dev.mirutime.uikit.MiruRadius
 import coil3.compose.AsyncImage
-import java.io.File
 import kotlin.math.min
 
 @Composable
@@ -171,11 +172,26 @@ internal fun ReaderBlockView(
         ) { body() }
     }
     if (style.selectableText) {
+        BackHandler(
+            enabled = LocalReaderSelectionBackEnabled.current && selectionState.selectedTexts.isNotEmpty(),
+        ) { selectionState.clear() }
         val menuModifier = if (searchable && selectionActions != null) {
             Modifier.selectionActionsMenu(
                 state = selectionState,
                 labels = selectionLabels,
                 actions = selectionActions,
+                selectionContextResolver = { selected ->
+                    SelectionGlossaryContext(
+                        originalBlockText = block.original,
+                        isTranslated = selectionIsTranslated(
+                            original = block.original,
+                            translated = renderedTranslated,
+                            parallel = parallel,
+                            translationFirst = translationFirst,
+                            selected = selected,
+                        ),
+                    )
+                },
             )
         } else {
             Modifier
@@ -191,61 +207,148 @@ internal fun ReaderBlockView(
 data class SelectionActions(
     val onSearch: (String) -> Unit,
     val onShare: (String) -> Unit,
+    val onCopy: (String) -> Unit,
     /** Null when the screen has no term-replacement destination. */
     val onReplace: ((String) -> Unit)? = null,
     /** Null when no installed app handles PROCESS_TEXT. */
     val onDictionary: ((String) -> Unit)? = null,
+    /** Null when the glossary feature is off or unavailable. */
+    val onAddToGlossary: ((originalBlockText: String?, isTranslated: Boolean, selectedText: String) -> Unit)? = null,
 )
 
 /** Menu labels are resolved in composition; the menu builder is not composable. */
 internal data class SelectionMenuLabels(
+    val copy: String,
     val search: String,
     val replace: String,
+    val glossary: String,
     val share: String,
     val dictionary: String,
+    val selectAll: String,
 )
 
 @Composable
 internal fun rememberSelectionMenuLabels(): SelectionMenuLabels {
+    val copy = stringResource(R.string.rd_selection_copy)
     val search = stringResource(R.string.rd_selection_search)
     val replace = stringResource(R.string.rd_selection_replace)
+    val glossary = stringResource(R.string.rd_selection_glossary)
     val share = stringResource(R.string.rd_selection_share)
     val dictionary = stringResource(R.string.rd_selection_dictionary)
-    return remember(search, replace, share, dictionary) {
-        SelectionMenuLabels(search, replace, share, dictionary)
+    val selectAll = stringResource(R.string.rd_selection_select_all)
+    return remember(copy, search, replace, glossary, share, dictionary, selectAll) {
+        SelectionMenuLabels(copy, search, replace, glossary, share, dictionary, selectAll)
     }
 }
 
-private object SelectionSearchMenuKey
-private object SelectionReplaceMenuKey
-private object SelectionShareMenuKey
-private object SelectionDictionaryMenuKey
+internal enum class SelectionMenuId { COPY, SEARCH, REPLACE, GLOSSARY, SHARE, DICTIONARY, SELECT_ALL }
+
+internal data class SelectionMenuItem(val id: SelectionMenuId, val label: String)
+
+internal fun selectionMenuItems(
+    labels: SelectionMenuLabels,
+    actions: SelectionActions,
+): List<SelectionMenuItem> = buildList {
+    add(SelectionMenuItem(SelectionMenuId.COPY, labels.copy))
+    add(SelectionMenuItem(SelectionMenuId.SEARCH, labels.search))
+    actions.onReplace?.let { add(SelectionMenuItem(SelectionMenuId.REPLACE, labels.replace)) }
+    actions.onAddToGlossary?.let { add(SelectionMenuItem(SelectionMenuId.GLOSSARY, labels.glossary)) }
+    add(SelectionMenuItem(SelectionMenuId.SHARE, labels.share))
+    actions.onDictionary?.let { add(SelectionMenuItem(SelectionMenuId.DICTIONARY, labels.dictionary)) }
+    add(SelectionMenuItem(SelectionMenuId.SELECT_ALL, labels.selectAll))
+}
+
+internal data class SelectionGlossaryContext(
+    val originalBlockText: String? = null,
+    val isTranslated: Boolean = false,
+)
 
 /**
- * Adds the reader's actions next to the system Copy/Select all items. An empty
- * selection builds no custom item at all.
+ * Whether a selection built from several paged line fragments still belongs to
+ * [text]. Fragments are joined with a newline, so a wrapped CJK line needs the
+ * compact form and a wrapped Latin line needs a space where the break was.
+ */
+internal fun containsSelection(text: String, selected: String): Boolean {
+    if (text.isEmpty() || selected.isBlank()) return false
+    if (text.contains(selected)) return true
+    val parts = selected.split('\n').filter { it.isNotBlank() }
+    if (parts.size < 2) return false
+    val compact = parts.joinToString("")
+    if (text.contains(compact)) return true
+    val spaced = parts.joinToString(" ")
+    return spaced != compact && text.contains(spaced)
+}
+
+internal fun selectionIsTranslated(
+    original: String,
+    translated: String?,
+    parallel: Boolean,
+    translationFirst: Boolean,
+    selected: String,
+): Boolean {
+    if (translated == null) return false
+    if (!parallel) return true
+    val inOriginal = containsSelection(original, selected)
+    val inTranslated = containsSelection(translated, selected)
+    return when {
+        inTranslated && !inOriginal -> true
+        inOriginal && !inTranslated -> false
+        else -> translationFirst
+    }
+}
+
+/**
+ * Replaces the system Copy/Select-all menu with the reader's ordered items.
+ * Only our own keys survive the filter, so ProcessText and smart-select items
+ * stay out of the overflow.
  */
 internal fun Modifier.selectionActionsMenu(
     state: SelectionState,
     labels: SelectionMenuLabels,
     actions: SelectionActions,
-): Modifier = appendTextContextMenuComponents {
-    if (SelectionSearch.normalize(state.selectedTexts).isEmpty()) {
-        return@appendTextContextMenuComponents
-    }
-    fun actionItem(key: Any, label: String, onPick: (String) -> Unit) {
-        item(key = key, label = label) {
-            val text = SelectionSearch.normalize(state.selectedTexts)
-            close()
-            state.clear()
-            if (text.isNotEmpty()) onPick(text)
+    selectionContextResolver: (String) -> SelectionGlossaryContext = { SelectionGlossaryContext() },
+): Modifier = filterTextContextMenuComponents { it.key is SelectionMenuId }
+    .appendTextContextMenuComponents {
+        if (SelectionSearch.normalize(state.selectedTexts).isEmpty()) {
+            return@appendTextContextMenuComponents
+        }
+        fun actionItem(key: SelectionMenuId, label: String, onPick: (String) -> Unit) {
+            item(key = key, label = label) {
+                val text = SelectionSearch.normalize(state.selectedTexts)
+                close()
+                state.clear()
+                if (text.isNotEmpty()) onPick(text)
+            }
+        }
+        selectionMenuItems(labels, actions).forEach { entry ->
+            when (entry.id) {
+                SelectionMenuId.COPY -> item(key = entry.id, label = entry.label) {
+                    val raw = state.selectedTexts.joinToString("\n")
+                    close()
+                    state.clear()
+                    if (raw.isNotEmpty()) actions.onCopy(raw)
+                }
+                SelectionMenuId.SEARCH -> actionItem(entry.id, entry.label, actions.onSearch)
+                SelectionMenuId.REPLACE -> actions.onReplace?.let { actionItem(entry.id, entry.label, it) }
+                SelectionMenuId.GLOSSARY -> actions.onAddToGlossary?.let { addToGlossary ->
+                    item(key = entry.id, label = entry.label) {
+                        val text = SelectionSearch.normalize(state.selectedTexts)
+                        close()
+                        state.clear()
+                        if (text.isNotEmpty()) {
+                            val context = selectionContextResolver(text)
+                            addToGlossary(context.originalBlockText, context.isTranslated, text)
+                        }
+                    }
+                }
+                SelectionMenuId.SHARE -> actionItem(entry.id, entry.label, actions.onShare)
+                SelectionMenuId.DICTIONARY -> actions.onDictionary?.let { actionItem(entry.id, entry.label, it) }
+                SelectionMenuId.SELECT_ALL -> item(key = entry.id, label = entry.label) {
+                    state.selectAll()
+                }
+            }
         }
     }
-    actionItem(SelectionSearchMenuKey, labels.search, actions.onSearch)
-    actions.onReplace?.let { actionItem(SelectionReplaceMenuKey, labels.replace, it) }
-    actionItem(SelectionShareMenuKey, labels.share, actions.onShare)
-    actions.onDictionary?.let { actionItem(SelectionDictionaryMenuKey, labels.dictionary, it) }
-}
 
 @Composable
 private fun OriginalText(
@@ -429,6 +532,9 @@ internal fun ReaderInlineImage(
     val request = remember(context, ref, attempt) {
         ImageRequest.Builder(context)
             .data(ref)
+            // Coil's crossfade wrapper hides the observer from the animated
+            // drawable, so the animation never stops when the item leaves.
+            .crossfade(false)
             .apply {
                 if (attempt > 0) {
                     memoryCachePolicy(CachePolicy.WRITE_ONLY)
@@ -1460,40 +1566,4 @@ fun ReaderStyle.paragraphText(
     }
 
 private fun ReaderStyle.resolvedFontFamily(): FontFamily =
-    customFontPath?.let(::loadCustomFontFamily) ?: fontFamily.toFontFamily()
-
-private fun String.toFontFamily(): FontFamily = when (this) {
-    "sans", "sans-serif" -> FontFamily.SansSerif
-    "mono", "monospace" -> FontFamily.Monospace
-    "serif" -> FontFamily.Serif
-    else -> ReaderFontCatalog.systemName(this)?.let(::systemFontFamily) ?: FontFamily.Serif
-}
-
-// Typeface.create() silently returns the default face for an unknown family,
-// so a saved key that is not a system key falls back to Serif instead.
-private val systemFontCache = mutableMapOf<String, FontFamily>()
-
-private fun systemFontFamily(name: String): FontFamily = synchronized(systemFontCache) {
-    if (systemFontCache.size >= 8) systemFontCache.clear()
-    systemFontCache.getOrPut(name) {
-        FontFamily(Typeface.create(name, Typeface.NORMAL))
-    }
-}
-
-// Cache the loaded file font by path plus file stats: replacing the picked
-// font invalidates the entry, and an unreadable file falls back to the chosen
-// built-in family instead of crashing the reader.
-private val customFontCache = mutableMapOf<String, FontFamily?>()
-
-private fun loadCustomFontFamily(path: String): FontFamily? {
-    return synchronized(customFontCache) {
-        val file = File(path)
-        if (!file.isFile) return@synchronized null
-        val key = "${file.absolutePath}:${file.lastModified()}:${file.length()}"
-        if (customFontCache.containsKey(key)) return@synchronized customFontCache[key]
-        val family = runCatching { FontFamily(Typeface.createFromFile(file)) }.getOrNull()
-        if (customFontCache.size >= 8) customFontCache.clear()
-        customFontCache[key] = family
-        family
-    }
-}
+    ReaderFontCatalog.fontFamily(fontFamily, customFontPath)

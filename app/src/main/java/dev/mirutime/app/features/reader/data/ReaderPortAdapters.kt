@@ -27,6 +27,7 @@ import dev.mirutime.feature.reader.api.ReaderTranslationMode
 import dev.mirutime.feature.reader.api.ReaderTranslationStatus
 import dev.mirutime.feature.reader.api.ReaderTranslationPort
 import dev.mirutime.app.features.reader.document.ReaderDocument
+import dev.mirutime.core.reader.sameBookKey
 import dev.mirutime.core.text.applyRulesForWithSteps
 import dev.mirutime.data.library.GlossaryRepository
 import dev.mirutime.data.library.LibraryRepository
@@ -79,18 +80,44 @@ class AppReaderAssetPort(context: Context) : ReaderAssetPort {
     private val store = ReaderAssetStore(context)
 
     override suspend fun importBackground(uri: Uri, previousPath: String?): ReaderAssetPort.StoredAsset? =
-        store.importBackground(uri, previousPath)?.let {
-            ReaderAssetPort.StoredAsset(it.path, it.displayName)
-        }
+        store.importBackground(uri, previousPath)?.toPort()
 
     override suspend fun importFont(uri: Uri, previousPath: String?): ReaderAssetPort.StoredAsset? =
-        store.importFont(uri, previousPath)?.let {
-            ReaderAssetPort.StoredAsset(it.path, it.displayName)
-        }
+        store.importFont(uri, previousPath)?.toPort()
+
+    override suspend fun prepareFontImport(
+        uri: Uri,
+        previousPath: String?,
+    ): ReaderAssetPort.FontImportResult = when (val result = store.prepareFontImport(uri, previousPath)) {
+        is ReaderAssetStore.FontImportResult.Imported ->
+            ReaderAssetPort.FontImportResult.Imported(result.asset.toPort())
+        is ReaderAssetStore.FontImportResult.Choice ->
+            ReaderAssetPort.FontImportResult.Choice(
+                result.candidates.map { candidate ->
+                    ReaderAssetPort.FontCandidate(
+                        key = candidate.key,
+                        displayName = candidate.displayName,
+                        fileName = candidate.fileName,
+                        relativeDirectory = candidate.relativeDirectory,
+                    )
+                },
+            )
+        ReaderAssetStore.FontImportResult.Failed -> ReaderAssetPort.FontImportResult.Failed
+    }
+
+    override suspend fun importFontFromArchive(
+        uri: Uri,
+        candidateKey: String,
+        previousPath: String?,
+    ): ReaderAssetPort.StoredAsset? =
+        store.importFontFromArchive(uri, candidateKey, previousPath)?.toPort()
 
     override fun deleteBackground(path: String?) = store.deleteBackground(path)
 
     override fun deleteFont(path: String?) = store.deleteFont(path)
+
+    private fun ReaderAssetStore.StoredAsset.toPort() =
+        ReaderAssetPort.StoredAsset(path, displayName)
 }
 
 /** A synthetic document already carries translated text; never translate it again. */
@@ -98,13 +125,19 @@ internal fun isTranslatable(document: ReaderDocument): Boolean = !document.trans
 
 internal sealed class EditTermSheetRequest {
     abstract val bookUrl: String
-    abstract val chapterUrl: String
 
     data class FromTap(
         override val bookUrl: String,
-        override val chapterUrl: String,
+        val chapterUrl: String,
         val termUid: String,
         val surfaceText: String,
+    ) : EditTermSheetRequest()
+
+    data class FromSelection(
+        override val bookUrl: String,
+        val selectedText: String,
+        val isTranslated: Boolean,
+        val originalBlockText: String? = null,
     ) : EditTermSheetRequest()
 }
 
@@ -188,6 +221,22 @@ internal class AppReaderGlossaryPort(
             chapterUrl = chapterUrl,
             termUid = termUid,
             surfaceText = surfaceText,
+        )
+    }
+
+    override fun onAddSelectionToGlossary(
+        bookUrl: String,
+        originalBlockText: String?,
+        isTranslated: Boolean,
+        selectedText: String,
+    ) {
+        if (!enabled) return
+        MiruLog.event("glossary", "sheet-open", "source" to "selection", "translated" to isTranslated)
+        _activeSheet.value = EditTermSheetRequest.FromSelection(
+            bookUrl = bookUrl,
+            selectedText = selectedText,
+            isTranslated = isTranslated,
+            originalBlockText = originalBlockText,
         )
     }
 
@@ -280,9 +329,10 @@ internal class AppReaderTranslationPort(
                                 bookIdCache[value.bookUrl] = it
                             }
                         if (bookId != null && enabledCache.getOrPut(bookId) { glossaryRepository.isGlossaryEnabledForBook(bookId) }) {
-                            val rawTarget = (activeTranslationMode(value.bookUrl)?.target
-                                ?: AppSettings.novelTranslationFor(value.bookUrl)?.target
-                                ?: AppSettings.globalTarget).orEmpty()
+                            val rawTarget = glossaryTargetLanguage(
+                                bookUrl = value.bookUrl,
+                                activeTarget = activeTranslationMode(value.bookUrl)?.target,
+                            )
                             val targetCode = normalizeLanguageTag(
                                 runCatching { LanguageCode.parse(rawTarget).value }.getOrDefault(rawTarget),
                             )
@@ -387,6 +437,8 @@ internal class AppReaderTranslationPort(
         var reason: String? = null
         if (!isTranslatable(document)) {
             reason = "not-translatable"
+        } else if (!sameBookKey(document.bookUrl, bookUrl)) {
+            reason = "book-mismatch"
         } else {
             val mode = activeTranslationMode(bookUrl)
             val config = mode?.let { ChapterTranslationPlanner.config(bookUrl, it) }
@@ -413,7 +465,7 @@ internal class AppReaderTranslationPort(
         retranslator.retranslate(bookUrl, chapterIndex)
 
     override fun chapterConfigKey(bookUrl: String, document: ReaderDocument): String? {
-        if (!isTranslatable(document)) return null
+        if (!isTranslatable(document) || !sameBookKey(document.bookUrl, bookUrl)) return null
         val mode = activeTranslationMode(bookUrl) ?: return null
         val config = ChapterTranslationPlanner.config(bookUrl, mode) ?: return null
         val request = ChapterTranslationPlanner.request(document, config) ?: return null
@@ -427,7 +479,7 @@ internal class AppReaderTranslationPort(
     }
 
     override suspend fun preloadChapter(bookUrl: String, document: ReaderDocument) {
-        if (!isTranslatable(document)) return
+        if (!isTranslatable(document) || !sameBookKey(document.bookUrl, bookUrl)) return
         val mode = activeTranslationMode(bookUrl) ?: return
         val config = ChapterTranslationPlanner.config(bookUrl, mode) ?: return
         ChapterTranslationPlanner.request(document, config)?.let { controller.preload(it) }

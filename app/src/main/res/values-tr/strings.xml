@@ -23,20 +23,15 @@
 
 
     <!-- Extra screens sheet -->
-    <string name="more_managers_title">Yöneticiler</string>
-    <string name="more_managers_stub">İndirme ve eklenti yöneticileri burada olacak.</string>
     <string name="extra_regex">Düzenli ifadeler</string>
     <string name="extra_extensions">Uzantıları yönet</string>
 
     <!-- Download manager -->
-    <string name="dl_in_progress_fmt">Devam ediyor (%1$d)</string>
-    <string name="dl_completed_fmt">Tamamlandı (%1$d)</string>
     <string name="dl_empty_active">Şu anda indirilen bir şey yok.</string>
     <string name="dl_empty_done">Henüz indirilen bir şey yok.</string>
     <string name="dl_status_queued">Sırada</string>
     <string name="dl_status_downloading_fmt">İndiriliyor %1$d%%</string>
     <string name="dl_cancel_cd">İndirmeyi iptal et</string>
-    <string name="dl_delete_cd">Listeden sil</string>
     <string name="dl_tab_downloaded">İndirilenler</string>
     <string name="dl_tab_queue">Sıra</string>
     <string name="dl_storage_title">Cihaz depolaması</string>
@@ -45,11 +40,12 @@
     <string name="dl_storage_manga_translations">Manga çevirileri</string>
     <string name="dl_storage_images">Görseller</string>
     <string name="dl_storage_texts">Orijinal metinler</string>
-    <string name="dl_storage_translations">Çeviriler</string>
     <string name="dl_storage_video">Video</string>
     <string name="dl_settings">İndirme ayarları</string>
-    <string name="dl_settings_sub">Sayfa önbelleği ve temizlik</string>
-    <string name="dl_settings_desc">Manga sayfa önbelleği ve temizlik</string>
+    <string name="dl_settings_sub">Gecikmeler, sayfa önbelleği ve temizlik</string>
+    <string name="dl_settings_desc">Gecikmeler, önbellek ve temizlik</string>
+    <string name="dl_page_delay">Sayfalar ve görseller arası gecikme</string>
+    <string name="dl_page_delay_desc">Manga sayfaları ve satır içi görseller arasında, hız sınırına takılmamak için</string>
     <string name="dl_cleanup_section">Temizlik</string>
     <string name="dl_cleanup_cache">Yalnızca manga önbelleği</string>
     <string name="dl_cleanup_cache_sub">Sayfa önbelleği; indirilen bölümler kalır</string>
@@ -64,32 +60,22 @@
     <string name="dl_cleanup_toast_fmt">%1$s boşaltıldı</string>
     <string name="dl_confirm_delete_desc">İndirilen bölümler bu cihazdan kaldırılsın mı?</string>
     <string name="dl_confirm_cleanup_desc">Bu işlem geri alınamaz. %1$s boşaltılacak.</string>
-    <string name="dl_source_summary_fmt">%1$d / %2$d bölüm indirildi</string>
     <string name="dl_work_chapters_fmt">%1$d / %2$d bölüm</string>
     <string name="dl_translation_pending_fmt">Bekleyen çeviri: %1$d</string>
     <string name="dl_translation_failed_fmt">Çeviri hatası: %1$d</string>
     <string name="dl_translation_queue_fmt">Çeviriler: %1$d bekliyor · %2$d başarısız</string>
-    <string name="dl_work_translations_fmt">%1$d çeviri</string>
     <string name="dl_more_cd">Diğer işlemler</string>
     <string name="dl_action_delete">Sil</string>
     <string name="dl_action_delete_sub">İndirilen bölümleri bu cihazdan kaldır</string>
     <string name="dl_action_download_all">Tümünü indir</string>
     <string name="dl_action_download_all_sub">Kalan bölümleri sıraya ekle</string>
-    <string name="dl_action_download_translated">Tümünü çeviriyle indir</string>
-    <string name="dl_action_download_translated_sub">Bölümleri etkin çeviriyle sıraya ekle</string>
-    <string name="dl_action_translate_all">Tümünü çevir</string>
-    <string name="dl_action_translate_all_sub">İndirilen bölümleri çevir</string>
     <string name="dl_action_more_chapters">+100 bölüm</string>
     <string name="dl_action_more_chapters_sub">100 bölüm daha indir</string>
     <string name="dl_toast_queued">Sıraya eklendi</string>
-    <string name="dl_toast_translated">Çeviri sıraya eklendi</string>
     <string name="dl_toast_more_chapters">100 bölüm daha indirildi</string>
     <string name="dl_toast_deleted">İndirilenlerden kaldırıldı</string>
-    <string name="dl_queue_paused">Duraklatıldı</string>
     <string name="dl_queue_pause_cd">İndirmeyi duraklat</string>
     <string name="dl_queue_resume_cd">İndirmeyi sürdür</string>
-    <string name="dl_job_chapters_fmt">Bölümler %1$d–%2$d</string>
-    <string name="dl_job_with_translation">çeviriyle</string>
     <string name="dl_channel_name">İndirmeler</string>
     <string name="dl_channel_desc">Bölüm ve sayfa indirme ilerlemesi</string>
     <string name="dl_notification_downloading">İndiriliyor</string>
@@ -117,25 +103,15 @@
     <string name="dl_status_waiting_network">Ağ bekleniyor</string>
     <string name="dl_status_waiting_network_fmt">Ağ bekleniyor: %1$s</string>
     <string name="dl_book_progress_fmt">%1$d / %2$d bölüm sırada · %3$d%%</string>
-    <string name="dl_error_fmt">Son hata: %1$s</string>
 
     <!-- Settings -->
-    <string name="settings_appearance">Görünüm</string>
     <string name="settings_appearance_desc">Uygulamanın okurken görünümü</string>
-    <string name="settings_data">Okuma ve veriler</string>
-    <string name="settings_data_desc">Okuyucu, çeviri, indirme ve yedekleme ayarları buraya gelecek</string>
-    <string name="settings_nothing">Burada henüz bir şey yok.</string>
 
     <!-- Finder -->
-    <string name="finder_import_title">Yerel dosya içe aktar</string>
-    <string name="finder_import_desc">Cihazınızdan EPUB, FB2, TXT veya PDF.</string>
-    <string name="finder_import_button">Yerel kitap içe aktar</string>
-    <string name="finder_imported_fmt">%1$s içe aktarıldı — Okuma bölümünde bulun</string>
 
     <!-- Book screen -->
     <string name="book_plugin">eklenti</string>
     <string name="book_by_author_fmt">yazar: %1$s</string>
-    <string name="book_came_from_search">Genel arama Bulucu ekranıyla gelir</string>
     <string name="book_title_copied">Başlık kopyalandı</string>
     <string name="book_title_show_full">Tümünü göster</string>
     <string name="book_title_collapse">Daralt</string>
@@ -143,8 +119,6 @@
     <string name="book_move_shelf_empty">Kullanılabilir raf yok.</string>
     <string name="book_move_shelf_desc">Kitap “%1$s” rafında. Başka bir raf seçin — değişiklik bu ziyaret için geçerli kalır.</string>
     <string name="book_moved_fmt">%1$s rafına taşındı</string>
-    <string name="book_stat_ongoing">Devam ediyor</string>
-    <string name="book_stat_completed">Tamamlandı</string>
     <string name="book_stat_none">—</string>
     <string name="book_stat_read_fmt">%1$s okundu</string>
     <string name="book_stat_tts_value_fmt">TTS %1$s</string>
@@ -193,7 +167,6 @@
     <string name="book_dl_waiting_network_desc">Çalışan bağlantı yok. Sıra, artan aralıklarla yeniden dener.</string>
     <string name="book_dl_paused_desc">Sıra duraklatıldı; tamamlanan bölümler indirilmiş kalır.</string>
     <string name="book_dl_failed_desc">Bazı bölümler başarısız oldu. Yalnızca başarısız olanları yeniden deneyin.</string>
-    <string name="tool_translator_note">Genel çeviri modu ana ayarlarda kalır.</string>
     <string name="book_continue_fmt">Devam · Böl. %1$d</string>
     <string name="book_start">Başla · Bölüm 1</string>
     <string name="book_read_again_fmt">Yeniden oku · Böl. %1$d</string>
@@ -204,8 +177,6 @@
     <string name="book_library_update_failed">Kitaplık güncellenemedi. Yeniden deneyin.</string>
     <string name="book_library_cleanup_failed">Kitaplıktan kaldırıldı, ancak bazı indirilen dosyalar silinemedi.</string>
     <string name="book_library_pending">Kitaplık güncelleniyor…</string>
-    <string name="book_cd_download_all">Tümünü indir</string>
-    <string name="book_download_needs_library">Önce kitabı kitaplığınıza ekleyin — indirmeler orada tutulur</string>
     <string name="book_read_more">Daha fazla oku</string>
     <string name="book_read_less">Daha az göster</string>
     <!-- Characters stays dropped; Reader Notes is a fixture section at the
@@ -214,13 +185,6 @@
     <string name="book_section_tools">Kitap araçları</string>
     <string name="tool_translator">Roman bazlı çevirmen</string>
     <string name="tool_translator_desc">Genel moda dokunmadan bu romanı çevirin</string>
-    <string name="tool_translator_mode">Mod</string>
-    <string name="tool_translator_std">Standart</string>
-    <string name="tool_translator_std_hint">Önce orijinal, altında çevirisi</string>
-    <string name="tool_translator_full">Tam</string>
-    <string name="tool_translator_full_hint">Her paragrafı çeviriyle yeniden yazar</string>
-    <string name="tool_run">Çalıştır</string>
-    <string name="tool_translator_started">Çeviri başladı (taslak)</string>
     <string name="tool_epub">EPUB dışa aktarma</string>
     <string name="tool_epub_desc">Bu kitabı saklayacağınız bir EPUB dosyası olarak kaydedin</string>
     <string name="tool_epub_include_translation">Çevrilmiş bölümleri dahil et</string>
@@ -252,7 +216,6 @@
     <string name="book_chapters_header_fmt">Bölümler (%1$d)</string>
     <string name="book_ch_search_hint">Bölüm ara (numara veya başlık)…</string>
     <string name="book_ch_empty_no_match">Eşleşen bölüm yok</string>
-    <string name="book_cd_ch_search">Bölümlerde ara</string>
     <string name="book_cd_ch_scrollbar">Bölüm listesi kaydırma çubuğu</string>
     <string name="book_btn_download">100 indir</string>
     <string name="book_btn_select">Seç</string>
@@ -270,16 +233,7 @@
     <string name="book_select_apply">Uygula</string>
     <string name="book_select_empty_range">Mevcut bir bölüm aralığı girin</string>
     <string name="book_sel_clear">Temizle</string>
-    <string name="book_sel_translate_cd">Seçilenleri çevir</string>
-    <string name="book_sel_translate_unconfigured_cd">Seçilenleri çevir (yapılandırılmamış)</string>
-    <string name="book_sel_read_cd">Seçilenleri okundu işaretle</string>
-    <string name="book_sel_unread_cd">Seçilenleri okunmadı işaretle</string>
-    <string name="book_sel_delete_translations_cd">Seçilen çevirileri sil</string>
-    <string name="book_sel_download_cd">Seçilen bölümleri indir</string>
-    <string name="book_sel_delete_downloads_cd">Seçilen indirmeleri sil</string>
-    <string name="book_sel_download_unavailable_cd">İndirme motoru kullanılamıyor</string>
     <string name="book_sel_delete_translations_title">Çeviriler silinsin mi?</string>
-    <string name="book_sel_delete_translations_desc">Seçilen %1$d bölümün kayıtlı çevirileri kaldırılsın mı?</string>
     <string name="book_sel_delete_translations_confirm">Sil</string>
     <string name="book_sel_cancel">İptal</string>
     <string name="book_sel_no_translations_selected">Seçilen bölümlerde çeviri yok</string>
@@ -367,16 +321,12 @@
     <string name="lib_tap_flip">Yönü değiştirmek için tekrar dokunun</string>
     <string name="lib_columns_fmt">Sütun: %1$d</string>
     <string name="lib_list_note">Liste modu her zaman yatay kartı kullanır.</string>
-    <string name="lib_card_a">A · Kapak başlığı</string>
-    <string name="lib_card_b">B · Kapak altında</string>
-    <string name="lib_card_d">D · Başlık + istatistikler</string>
     <string name="lib_source_title">Kaynak</string>
     <string name="lib_source_desc">Seçilen kaynaklardan kitapları veya hepsini gösterin.</string>
     <string name="lib_genres_title">Türler ve etiketler</string>
     <string name="lib_genres_desc">Bunlardan herhangi birine sahip kitapları her iki yerde birden gösterin.</string>
     <string name="lib_sort_title">Sıralama düzeni</string>
     <string name="lib_sort_desc">Rafın nasıl sıralandığı. Yönü değiştirmek için seçili olana tekrar dokunun.</string>
-    <string name="lib_apply">Uygula</string>
     <string name="lib_done">Bitti</string>
     <string name="lib_cancel">İptal</string>
 
@@ -400,23 +350,12 @@
     <string name="type_manga">Manga</string>
     <string name="type_video">Video</string>
     <string name="type_audio">Ses</string>
-    <string name="badge_novel">ROMAN</string>
-    <string name="badge_manga">MANGA</string>
-    <string name="badge_video">VİDEO</string>
 
     <!-- Card progress wording -->
-    <string name="card_ch_of_fmt">Böl. %1$d / %2$d</string>
-    <string name="card_left_fmt">%1$d kaldı</string>
     <string name="card_slash_fmt">%1$d / %2$d böl.</string>
     <string name="card_ratio_fmt">%1$d/%2$d</string>
     <string name="card_next_ch_fmt">Böl. %1$d</string>
     <string name="card_more_fmt">%1$d böl. kaldı</string>
-    <string name="card_stat_total">toplam</string>
-    <string name="card_stat_read">okunan</string>
-    <string name="card_stat_left">kalan</string>
-    <string name="card_stat_total_short">toplam</string>
-    <string name="card_stat_read_short">okunan</string>
-    <string name="card_stat_left_short">kalan</string>
 
     <!-- Shelves -->
     <string name="shelf_title">Raflar</string>
@@ -456,10 +395,8 @@
     <string name="import_from_storage">Depolamadan</string>
     <string name="import_choose">EPUB, FB2, TXT veya PDF dosyaları seçin</string>
     <string name="import_multi">Tek veya birden fazla dosya · bu cihazda kalır</string>
-    <string name="import_samples">Örnek dosyalar</string>
 
     <!-- Library toasts -->
-    <string name="toast_imported_fmt">%1$s Okuma bölümüne aktarıldı</string>
     <string name="toast_imported_one">Kitaplığınıza 1 yerel kitap eklendi</string>
     <string name="toast_import_failed">Seçilen dosyalar içe aktarılamadı</string>
     <string name="import_err_too_large_fmt">Dosya çok büyük: %1$d MB (sınır %2$d MB).</string>
@@ -469,26 +406,19 @@
     <string name="import_result_mixed_fmt">%1$s, %2$s</string>
     <string name="import_err_drm">Bu kitap DRM ile korunuyor ve açılamıyor.</string>
     <string name="import_err_bad_archive">Dosya bozuk veya arşiv desteklenmeyen bir dosya adı kodlaması kullanıyor.</string>
-    <string name="book_toast_hint_caps">Kopyalamak için başlığa uzun basın</string>
     <string name="book_ch_cd_downloaded">İndirildi</string>
     <string name="book_ch_cd_translated">Çevrildi</string>
-    <string name="book_genres_more_fmt">+%1$d</string>
-    <string name="book_genres_less">Daha az</string>
 
     <!-- Dashboard -->
     <string name="dash_today">Bugün</string>
-    <string name="dash_today_desc">Okuma ve dinlemeye ayırdığınız süre</string>
     <string name="dash_stat_read">okunan</string>
     <string name="dash_stat_listened">dinlenen</string>
-    <string name="dash_stat_today_total">Bugün toplam</string>
     <string name="dash_stat_vs_yesterday_fmt">Düne göre %1$s</string>
     <string name="dash_week_title">Son 7 gün</string>
     <string name="dash_week_avg_fmt">ort. %1$s / gün</string>
     <string name="dash_updates">Güncellemeler</string>
-    <string name="dash_updates_desc">Takip ettiğiniz kitaplardaki yeni bölümler</string>
     <string name="dash_updates_history">Tüm güncellemeleri göster</string>
     <string name="dash_history">Geçmiş</string>
-    <string name="dash_history_desc">En son okuduklarınız</string>
     <string name="dash_history_empty">Burada henüz bir şey yok. Açtığınız kitaplar burada görünecek.</string>
     <string name="dash_history_clear_all">Tümünü sil</string>
     <string name="dash_history_delete_title">Geçmiş silinsin mi?</string>
@@ -496,7 +426,6 @@
     <string name="dash_history_clear_title">Tüm geçmiş temizlensin mi?</string>
     <string name="dash_history_clear_desc">Her geçmiş kaydı kaldırılır. Kitaplar, okuma ilerlemesi ve indirmeler kalır.</string>
     <string name="dash_show_history">Tüm geçmişi göster</string>
-    <string name="dash_new">YENİ</string>
     <string name="dash_up_to_date">Her şey güncel.</string>
     <string name="dash_open">Aç</string>
     <string name="dash_unit_h">sa</string>
@@ -547,7 +476,6 @@
         <item quantity="one">%1$d yerel kitap kitaplığınıza eklendi</item>
         <item quantity="other">%1$d yerel kitap kitaplığınıza eklendi</item>
     </plurals>
-    <string name="finder_sources_title">Kaynaklar</string>
     <string name="finder_sources_desc">Gözatmak için bir katalog seçin. Sabitlenen kaynaklar önce gelir.</string>
     <string name="finder_filter_all">Tümü</string>
     <string name="finder_type_novel">Romanlar</string>
@@ -555,22 +483,13 @@
     <string name="finder_type_video">Video</string>
     <string name="finder_type_audio">Ses</string>
     <string name="finder_source_meta_fmt">%1$s · %2$s · v%3$s</string>
-    <string name="finder_pin_cd">Kaynağı sabitle</string>
     <string name="finder_unpin_cd">Kaynağın sabitlemesini kaldır</string>
     <string name="finder_sources_empty">Bu filtrelerle eşleşen kaynak yok.</string>
-    <string name="finder_add_title">Kitap ekle</string>
-    <string name="finder_add_desc">Bu cihazdaki bir dosyadan veya bağlantıyla.</string>
-    <string name="finder_add_link">Bağlantıyla ekle</string>
-    <string name="finder_add_link_sub">Kurulu bir kaynaktan kitap adresi yapıştırın</string>
-    <string name="finder_add_link_stub">Bağlantıyla ekleme yakında geliyor (yalnızca örnek veriler)</string>
     <string name="finder_catalog_desc">Katalog</string>
     <string name="finder_search_hint">Ara veya filtrele</string>
     <string name="finder_cd_filters">Filtreler</string>
-    <string name="finder_caption_in_library_fmt">%1$s · Kitaplıkta</string>
     <string name="finder_badge_in_library">Kitaplıkta</string>
     <string name="finder_chapters_short_fmt">%1$d böl.</string>
-    <string name="finder_added_fmt">Kitaplığa eklendi: %1$s</string>
-    <string name="finder_removed_fmt">Kitaplıktan kaldırıldı: %1$s</string>
     <string name="finder_no_results">Sonuç bulunamadı</string>
     <string name="finder_no_more">Hepsi bu</string>
     <string name="finder_reset_filters">Filtreleri sıfırla</string>
@@ -579,7 +498,6 @@
     <string name="finder_error_copy">Hatayı kopyala</string>
     <string name="finder_error_copied">Hata kopyalandı</string>
     <string name="finder_sheet_title">Arama ve filtreler</string>
-    <string name="finder_sheet_desc">Tek istek: sorgu ve filtreler. Bir eklentinin filtre API\'si yoksa filtreler yalnızca yüklenen sayfaya uygulanır.</string>
     <string name="finder_sheet_desc_local">Bu klasör kataloğunda arayın ve dosya biçimine göre filtreleyin.</string>
     <string name="finder_sheet_desc_plugin">Bu kaynağın bildirdiği filtreler. Filtreleri seçin, sonra Uygula\'ya dokunun.</string>
     <string name="finder_filters_search_hint">Bazı filtreler bu kaynaktaki aramaya uygulanmayabilir.</string>
@@ -597,9 +515,7 @@
     <string name="finder_sort_title_option">Başlık</string>
     <string name="finder_sort_asc_cd">Artan</string>
     <string name="finder_sort_desc_cd">Azalan</string>
-    <string name="finder_genres_title">Türler</string>
     <string name="finder_status_title">Durum</string>
-    <string name="finder_ongoing_only">Yalnızca devam edenler</string>
     <string name="finder_filter_loading">Filtreler yükleniyor…</string>
     <string name="finder_filter_empty">Bu kaynak filtre bildirmiyor.</string>
     <string name="finder_filter_error">Filtreler yüklenemedi</string>
@@ -608,10 +524,8 @@
     <string name="finder_tag_add_fmt">Ekle: %1$s</string>
     <string name="finder_plugin_translation">Çeviri</string>
     <string name="finder_plugin_from_plugin">Eklentiden</string>
-    <string name="finder_plugin_danger">Tehlikeli bölge</string>
     <string name="finder_plugin_uninstall">Eklentiyi kaldır</string>
     <string name="finder_presets_title">Ön ayarlar</string>
-    <string name="finder_preset_summary_fmt">%1$d filtre</string>
     <string name="finder_preset_delete_cd">Ön ayarı sil</string>
     <string name="finder_preset_name_hint">Ön ayar adı</string>
     <string name="finder_preset_limit_fmt">Kaynak başına en fazla %1$d ön ayar. Yenisini kaydetmek için birini silin.</string>
@@ -666,23 +580,12 @@
     <string name="finder_source_readonly">Salt okunur: değiştirmek için bir dosya yükleyin veya depodan sıfırlayın.</string>
     <string name="finder_repo_refresh">Listeyi yenile</string>
     <string name="finder_repo_refreshing">Depo yenileniyor…</string>
-    <string name="finder_lua_title">Lua betiği içe aktar</string>
-    <string name="finder_lua_sub">.lua dosyasından eklenti ekle</string>
-    <string name="finder_installed_title_fmt">Yüklü (%1$d)</string>
-    <string name="finder_updates_available_fmt">%1$d güncelleme var</string>
-    <string name="finder_all_up_to_date">Her şey güncel</string>
     <string name="finder_update_all">Tümünü güncelle</string>
-    <string name="finder_loading">Yükleniyor…</string>
     <string name="finder_installed_empty">Henüz eklenti yüklenmedi.</string>
-    <string name="finder_available_title_fmt">Kullanılabilir (%1$d)</string>
-    <string name="finder_available_desc">Depodan eklentiler</string>
     <string name="finder_available_empty">Depodaki her şey yüklü.</string>
     <string name="finder_version_update_fmt">v%1$s → v%2$s</string>
     <string name="finder_update">Güncelle</string>
     <string name="finder_install">Yükle</string>
-    <string name="finder_tab_browse">Gözat</string>
-    <string name="finder_tab_extensions">Uzantılar</string>
-    <string name="finder_tab_extensions_updates_fmt">Uzantılar · %1$d</string>
     <string name="finder_gs_entry">Tüm kaynaklarda ara</string>
     <string name="finder_gs_title">Arama</string>
     <string name="finder_gs_desc">Yüklü tüm kaynaklar birden</string>
@@ -718,7 +621,6 @@
     <string name="finder_action_restart_sub">Yüklü kopyayı bırakıp yeniden başlat</string>
     <string name="finder_action_uninstall_sub">Bu cihazdan kaldır</string>
     <string name="finder_add_extension">Uzantı ekle</string>
-    <string name="finder_add_extension_sub">Bir dosyadan yerel olarak eklenti ekle</string>
     <string name="finder_big_add_url">URL ile ekle</string>
     <string name="finder_big_import">Yerel kitap içe aktar</string>
     <string name="finder_btn_language">Dil</string>
@@ -729,7 +631,6 @@
     <string name="finder_bulk_title_fmt">%1$d eklenti kaldırılsın mı?</string>
     <string name="finder_cd_cancel_selection">Seçimi iptal et</string>
     <string name="finder_cd_more">Diğer işlemler</string>
-    <string name="finder_cd_source_settings">Kaynak ayarları</string>
     <string name="finder_cd_plugin_translation">Eklenti çevirisi</string>
     <string name="finder_ext_no_match">Bu filtrelerle eşleşen uzantı yok.</string>
     <string name="finder_ext_query_hint">Uzantı ara</string>
@@ -739,9 +640,6 @@
     <string name="finder_ext_status_disabled">Devre dışı</string>
     <string name="finder_ext_status_enabled">Etkin</string>
     <string name="finder_ext_status_updates">Güncellemesi var</string>
-    <string name="finder_extensions_desc">Lua eklentileri kaynak kataloglarını Bulucu\'ya taşır. Yerleşik kaynaklar ayrı kalır.</string>
-    <string name="finder_info_fmt">%1$d yüklü</string>
-    <string name="finder_info_updates_fmt">%1$d yüklü · %2$d güncelleme var</string>
     <string name="finder_installed_label">Yüklü</string>
     <string name="finder_local_add_folder">Klasör ekle</string>
     <string name="finder_local_books_title">Yerel kitaplar</string>
@@ -759,11 +657,8 @@
     <string name="finder_local_not_imported">Kitaplıkta değil</string>
     <string name="finder_local_importing">İçe aktarılıyor…</string>
     <string name="finder_local_import_failed">Bu dosya içe aktarılamadı</string>
-    <string name="finder_local_import_failed_fmt">İçe aktarılamadı: %1$s</string>
     <string name="finder_local_import_failed_count_fmt">Başarısız: %1$d</string>
     <string name="finder_local_import_done_fmt">İçe aktarıldı: %1$d</string>
-    <string name="finder_local_import_open">Dosyayı aç</string>
-    <string name="finder_local_open">Aç</string>
     <string name="finder_local_pages_short_fmt">%1$d sayfa</string>
     <string name="finder_local_catalog_empty">Yerel dosya yok</string>
     <string name="finder_local_catalog_empty_desc">EPUB, FB2, TXT veya CBZ dosyaları içeren bir klasör ekleyin ya da klasörlerinizin hâlâ erişimi olduğunu kontrol edin.</string>
@@ -780,6 +675,20 @@
     <string name="finder_pin_failed">Sabitleme kaydedilemedi. Yeniden deneyin.</string>
     <string name="finder_plugin_base_url">Temel URL</string>
     <string name="finder_plugin_base_url_hint">Site yeni bir adrese taşındığında değiştirin. Eklenti kendi adresini belirtmedikçe API adresi bunu izler.</string>
+    <string name="finder_plugin_download_delay">İndirme gecikmesi</string>
+    <string name="finder_plugin_download_delay_custom">Özel gecikme</string>
+    <string name="finder_plugin_delay_same_as_global_fmt">Genel ile aynı — %1$s</string>
+    <string name="st_percent_fmt">%1$d%%</string>
+    <string name="st_network_jitter">Gecikme sapması (jitter)</string>
+    <string name="st_network_jitter_desc" formatted="false">İndirme ve sayfa gecikmelerine %50\'ye kadar rastgele sapma ekler. %0 bunu kapatır.</string>
+    <string name="finder_plugin_jitter">İndirme gecikmesi sapması</string>
+    <string name="finder_plugin_jitter_custom">Özel sapma</string>
+    <string name="finder_plugin_jitter_same_as_global_fmt">Genel ile aynı — %1$s</string>
+    <string name="finder_plugin_jitter_hint">Yalnızca bu eklentinin indirme gecikmesine uygulanır. Bölüm açma gecikmesi her zaman tamdır.</string>
+    <string name="finder_plugin_download_delay_hint">İndirirken bölümler arasında. Manga sayfaları ve görseller hâlâ genel sayfa gecikmesini kullanır. Bu duraklama eklentinin kendi gecikmesine eklenir (ör. WTR-Lab bölüm gecikmesi).</string>
+    <string name="finder_plugin_chapter_open_delay">Bölüm açma gecikmesi</string>
+    <string name="finder_plugin_chapter_open_delay_slider">Getirmeden önceki gecikme</string>
+    <string name="finder_plugin_chapter_open_delay_hint">Ağdan bölüm getirmeden önce duraklama. Önbellekteki ve indirilen bölümler beklemez.</string>
     <string name="finder_action_failed_fmt">Tamamlanamadı: %1$s</string>
     <string name="finder_plugin_saved">Eklenti ayarları kaydedildi</string>
     <string name="finder_plugin_restarted_fmt">%1$s yeniden başlatıldı</string>
@@ -798,7 +707,6 @@
     <string name="finder_sheet_sort_title">Sırala</string>
     <string name="finder_sheet_type_desc">Yalnızca bu içerik türlerini göster. Hiçbiri seçilmezse = tümü.</string>
     <string name="finder_sheet_type_title">İçerik türü</string>
-    <string name="finder_source_management">Kaynak yönetimi</string>
     <string name="finder_source_row_fmt">%1$s · kitaplıkta %2$d · %3$s</string>
     <string name="finder_source_sort_language">Dil</string>
     <string name="finder_source_sort_library">Kitaplıktaki başlıklar</string>
@@ -851,25 +759,6 @@
     <string name="st_reader">Okuyucu</string>
     <string name="st_reader_header_desc">Tipografi, düzen ve tema</string>
     <string name="st_reader_summary_fmt">%1$d sp · %2$d%%</string>
-    <string name="st_reader_typography">Tipografi</string>
-    <string name="st_reader_font">Yazı tipi ailesi</string>
-    <string name="st_reader_font_serif">Serif</string>
-    <string name="st_reader_font_sans">Sans</string>
-    <string name="st_reader_font_system">Sistem</string>
-    <string name="st_reader_font_size">Yazı tipi boyutu</string>
-    <string name="st_reader_line_height">Satır aralığı</string>
-    <string name="st_reader_paragraph_spacing">Paragraf aralığı</string>
-    <string name="st_reader_layout">Düzen</string>
-    <string name="st_reader_margins">Sayfa kenar boşlukları</string>
-    <string name="st_reader_align">Metin hizalama</string>
-    <string name="st_reader_align_left">Sol</string>
-    <string name="st_reader_align_justify">İki yana yasla</string>
-    <string name="st_reader_theme">Okuyucu teması</string>
-    <string name="st_reader_theme_section">Tema</string>
-    <string name="st_reader_theme_system">Sistem</string>
-    <string name="st_reader_theme_light">Açık</string>
-    <string name="st_reader_theme_sepia">Sepya</string>
-    <string name="st_reader_theme_dark">Koyu</string>
     <string name="st_translation">Genel çeviri</string>
     <string name="st_translation_enable">Çeviriyi etkinleştir</string>
     <string name="st_translation_header_desc">Sağlayıcılar, komutlar ve dil çiftleri</string>
@@ -879,7 +768,7 @@
     <string name="st_regex_header_desc">Terimleri değiştir ve metni temizle</string>
     <string name="st_regex_summary_fmt">%1$d / %2$d kural açık</string>
     <string name="st_network">Ağ</string>
-    <string name="st_network_header_desc">İstekler, gecikmeler ve arka plan çalışması</string>
+    <string name="st_network_header_desc">İstekler ve arka plan çalışması</string>
     <string name="st_network_summary_on">Cloudflare atlatma açık</string>
     <string name="st_network_summary_off">Cloudflare atlatma kapalı</string>
     <string name="db_error_title">Veritabanı uyumsuz</string>
@@ -899,20 +788,36 @@
     <string name="st_save">Kaydet</string>
     <string name="st_apply">Uygula</string>
     <string name="st_delete">Sil</string>
-    <string name="st_clear">Temizle</string>
     <string name="st_copied">Panoya kopyalandı</string>
     <string name="st_on">Açık</string>
     <string name="st_off">Kapalı</string>
     <string name="st_status_ok">Tamam</string>
     <string name="st_status_fix">Düzelt</string>
     <string name="st_status_unavailable">Yok</string>
-    <string name="st_seconds_fmt">%1$.1f sn</string>
     <string name="st_ms_fmt">%1$d ms</string>
     <string name="st_language">Dil</string>
     <string name="st_language_desc">Uygulama arayüzünün dili</string>
     <string name="st_language_app">Uygulama dili</string>
     <string name="st_language_sheet_desc">Bir dil seçin veya sistem dilini izleyin.</string>
     <string name="st_language_system">Sistem varsayılanı</string>
+    <string name="st_app_font">Uygulama yazı tipi</string>
+    <string name="st_app_font_desc">Uygulama arayüzü ve video oynatıcı için yazı tipi. Hemen uygulanır.</string>
+    <string name="st_app_font_default">Varsayılan (Noto Sans)</string>
+    <string name="st_app_font_custom_unavailable">Dosya kullanılamıyor</string>
+    <string name="st_app_font_family">Yazı tipi</string>
+    <string name="st_app_font_serif">Serif</string>
+    <string name="st_app_font_sans">Sans</string>
+    <string name="st_app_font_mono">Mono</string>
+    <string name="st_app_font_custom">Özel yazı tipi</string>
+    <string name="st_app_font_custom_active">Yerleşik yazı tipi yerine kullanılır</string>
+    <string name="st_app_font_custom_remove">Özel yazı tipini kaldır</string>
+    <string name="st_app_font_custom_none">Seçilmedi</string>
+    <string name="st_app_font_import_failed">Bu yazı tipi içe aktarılamadı. Bir TTF, OTF veya ZIP dosyası seçin</string>
+    <string name="st_app_font_search">Yazı tiplerinde ara</string>
+    <string name="st_app_font_search_empty">Yazı tipi bulunamadı</string>
+    <string name="st_app_font_archive_title">Arşivden yazı tipi seçin</string>
+    <string name="st_app_font_archive_desc">Arşiv birden fazla yazı tipi içeriyor. Kullanmak istediğinizi seçin.</string>
+    <string name="st_app_font_archive_cancel">İptal</string>
     <string name="st_theme">Tema</string>
     <string name="st_scale">Ölçek</string>
     <string name="st_scale_desc" formatted="false">Metin ve arayüz boyutu %50 ile %150 arasında, %5 adımlarla. %100 sistem boyutunu izler.</string>
@@ -927,8 +832,6 @@
     <string name="st_library_layout_desc">Kitaplar kapak ızgarası veya liste olarak.</string>
     <string name="st_library_columns">Sütunlar</string>
     <string name="st_library_columns_desc">2 ile 6 arası</string>
-    <string name="st_library_strip">Kart stili</string>
-    <string name="st_library_strip_desc">Kitap kartının başlığını, kaynağını ve istatistiklerini nasıl gösterdiği</string>
     <string name="st_library_chapters">Bölümler</string>
     <string name="st_library_chapters_desc">Bölüm listesinin varsayılan sırası</string>
     <string name="st_library_chapter_order">Bölüm sırası</string>
@@ -992,8 +895,6 @@
     <string name="st_interval_24h">1 gün</string>
     <string name="st_interval_72h">3 gün</string>
     <string name="st_interval_week">1 hafta</string>
-    <string name="st_tr_mode">Çeviri modu</string>
-    <string name="st_tr_mode_desc">Her roman için tek çift veya roman başına bir çift</string>
     <string name="st_tr_global_title">Genel çeviri</string>
     <string name="st_tr_global_desc">Bir roman (kitap sayfası) veya bir eklenti (eklenti ayarları) için geçersiz kılınmadıkça tüm romanlarda kullanılır.</string>
     <string name="st_tr_global_switch">Çeviriyi aç</string>
@@ -1003,8 +904,6 @@
     <string name="st_tr_source">Kaynak dil</string>
     <string name="st_tr_target">Hedef dil</string>
     <string name="st_tr_not_set">Ayarlanmadı</string>
-    <string name="st_tr_pair_desc">Bir dil seçin.</string>
-    <string name="st_tr_levels_hint">Çeviri, roman, eklentisi veya genel anahtar istediğinde açılır. Çift önce romandan, sonra eklentiden, en son buradan alınır.</string>
     <string name="st_tr_provider">Çeviri hizmeti</string>
     <string name="st_tr_service_header_desc">Anahtarlar, modeller, istemler ve sınırlar</string>
     <string name="st_tr_provider_choose">Servis seç</string>
@@ -1127,12 +1026,9 @@
     <string name="st_tr_display">Okurken çeviri</string>
     <string name="st_tr_display_desc">Çeviriyi orijinalle birlikte gösterin ve hangi metnin önce geleceğini seçin</string>
     <string name="st_glossary">Sözlük</string>
-    <string name="st_tr_parallel">Çeviriyi ve orijinali birlikte göster</string>
     <string name="st_tr_parallel_desc">Her paragraf iki kez, biri diğerinin altında görünür</string>
     <string name="st_tr_parallel_title">Paralel çeviri</string>
     <string name="st_tr_parallel_hint">Tüm kitaplar için genel · hemen uygulanır</string>
-    <string name="st_tr_parallel_order">Hangi metin önce gelir</string>
-    <string name="st_tr_parallel_order_desc">Paralel modda her paragraf iki kez görünür; bu, önce gösterileni seçer.</string>
     <string name="st_tr_order_translation">Önce çeviri</string>
     <string name="st_tr_order_original">Önce orijinal</string>
     <string name="st_tr_plugins">Eklenti başına çeviri</string>
@@ -1158,12 +1054,10 @@
     <string name="st_pt_summary_fmt">%1$s → %2$s · %3$s</string>
     <string name="st_pt_sheet_desc">Bu kaynağın çeviri ayarları.</string>
     <string name="st_pt_enable">Bu kaynağı çevir</string>
-    <string name="st_tr_novel_enable">Bu kitabı çevir</string>
     <string name="st_tr_novel_sheet_desc">Bu kitabın çeviri ayarları.</string>
     <string name="st_pt_inherit_fmt">Genel — %1$s</string>
     <string name="st_pt_pair">Dil çifti</string>
     <string name="st_pt_pair_fmt">%1$s → %2$s</string>
-    <string name="st_pt_swap">Dilleri değiştir</string>
     <string name="st_pt_pair_same">Kaynak ve hedef diller farklı olmalı</string>
     <string name="st_pt_global_pair_fmt">Geçerli çift: %1$s → %2$s</string>
     <string name="st_pt_scope">Kapsam</string>
@@ -1242,9 +1136,8 @@
     <string name="st_net_local_network_denied">Erişim reddedildi. İzin verene kadar LAN depoları, çeviri ve video başarısız olur.</string>
     <string name="st_net_local_network_repo_required">Bu depo adresi için yerel ağ erişimi gerekiyor. Ayarlar → Ağ bölümünde izin verin.</string>
     <string name="st_network_delays">Gecikmeler</string>
-    <string name="st_network_delays_desc">Engellenmemek için kaynaklara nazik olun</string>
-    <string name="st_network_download_delay">İndirme gecikmesi</string>
-    <string name="st_network_download_delay_desc">Hız sınırına takılmamak için bölümleri indirirken beklenecek süre</string>
+    <string name="st_network_download_delay">Bölümler arası gecikme</string>
+    <string name="st_network_download_delay_desc">Engellenmemek için bölüm istekleri arasında beklenecek süre</string>
     <string name="st_network_background">Arka plan çalışması</string>
     <string name="st_network_battery">Pil optimizasyonunu devre dışı bırak</string>
     <string name="st_network_battery_desc">Ekran kapalıyken bölüm indirmek için gerekir. Bazı telefonlar (MIUI/HyperOS) arka planda ağı engeller.</string>
@@ -1301,7 +1194,6 @@
     <string name="backup_channel_desc">Kitaplık yedekleme ve birleştirme ilerlemesi</string>
     <string name="backup_notification_backup_title">Kitaplık yedekleniyor</string>
     <string name="backup_notification_restore_title">Yedek birleştiriliyor</string>
-    <string name="backup_notification_starting">Başlıyor…</string>
     <string name="backup_notification_result_fmt">Kitaplar: %1$d (kitaplık: %2$d), dosyalar: %3$d, eklentiler: %4$d</string>
     <string name="backup_notification_result_same_fmt">Kitaplar: %1$d, dosyalar: %2$d, eklentiler: %3$d</string>
     <string name="backup_notification_auto_done_fmt">Otomatik yedek tamamlandı; kaldırılan eski yedekler: %1$d</string>
@@ -1375,106 +1267,13 @@
     <string name="st_support_logs_failed">Günlükler dışa aktarılamadı</string>
 
     <!-- Reader -->
-    <string name="rd_chapter_fmt">Bölüm %1$d / %2$d</string>
-    <string name="rd_gap_next_fmt">Sonraki: %1$s</string>
-    <string name="rd_gap_loading">Sonraki bölüm yükleniyor…</string>
-    <string name="rd_all_read">Bu kitabı bitirdiniz</string>
-    <string name="rd_start_over">Baştan başla</string>
-    <string name="rd_tts">TTS</string>
-    <string name="rd_mode">Okuma modu</string>
-    <string name="rd_mode_feed">Akış</string>
-    <string name="rd_mode_paged">Sayfalar</string>
-    <string name="rd_menu_opens_with">Menü şununla açılır</string>
-    <string name="rd_tap_one">1 dokunma</string>
-    <string name="rd_tap_two">2 dokunma</string>
-    <string name="rd_percent_fmt">%1$d%%</string>
-    <string name="rd_manga_page_fmt">Sayfa %1$d / %2$d</string>
-    <string name="rd_manga_settings">Manga ayarları</string>
-    <string name="rd_manga">Manga</string>
-    <string name="rd_manga_settings_desc">Okuma modu, yön ve görsel gösterimi</string>
-    <string name="rd_manga_last_chapter">Son bölüm</string>
-    <string name="rd_manga_end_of_chapter">Bölüm sonu</string>
-    <string name="rd_manga_next_chapter">Sonraki bölüm</string>
-    <string name="rd_manga_prev_chapter">Önceki bölüm</string>
-    <string name="rd_style">Stil</string>
     <string name="rd_translation">Çeviri</string>
-    <string name="rd_prev_chapter">Önceki bölüm</string>
-    <string name="rd_next_chapter">Sonraki bölüm</string>
-    <string name="rd_open_web">Bölümü tarayıcıda aç</string>
-    <string name="rd_keep_screen_on">Ekranı açık tut</string>
-    <string name="rd_fullscreen">Tam ekran</string>
-    <string name="rd_selectable_text">Seçilebilir metin</string>
-    <string name="rd_single_tap">Tek dokunma</string>
-    <string name="rd_autoscroll">Otomatik kaydırma</string>
-    <string name="rd_autoscroll_speed">Otomatik kaydırma hızı</string>
-    <string name="rd_autoscroll_speed_value">%1$d dp/s</string>
-    <string name="rd_autoscroll_feed_only">Akış modunda kullanılabilir</string>
-    <string name="rd_autoscroll_end">Otomatik kaydırma sonda durdu</string>
-    <string name="rd_reading">Okuma</string>
-    <string name="rd_fullscreen_desc">Menü kapalıyken sistem çubuklarını gizler</string>
-    <string name="rd_selectable_text_desc">Metin seçmek ve kopyalamak için uzun basın</string>
-    <string name="rd_loading">Yükleniyor…</string>
-    <string name="rd_chapter_error">Bu bölüm yüklenemedi</string>
-    <string name="rd_retry">Yeniden dene</string>
-    <string name="rd_reset_style">Stili sıfırla</string>
-    <string name="rd_reset_confirm_title">Stil sıfırlansın mı?</string>
-    <string name="rd_reset_confirm_desc">Tüm okuyucu ayarları varsayılanlarına dönecek.</string>
-    <string name="rd_manual_highlight">Elle vurgu</string>
-    <string name="rd_highlight_color">Vurgu rengi</string>
-    <string name="rd_tts_later">Metin okuma ile gelir</string>
-    <string name="rd_tts_settings">Metin okuma ayarları</string>
-    <string name="rd_tts_settings_desc">Ses, motor, hız ve perde. Değişiklikler okunacak sonraki cümleye uygulanır.</string>
-    <string name="rd_tts_voice">Ses</string>
-    <string name="rd_tts_end_of_book">Kitap sonu.</string>
-    <string name="tts_notifications_off">Bildirimler kapalı: sesli okuma uygulamada sürer, ancak oynatma kontrolleri gizlenir.</string>
     <string name="rd_translation_level_fmt">Çeviri düzeyi: %1$s</string>
-    <string name="rd_translation_on">Çeviri açık</string>
-    <string name="rd_translation_loading">Çevriliyor…</string>
-    <string name="rd_translation_failed">Çeviri başarısız</string>
     <string name="rd_level_novel">Bu roman</string>
     <string name="rd_level_plugin">Eklenti</string>
     <string name="rd_level_global">Genel</string>
     <string name="rd_level_none">Kapalı</string>
-    <string name="rd_text_color">Metin rengi</string>
-    <string name="rd_background">Arka plan</string>
-    <string name="rd_custom_background">Özel arka plan</string>
-    <string name="rd_custom_background_active">Seçili renk yerine kullanılır</string>
-    <string name="rd_custom_background_remove">Özel arka planı kaldır</string>
-    <string name="rd_background_import_failed">Bu görsel içe aktarılamadı</string>
-    <string name="rd_color_auto">Otomatik</string>
-    <string name="rd_letter_spacing">Harf aralığı</string>
-    <string name="rd_paragraph_indent">Paragraf girintisi</string>
-    <string name="rd_first_letter">İlk harf kalın</string>
-    <string name="rd_split_sentences">Cümleleri böl</string>
-    <string name="rd_bold">Kalın</string>
-    <string name="rd_italic">İtalik</string>
-    <string name="rd_underline">Altı çizili</string>
-    <string name="rd_shadow">Gölge</string>
-    <string name="rd_justify">İki yana yasla</string>
-    <string name="rd_hyphenation">Tireleme</string>
-    <string name="rd_font_serif">Serif</string>
-    <string name="rd_font_sans">Sans</string>
-    <string name="rd_font_mono">Mono</string>
-    <string name="rd_margin_start">Sol kenar boşluğu</string>
-    <string name="rd_margin_end">Sağ kenar boşluğu</string>
-    <string name="rd_margin_top">Üst kenar boşluğu</string>
-    <string name="rd_margin_bottom">Alt kenar boşluğu</string>
-    <string name="rd_font">Yazı tipi</string>
-    <string name="rd_custom_font">Özel yazı tipi</string>
-    <string name="rd_custom_font_active">Yerleşik yazı tipi yerine kullanılır</string>
-    <string name="rd_custom_font_remove">Özel yazı tipini kaldır</string>
-    <string name="rd_font_import_failed">Bu yazı tipi içe aktarılamadı. Bir TTF veya OTF dosyası seçin</string>
-    <string name="rd_custom_asset_none">Seçilmedi</string>
-    <string name="rd_font_size">Yazı tipi boyutu</string>
-    <string name="rd_line_spacing">Satır aralığı</string>
-    <string name="rd_paragraph_spacing">Paragraf aralığı</string>
-    <string name="rd_typography">Tipografi</string>
-    <string name="rd_layout">Düzen</string>
-    <string name="rd_colors">Renkler</string>
-    <string name="rd_style_desc">Yazı tipi, aralık, kenar boşlukları ve metin renkleri</string>
-    <string name="rd_more_desc">Okuma modu, kontroller, vurgulama ve araçlar</string>
     <string name="rd_translation_desc">Bu roman için çeviri</string>
-    <string name="rd_selection_search">Web\'de ara</string>
 
     <string name="finder_local_manage">Yerel klasörleri yönet</string>
     <!-- WebView -->
@@ -1549,15 +1348,11 @@
     <string name="migration_sheet_title">Başka bir kaynağa taşı</string>
     <string name="migration_sheet_desc">Yeni kaynakta arayın, bölüm eşleşmesini kontrol edin, sonra aktarın. İstemedikçe hiçbir şey silinmez.</string>
     <string name="migration_old_book_fmt">Kaynak kitap: %1$s</string>
-    <string name="migration_unknown_source_fmt">Bilinmeyen kaynak (%1$s)</string>
-    <string name="migration_source_line_fmt">Kaynak: %1$s</string>
     <string name="migration_not_in_library">Bu kitap kitaplıkta değil</string>
     <string name="migration_unknown_error">Bilinmeyen hata</string>
     <string name="migration_loading">Yükleniyor…</string>
     <string name="migration_loading_sources">Hedef kaynaklar yükleniyor…</string>
     <string name="migration_loading_target">Hedef bölümler yükleniyor…</string>
-    <string name="migration_target_sources">Hedef kaynaklar</string>
-    <string name="migration_all_sources">Tüm kaynaklar</string>
     <string name="migration_search_query">Yeni kaynaktaki kitap başlığı</string>
     <string name="migration_search_action">Ara</string>
     <string name="migration_search_progress_fmt">%1$d/%2$d</string>
@@ -1589,7 +1384,6 @@
     <string name="migration_tab_single">Tek</string>
     <string name="migration_tab_mass">Toplu</string>
     <string name="migration_tab_history">Geçmiş</string>
-    <string name="migration_pick_book">Kitaplıktan bir kitap seçin</string>
     <string name="migration_change_target">Başka bir sonuç seçin</string>
     <string name="migration_change_book">Kitabı değiştir</string>
     <string name="migration_filter_books">Kitaplık kitaplarını filtrele</string>
@@ -1598,7 +1392,6 @@
     <string name="migration_no_sources">Yüklü hedef kaynak yok. Önce Bulucu\'da bir uzantı ekleyin.</string>
     <string name="migration_select_books">Taşınacak kitaplar</string>
     <string name="migration_results_title">Arama sonuçları</string>
-    <string name="migration_mass_match_fmt">%1$s · %2$s · %3$d / %4$d bölüm</string>
     <string name="migration_mass_not_found">Hedef kitap bulunamadı</string>
     <plurals name="migration_bulk_action">
         <item quantity="one">%1$d kitabı taşı</item>
@@ -1618,10 +1411,6 @@
     <string name="migration_status_failed">Başarısız</string>
     <string name="migration_status_cancelled">İptal edildi</string>
     <string name="migration_status_unknown">Bilinmiyor</string>
-    <string name="migration_source_book_title">Kaynak kitap</string>
-    <string name="migration_source_book_desc">Taşıdığınız kitaplık kopyası.</string>
-    <string name="migration_pick_book_desc">Kitaplığınızda arayın, sonra taşımak için kitaba dokunun.</string>
-    <string name="migration_target_sources_desc">Yalnızca açık tuttuğunuz kaynaklarda aranır.</string>
     <string name="migration_source_meta_fmt">%1$s · kitaplıkta %2$d</string>
     <string name="migration_filter_action_fmt">Kaynaklar · %1$d/%2$d</string>
     <string name="migration_filter_title">Taşıma seçenekleri</string>
@@ -1655,9 +1444,7 @@
     <string name="migration_selected_short_fmt">%1$d seçildi</string>
     <string name="migration_select_all">Tümünü seç</string>
     <string name="migration_clear_all">Tümünü temizle</string>
-    <string name="migration_source_meta_unknown_fmt">%1$s · Bölümler: —</string>
     <string name="migration_meta_join_fmt">%1$s · %2$s</string>
-    <string name="migration_library_title">Kitaplığınızda</string>
     <plurals name="migration_library_count">
         <item quantity="one">%1$d kitap</item>
         <item quantity="other">%1$d kitap</item>
@@ -1668,9 +1455,7 @@
     <string name="migration_history_title">Taşıma geçmişi</string>
     <string name="migration_history_empty_desc">Bir aktarım çalıştırın, burada görünecek.</string>
     <string name="migration_unmatched_title">Eşleşmedi</string>
-    <string name="migration_results_desc">Başlamadan önce bölüm eşleşmesini kontrol edin.</string>
     <string name="migration_target_desc">Eski kopyanın yerini alacak kopya.</string>
-    <string name="migration_options_desc">Kitapla birlikte nelerin taşınacağını seçin.</string>
     <string name="migration_option_progress_desc">Okumayı bıraktığınız yer.</string>
     <string name="migration_option_body_desc">İndirilen bölüm metni.</string>
     <string name="migration_option_translations_desc">Kayıtlı bölüm çevirileri.</string>
@@ -1701,14 +1486,7 @@
     <string name="video_variant_checking">Kontrol ediliyor…</string>
     <string name="video_variant_fallback">Varyant %1$d</string>
     <string name="video_subtitle_track">Alt yazı parçası</string>
-    <string name="video_episodes">Bölümler</string>
-    <string name="video_episodes_desc_fmt">%1$s · %2$d bölüm</string>
-    <string name="video_episode_fmt">Bölüm %1$d</string>
-    <string name="video_episode_current">Geçerli</string>
-    <string name="video_episode_watched">İzlendi</string>
-    <string name="video_playback">Oynatma</string>
     <string name="video_speed">Hız</string>
-    <string name="video_current_fmt">Geçerli: %1$s</string>
     <string name="video_quality">Kalite</string>
     <string name="video_voiceover">Ses</string>
     <string name="video_audio">Ses parçası</string>
@@ -1716,12 +1494,10 @@
     <string name="video_subtitles">Alt yazılar</string>
     <string name="video_subtitles_off">Kapalı</string>
     <string name="video_subtitles_none">Bu akış için alt yazı yok.</string>
-    <string name="video_screen">Ekran</string>
     <string name="video_keep_screen">Oynatırken ekranı açık tut</string>
     <string name="video_keep_screen_desc">Yalnızca video oynarken</string>
     <string name="video_auto_next">Sonraki bölümü otomatik oynat</string>
     <string name="video_auto_next_desc">Bu bölüm bitince devam et</string>
-    <string name="video_gestures">Hareketler</string>
     <string name="video_gesture_double_tap">İlerletmek için çift dokun</string>
     <string name="video_gesture_vertical_swipe">Parlaklık ve ses için kaydır</string>
     <string name="video_gesture_long_press">2x hız için basılı tut</string>
@@ -1734,7 +1510,6 @@
     <string name="video_seconds_value">%1$s sn</string>
     <string name="video_gesture_sensitivity">Sürükleme hassasiyeti</string>
     <string name="video_gesture_sensitivity_desc">Daha düşük değer ilerletmeyi daha erken başlatır</string>
-    <string name="video_quality_choose">Kalite seç</string>
     <string name="video_quality_choose_desc">Bu kitabın her bölümü için kullanılır. Daha sonra oynatıcı ayarlarından değiştirebilirsiniz.</string>
     <string name="video_source_fmt">Kaynak %1$d</string>
     <string name="video_track_fmt">Parça %1$d</string>
@@ -1784,7 +1559,6 @@
     <string name="book_source_open_page">Kaynak sayfasını aç</string>
     <string name="book_source_login_webview">Giriş yap (WebView)</string>
     <string name="book_source_login_desc">VIP bölümler ve çerezler</string>
-    <string name="book_source_page_desc">Kaynak sayfasını uygulama içi tarayıcıda aç</string>
     <string name="book_download_panel_desc">Konumunuzdan sonraki bölümler</string>
     <string name="book_download_next_desc">Geçerli konumunuzdan</string>
     <string name="book_download_all_unread_desc">Okunmamış her bölüm</string>
@@ -1792,8 +1566,6 @@
     <string name="book_tool_source">Kaynak</string>
     <string name="book_tools_scope">Yalnızca bu başlık</string>
     <string name="book_tool_epub_no_chapters">İndirilmiş bölüm yok</string>
-    <string name="rd_book_not_found">Kitap bulunamadı</string>
-    <string name="rd_no_chapters">Bölüm yok</string>
     <string name="updates_remaining_hm_fmt">%1$d sa %2$d dk</string>
     <string name="updates_remaining_m_fmt">%1$d dk</string>
     <string name="dash_load_error">Panel verileri yüklenemedi</string>
@@ -1856,8 +1628,6 @@
     <string name="st_manga_ahead_desc">How many pages after the visible one are prepared in advance</string>
     <string name="st_manga_ahead_safe">4 GB’da 2–5 sayfa; 8 GB’da 10’a kadar.</string>
     <string name="st_manga_not_supported">Manga translation needs a device with at least 4 GB of RAM</string>
-    <string name="st_manga_clear">Clear manga translations</string>
-    <string name="st_manga_clear_value">%1$d MB</string>
     <string name="tool_translator_manga">Manga translator</string>
     <string name="tool_translator_desc_manga">Language, provider and lettering for this title</string>
     <string name="st_manga_ocr_models">OCR models</string>
@@ -1869,7 +1639,6 @@
     <string name="st_manga_models_progress">%1$d%%</string>
     <string name="st_manga_models_failed">Download failed. Check your connection and try again.</string>
     <string name="st_manga_models_confirm">The on-device engine needs about 70 MB of models (text erasing). They are downloaded once and stay in the app storage. Download now?</string>
-    <string name="st_manga_clear_confirm">Every lettered manga page is deleted. Pages are translated again on the next reading.</string>
     <string name="st_tr_pair_missing_toast">Translation is on for this book, but the language pair is not set. Choose both languages in the book translator.</string>
     <string name="st_manga_engine_stopped">Manga translation engine stopped: %1$s</string>
     <string name="st_manga_engine_stage_unknown">no stage recorded</string>
@@ -1905,6 +1674,8 @@
     <string name="gl_toggle_underline_desc">Kartını açmak için altı çizili bir terime dokunun.</string>
     <string name="gl_show_original">Orijinali göster</string>
     <string name="gl_show_original_desc">Orijinali terimden sonra parantez içinde ekler.</string>
+    <string name="gl_original_block">Orijinal paragraf</string>
+    <string name="gl_candidates_hint">Bu paragraftan orijinal bir ifade seçin veya aşağıya yazın</string>
     <string name="gl_original_off">Asla</string>
     <string name="gl_original_first">Bölümde bir kez</string>
     <string name="gl_original_every">Her seferinde</string>
@@ -2124,6 +1895,29 @@
     <string name="st_tr_logs_no_matches_desc">Farklı bir arama terimi veya filtre deneyin.</string>
     <string name="st_tr_logs_load_error_desc">Günlük dosyası okunamadı. Tekrar deneyin veya temizleyin.</string>
     <string name="st_tr_logs_payload_fmt">%1$d · %2$d kar.</string>
+    <string name="st_tr_logs_settings">Günlük ayarları</string>
+    <string name="st_tr_logs_settings_desc">Hangi sağlayıcıların günlük yazacağını ve kaç son kaydın tutulacağını seçin.</string>
+    <string name="st_tr_logs_limit">Maks. kayıt</string>
+    <string name="st_tr_logs_limit_desc">Tüm sağlayıcılar için ortaktır. Limiti düşürmek eski kayıtları hemen kırpar.</string>
+    <string name="st_tr_logs_providers_fmt">Sağlayıcılar (%1$d/%2$d)</string>
+    <string name="st_tr_logs_disable_all">Tümünü kapat</string>
+    <string name="st_tr_logs_enable_all">Tümünü aç</string>
+    <string name="st_tr_logs_disabled_title">Günlükleme kapalı</string>
+    <string name="st_tr_logs_disabled_desc">Yeni olay kaydedilmez. Sağlayıcıları açmak için günlük ayarlarını açın.</string>
+    <string name="st_tr_logs_disabled_empty_title">Günlükleme kapalı</string>
+    <string name="st_tr_logs_disabled_empty_desc">İstekleri kaydetmek için günlük ayarlarında en az bir sağlayıcıyı etkinleştirin.</string>
+    <string name="st_tr_logs_open_settings">Günlük ayarları</string>
+    <string name="st_tr_logs_book">Kitap</string>
+    <string name="st_tr_logs_books">Kitaplar</string>
+    <string name="st_tr_logs_chapter">Bölüm</string>
+    <string name="st_tr_logs_chapter_number">Bölüm no</string>
+    <string name="st_tr_logs_page">Sayfa</string>
+    <string name="st_tr_logs_pages">Sayfalar</string>
+    <string name="st_tr_logs_translated_book">Çevrilmiş kitap</string>
+    <string name="st_tr_logs_translated_books">Çevrilmiş kitaplar</string>
+    <string name="st_tr_logs_translated_status">Çevrilmiş durum</string>
+    <string name="st_tr_logs_translated_genres">Çevrilmiş türler</string>
+    <string name="st_tr_logs_translated_chapters">Çevrilmiş bölümler</string>
     <string name="st_tr_dur_ms_fmt">%1$d ms</string>
     <string name="st_tr_dur_s_fmt">%1$s sn</string>
     <string name="st_tr_log_kind_chapter">Bölüm</string>

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -82,7 +81,7 @@ fun PluginErrorState(
             )
         }
         detailText?.let { technicalDetail(it, title, message) }?.takeIf { it.isNotBlank() }?.let { detail ->
-            SelectionContainer {
+            BackClosableSelection {
                 Text(
                     text = detail,
                     style = MaterialTheme.typography.bodySmall,
@@ -176,7 +175,7 @@ fun PluginSharePreviewSheet(
             onClose()
         },
     ) {
-        SelectionContainer {
+        BackClosableSelection {
             Column {
                 Text(
                     text = reportText,

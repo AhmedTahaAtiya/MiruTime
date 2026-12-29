@@ -6,6 +6,5 @@
     <string name="loading_translating">Traduction…</string>
     <string name="loading_installing">Installation…</string>
     <string name="loading_adding_folder">Ajout du dossier…</string>
-    <string name="loading_pinning">Mise à jour de l\'épingle…</string>
     <string name="loading_adding_to_queue">Ajout à la file d\'attente…</string>
 </resources>

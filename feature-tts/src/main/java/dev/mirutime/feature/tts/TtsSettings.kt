@@ -28,6 +28,9 @@ const val TtsFloatingRangeMargin = 12f
 /** Auto-next is the product default; the store and the data class share it. */
 internal const val TtsAutoNextChapterDefault = true
 
+/** Image signal is on by default; the store and the data class share it. */
+internal const val TtsImageSignalDefault = true
+
 /** NoveLA's three paragraph presentations; same ids keep backups readable. */
 val TtsFloatingParagraphModes = setOf("tts", "both", "inverse")
 val TtsFloatingGlowModes = setOf("auto", "on", "off")
@@ -43,6 +46,8 @@ data class TtsSettings(
     val speed: Float = 1f,
     val pitch: Float = 1f,
     val autoNextChapter: Boolean = TtsAutoNextChapterDefault,
+    /** Play a quiet sound when reading reaches an image while the screen is off or the app is in the background. */
+    val imageSignal: Boolean = TtsImageSignalDefault,
     /** Keep the mini player in the reader menu even when TTS is not running. */
     val miniPlayerAlways: Boolean = false,
     /** Optional in-reader overlay; off unless the user turns it on. */

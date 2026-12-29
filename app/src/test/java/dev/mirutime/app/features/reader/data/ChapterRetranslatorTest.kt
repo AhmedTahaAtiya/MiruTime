@@ -120,6 +120,33 @@ class ChapterRetranslatorTest {
     }
 
     @Test
+    fun `document of another book is rejected before submit`() = runTest {
+        var submits = 0
+        val retranslator = ChapterRetranslator(
+            currentDocument = { _, _ -> document("current").copy(bookUrl = "other-book") },
+            config = { config() },
+            submit = { submits++; true },
+        )
+
+        assertFalse(retranslator.retranslate("book", 1))
+        assertEquals(0, submits)
+    }
+
+    @Test
+    fun `route key matches raw document book url`() = runTest {
+        var submitted: TranslationRequest? = null
+        val key = dev.mirutime.core.reader.libraryBookKey("install-a", "book")
+        val retranslator = ChapterRetranslator(
+            currentDocument = { _, _ -> document("current").copy(bookUrl = "book") },
+            config = { config() },
+            submit = { request -> submitted = request; true },
+        )
+
+        assertTrue(retranslator.retranslate(key, 1))
+        assertEquals("book", submitted?.bookUrl)
+    }
+
+    @Test
     fun `a missing document submits nothing`() = runTest {
         var submits = 0
         val retranslator = ChapterRetranslator(

@@ -8,7 +8,6 @@
     <string name="book_sel_action_mark_unread">Als ungelesen markieren</string>
     <string name="book_sel_action_delete_translations">Übersetzungen löschen</string>
     <string name="book_sel_action_delete_downloads">Downloads löschen</string>
-    <string name="book_ch_size_cd">Kapitelgröße: %1$s</string>
     <plurals name="book_sel_delete_translations_desc_plural">
         <item quantity="one">Gespeicherte Übersetzung für %1$d ausgewähltes Kapitel entfernen?</item>
         <item quantity="other">Gespeicherte Übersetzungen für %1$d ausgewählte Kapitel entfernen?</item>

@@ -10,9 +10,13 @@ import dev.mirutime.core.api.PluginError
 import dev.mirutime.data.library.BookTranslationEntity
 import dev.mirutime.translator.LanguageCode
 import dev.mirutime.translator.ProviderId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -39,6 +43,10 @@ class MetadataTranslationControllerTest {
         assertEquals(1, engine.requests.size)
         val request = engine.requests.single()
         assertEquals(2, request.units.size)
+        assertEquals(dev.mirutime.translator.TranslationOperationKind.TITLE, request.kind)
+        assertEquals(null, request.bookTitle)
+        assertEquals(listOf("One", "Two"), request.bookTitles)
+        assertEquals(2, request.bookCount)
         assertEquals("translated:One", controller.state.value["fake://a/one"]?.title)
         assertEquals("translated:Two", controller.state.value["fake://a/two"]?.title)
         assertEquals(MetadataTranslationStatus.Ready, controller.state.value["fake://a/one"]?.status)
@@ -66,6 +74,10 @@ class MetadataTranslationControllerTest {
         assertEquals(MetadataTranslationStatus.Ready, entry?.status)
         assertEquals("translated:One", entry?.title)
         assertEquals("translated:Synopsis", entry?.description)
+        val metadataRequest = engine.requests.single()
+        assertEquals(dev.mirutime.translator.TranslationOperationKind.METADATA, metadataRequest.kind)
+        assertEquals("One", metadataRequest.bookTitle)
+        assertTrue(metadataRequest.bookTitles.isEmpty())
         assertEquals(
             mapOf(1 to "translated:First", 2 to "translated:Second"),
             entry?.chapterTitles,
@@ -750,6 +762,377 @@ class MetadataTranslationControllerTest {
     }
 
     @Test
+    fun `submitTitles during in-flight book details does not clobber details or overwrite persisted row`() = runTest {
+        val storeGate = CompletableDeferred<Unit>()
+        val store = object : MetadataTranslationStore {
+            val saved = mutableMapOf<String, StoredMetadataTranslation>()
+            override suspend fun load(bookUrl: String, key: MetadataTranslationKey): StoredMetadataTranslation? = null
+            override suspend fun loadTitles(
+                bookUrls: List<String>,
+                key: MetadataTranslationKey,
+            ): Map<String, StoredMetadataTranslation> {
+                storeGate.await()
+                return emptyMap()
+            }
+            override suspend fun save(
+                bookUrl: String,
+                key: MetadataTranslationKey,
+                patch: MetadataTranslationPatch,
+            ) {
+                val previous = saved[bookUrl] ?: StoredMetadataTranslation()
+                saved[bookUrl] = previous.copy(
+                    title = patch.title ?: previous.title,
+                    description = patch.description ?: previous.description,
+                    chapterTitles = previous.chapterTitles + patch.chapterTitles,
+                )
+            }
+        }
+        val engine = GatedEngine()
+        val controller = MetadataTranslationController(engine, this, store)
+        val cfg = config()
+        val bookKey = "fake://a/book1"
+
+        // Start submitTitles; it suspends on store.loadTitles before markLoading.
+        val titlesJob = launch {
+            controller.submitTitles(listOf(TitleTranslationJob(bookKey, "Original", cfg)))
+        }
+        runCurrent()
+
+        // While submitTitles awaits Room, BookScreen starts submitBook.
+        controller.submitBook(
+            BookMetadataJob(bookKey, "Original", "Synopsis", listOf(1 to "Ch 1"), cfg),
+        )
+        runCurrent()
+
+        // Resume submitTitles: it must skip bookKey because Details is already Loading.
+        storeGate.complete(Unit)
+        titlesJob.join()
+        runCurrent()
+
+        assertEquals(1, engine.requests.size)
+
+        engine.release()
+        advanceUntilIdle()
+
+        val entry = controller.state.value[bookKey]
+        assertEquals(MetadataTranslationStatus.Ready, entry?.status)
+        assertEquals("GEMINI:Original", entry?.title)
+        assertEquals("GEMINI:Synopsis", entry?.description)
+        assertEquals("GEMINI:Ch 1", entry?.chapterTitles?.get(1))
+        assertEquals("GEMINI:Synopsis", store.saved[bookKey]?.description)
+    }
+
+    @Test
+    fun `book details run on interactive lane without waiting behind blocked titles batch`() = runTest {
+        val titlesGate = CompletableDeferred<Unit>()
+        val engine = object : TranslationEngine {
+            override suspend fun translateChapter(request: TranslationRequest): Outcome<ChapterTranslationResult> =
+                error("unused")
+            override suspend fun translateMetadata(request: MetadataRequest): Outcome<MetadataTranslationResult> {
+                if (request.key.startsWith("meta-titles:")) {
+                    titlesGate.await()
+                }
+                val prefix = if (request.key.startsWith("meta-titles:")) "TITLE:" else "DETAIL:"
+                return Outcome.Ok(
+                    MetadataTranslationResult(
+                        translations = request.units.mapNotNull { u ->
+                            u.id.toIntOrNull()?.let { it to "$prefix${u.text}" }
+                        }.toMap(),
+                        provider = request.provider,
+                        model = null,
+                    ),
+                )
+            }
+        }
+        val store = FakeMetadataStore()
+        val controller = MetadataTranslationController(engine, this, store)
+        val cfg = config()
+        val bookKey = "fake://a/book1"
+
+        controller.submitTitles(listOf(TitleTranslationJob(bookKey, "One", cfg)))
+        runCurrent()
+
+        // Open book while titles batch is still stuck in flight.
+        controller.submitBook(
+            BookMetadataJob(bookKey, "One", "Synopsis", listOf(1 to "First"), cfg),
+        )
+        advanceUntilIdle()
+
+        assertEquals("DETAIL:One", controller.state.value[bookKey]?.title)
+        assertEquals("DETAIL:Synopsis", controller.state.value[bookKey]?.description)
+        assertEquals("DETAIL:First", controller.state.value[bookKey]?.chapterTitles?.get(1))
+
+        // Late titles batch finishes: must neither paint nor overwrite persisted title.
+        titlesGate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals("DETAIL:One", controller.state.value[bookKey]?.title)
+        assertEquals("DETAIL:One", store.saved[bookKey to cfg.storeKey()]?.title)
+    }
+
+    @Test
+    fun `submitChapters does not clobber in-flight submitBook`() = runTest {
+        val engine = GatedEngine()
+        val controller = MetadataTranslationController(engine, this)
+        val cfg = config()
+        val bookKey = "fake://a/book1"
+
+        controller.submitBook(
+            BookMetadataJob(bookKey, "One", "Synopsis", listOf(1 to "First"), cfg),
+        )
+        runCurrent()
+        controller.submitChapters(
+            ReaderChaptersJob(bookKey, "One", listOf(1 to "First"), cfg),
+        )
+        runCurrent()
+
+        assertEquals(1, engine.requests.size)
+
+        engine.release()
+        advanceUntilIdle()
+        assertEquals("GEMINI:Synopsis", controller.state.value[bookKey]?.description)
+        assertEquals("GEMINI:First", controller.state.value[bookKey]?.chapterTitles?.get(1))
+    }
+
+    @Test
+    fun `submitBook deduplicates duplicate and negative chapter indexes`() = runTest {
+        val engine = FakeEngine(::echo)
+        val controller = MetadataTranslationController(engine, this)
+
+        controller.submitBook(
+            BookMetadataJob(
+                bookUrl = "fake://a/dups",
+                title = "Book",
+                description = "Desc",
+                chapters = listOf(-1 to "Bad", 1 to "Ch 1", 1 to "Ch 1 dup", 2 to "Ch 2"),
+                config = config(),
+            ),
+        )
+        advanceUntilIdle()
+
+        val ids = engine.requests.single().units.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+        assertEquals("translated:Ch 1", controller.state.value["fake://a/dups"]?.chapterTitles?.get(1))
+        assertEquals("translated:Ch 2", controller.state.value["fake://a/dups"]?.chapterTitles?.get(2))
+    }
+
+    @Test
+    fun `resubmitting in-flight book job after queued supersede restores pendingKey and paints result`() = runTest {
+        val engine = GatedEngine()
+        val controller = MetadataTranslationController(engine, this)
+        val cfg = config()
+        val bookKey = "fake://a/requeue"
+        val job1 = BookMetadataJob(bookKey, "One", "Syn1", listOf(1 to "Ch 1"), cfg)
+        val job2 = BookMetadataJob(bookKey, "One", "Syn2", listOf(1 to "Ch 1"), cfg)
+
+        // K1 is in-flight.
+        controller.submitBook(job1)
+        runCurrent()
+        // K2 is queued behind K1.
+        controller.submitBook(job2)
+        runCurrent()
+        // K1 is re-submitted: K2 must be dropped and K1's pendingKey restored so it paints.
+        controller.submitBook(job1)
+        runCurrent()
+
+        engine.release()
+        advanceUntilIdle()
+
+        assertEquals(1, engine.requests.size)
+        val entry = controller.state.value[bookKey]
+        assertEquals(MetadataTranslationStatus.Ready, entry?.status)
+        assertEquals("GEMINI:Syn1", entry?.description)
+    }
+
+    @Test
+    fun `config flip back while the first request is in flight repoints the entry and paints it`() = runTest {
+        val engine = GatedEngine()
+        val controller = MetadataTranslationController(engine, this)
+        val first = config(ProviderId.GEMINI)
+        val second = config(ProviderId.OPENAI)
+        val bookKey = "fake://a/flip"
+        val onFirst = BookMetadataJob(bookKey, "One", "Syn", listOf(1 to "Ch 1"), first)
+        val onSecond = BookMetadataJob(bookKey, "One", "Syn", listOf(1 to "Ch 1"), second)
+
+        // C1 is in flight, C2 queued behind it, then the user flips back to C1.
+        controller.submitBook(onFirst)
+        runCurrent()
+        controller.submitBook(onSecond)
+        runCurrent()
+        controller.submitBook(onFirst)
+        runCurrent()
+
+        engine.release()
+        engine.release()
+        advanceUntilIdle()
+
+        val entry = controller.state.value[bookKey]
+        assertEquals(first, entry?.config)
+        assertEquals(MetadataTranslationStatus.Ready, entry?.status)
+        assertEquals("GEMINI:Syn", entry?.description)
+    }
+
+    @Test
+    fun `a resubmit triggered by the Failed state keeps its dedup guard`() = runTest {
+        val engine = GatedEngine().apply { failing = true }
+        val controller = MetadataTranslationController(engine, this)
+        val bookKey = "fake://a/failed-resubmit"
+        val job = BookMetadataJob(bookKey, "One", "Syn", listOf(1 to "Ch 1"), config())
+        var resubmitted = false
+        val observer = launch(UnconfinedTestDispatcher(testScheduler)) {
+            controller.state.collect { map ->
+                if (!resubmitted && map[bookKey]?.status == MetadataTranslationStatus.Failed) {
+                    resubmitted = true
+                    // Runs while the failed worker is still between publishing and its finally.
+                    controller.submitBook(job)
+                }
+            }
+        }
+
+        controller.submitBook(job)
+        runCurrent()
+        engine.release()
+        runCurrent()
+        assertTrue(resubmitted)
+        assertEquals(2, engine.requests.size)
+
+        // The second run is in flight: one more submit of the same key must dedup.
+        controller.submitBook(job)
+        runCurrent()
+        engine.failing = false
+        engine.release()
+        engine.release()
+        advanceUntilIdle()
+        observer.cancel()
+
+        assertEquals(2, engine.requests.size)
+        assertEquals(MetadataTranslationStatus.Ready, controller.state.value[bookKey]?.status)
+    }
+
+    @Test
+    fun `submitChapters ignores negative and duplicate indexes`() = runTest {
+        val engine = FakeEngine(::echo)
+        val controller = MetadataTranslationController(engine, this)
+
+        controller.submitChapters(
+            ReaderChaptersJob(
+                "fake://a/chapters",
+                "One",
+                listOf(-1 to "Bad", 1 to "Ch 1", 1 to "Ch 1 dup", 2 to "Ch 2"),
+                config(),
+            ),
+        )
+        advanceUntilIdle()
+
+        val ids = engine.requests.single().units.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+        assertEquals(3, ids.size)
+        val entry = controller.state.value["fake://a/chapters"]
+        assertEquals(mapOf(1 to "translated:Ch 1", 2 to "translated:Ch 2"), entry?.chapterTitles)
+    }
+
+    @Test
+    fun `submitTitles deduplicates repeated book keys`() = runTest {
+        val engine = FakeEngine(::echo)
+        val controller = MetadataTranslationController(engine, this)
+        val cfg = config()
+
+        controller.submitTitles(
+            listOf(
+                TitleTranslationJob("fake://a/one", "One", cfg),
+                TitleTranslationJob("fake://a/one", "One again", cfg),
+                TitleTranslationJob("fake://a/two", "Two", cfg),
+            ),
+        )
+        advanceUntilIdle()
+
+        assertEquals(2, engine.requests.single().units.size)
+        assertEquals("translated:One", controller.state.value["fake://a/one"]?.title)
+        assertEquals("translated:Two", controller.state.value["fake://a/two"]?.title)
+    }
+
+    @Test
+    fun `metadata controller emits log enrichments with raw and translated context`() = runTest {
+        val enrichments = mutableListOf<TranslationLogStore.MetadataLogEnrichment>()
+        val engine = FakeEngine { request ->
+            Outcome.Ok(
+                MetadataTranslationResult(
+                    translations = request.units.mapNotNull { unit ->
+                        val id = unit.id.toIntOrNull() ?: return@mapNotNull null
+                        val value = if (id == -1) "trans:Status" else "trans:${unit.text}"
+                        id to value
+                    }.toMap(),
+                    provider = request.provider,
+                    model = null,
+                    logSessionId = request.logSessionId,
+                ),
+            )
+        }
+        val controller = MetadataTranslationController(
+            engine = engine,
+            scope = this,
+            logEnricher = { enrichments += it },
+        )
+        val cfg = config()
+
+        controller.submitBook(
+            BookMetadataJob(
+                bookUrl = "fake://a/one",
+                title = "Raw Book",
+                description = "Synopsis",
+                status = "连载中",
+                chapters = listOf(1 to "Ch 1", 2 to "Ch 2", 3 to "Ch 3"),
+                genres = listOf("Genre1", "Genre2"),
+                config = cfg,
+            ),
+        )
+        advanceUntilIdle()
+        val details = engine.requests.single()
+        val detailsEnrichment = enrichments.single()
+        assertEquals(details.logSessionId, detailsEnrichment.sessionId)
+        assertEquals("trans:Raw Book", detailsEnrichment.translatedBookTitle)
+        assertEquals("trans:Status", detailsEnrichment.translatedStatus)
+        assertEquals(listOf("trans:Genre1", "trans:Genre2"), detailsEnrichment.translatedGenres)
+        assertEquals(listOf("trans:Ch 1", "trans:Ch 2", "trans:Ch 3"), detailsEnrichment.translatedChapterSamples)
+        assertEquals(3, detailsEnrichment.translatedChapterCount)
+
+        controller.submitChapters(
+            ReaderChaptersJob(
+                bookUrl = "fake://a/two",
+                title = "Raw Two",
+                chapters = listOf(1 to "First", 2 to "Second"),
+                config = cfg,
+            ),
+        )
+        advanceUntilIdle()
+        val chapters = engine.requests.last()
+        val chaptersEnrichment = enrichments.last()
+        assertEquals(chapters.logSessionId, chaptersEnrichment.sessionId)
+        assertEquals("trans:Raw Two", chaptersEnrichment.translatedBookTitle)
+        assertEquals(listOf("trans:First", "trans:Second"), chaptersEnrichment.translatedChapterSamples)
+        assertEquals(2, chaptersEnrichment.translatedChapterCount)
+
+        val titleEnrichments = mutableListOf<TranslationLogStore.MetadataLogEnrichment>()
+        val titleController = MetadataTranslationController(
+            engine = engine,
+            scope = this,
+            logEnricher = { titleEnrichments += it },
+        )
+        titleController.submitTitles(
+            listOf(
+                TitleTranslationJob("fake://a/t1", "Raw One", cfg),
+                TitleTranslationJob("fake://a/t2", "Raw Two", cfg),
+            ),
+        )
+        advanceUntilIdle()
+        val titles = engine.requests.last()
+        val titlesEnrichment = titleEnrichments.last()
+        assertEquals(titles.logSessionId, titlesEnrichment.sessionId)
+        assertEquals(null, titlesEnrichment.translatedBookTitle)
+        assertEquals(listOf("trans:Raw One", "trans:Raw Two"), titlesEnrichment.translatedBookTitles)
+    }
+
+    @Test
     fun `partial metadata patch keeps fields it does not touch`() {
         val key = MetadataTranslationKey(
             source = "en",
@@ -926,6 +1309,9 @@ class MetadataTranslationControllerTest {
         val requests = mutableListOf<MetadataRequest>()
         private val releases = Channel<Unit>(Channel.UNLIMITED)
 
+        /** While set, a released batch answers with a network error instead. */
+        var failing = false
+
         fun release() {
             releases.trySend(Unit)
         }
@@ -940,6 +1326,7 @@ class MetadataTranslationControllerTest {
         ): Outcome<MetadataTranslationResult> {
             requests += request
             releases.receive()
+            if (failing) return Outcome.Err(PluginError.Network("offline"))
             return Outcome.Ok(
                 MetadataTranslationResult(
                     translations = request.units.mapNotNull { unit ->

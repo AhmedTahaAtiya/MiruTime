@@ -23,20 +23,15 @@
 
 
     <!-- Extra screens sheet -->
-    <string name="more_managers_title">Gestori</string>
-    <string name="more_managers_stub">I gestori di download ed estensioni vivranno qui.</string>
     <string name="extra_regex">Espressioni regolari</string>
     <string name="extra_extensions">Gestisci estensioni</string>
 
     <!-- Download manager -->
-    <string name="dl_in_progress_fmt">In corso (%1$d)</string>
-    <string name="dl_completed_fmt">Completati (%1$d)</string>
     <string name="dl_empty_active">Al momento non si sta scaricando nulla.</string>
     <string name="dl_empty_done">Nessun download completato.</string>
     <string name="dl_status_queued">In coda</string>
     <string name="dl_status_downloading_fmt">Download %1$d%%</string>
     <string name="dl_cancel_cd">Annulla download</string>
-    <string name="dl_delete_cd">Elimina dall\'elenco</string>
     <string name="dl_tab_downloaded">Scaricati</string>
     <string name="dl_tab_queue">Coda</string>
     <string name="dl_storage_title">Spazio sul dispositivo</string>
@@ -45,11 +40,12 @@
     <string name="dl_storage_manga_translations">Traduzioni manga</string>
     <string name="dl_storage_images">Immagini</string>
     <string name="dl_storage_texts">Testi originali</string>
-    <string name="dl_storage_translations">Traduzioni</string>
     <string name="dl_storage_video">Video</string>
     <string name="dl_settings">Impostazioni download</string>
-    <string name="dl_settings_sub">Cache delle pagine e pulizia</string>
-    <string name="dl_settings_desc">Cache delle pagine manga e pulizia</string>
+    <string name="dl_settings_sub">Ritardi, cache delle pagine e pulizia</string>
+    <string name="dl_settings_desc">Ritardi, cache e pulizia</string>
+    <string name="dl_page_delay">Ritardo tra pagine e immagini</string>
+    <string name="dl_page_delay_desc">Tra pagine manga e immagini incorporate, per evitare limiti di frequenza</string>
     <string name="dl_cleanup_section">Pulizia</string>
     <string name="dl_cleanup_cache">Solo cache manga</string>
     <string name="dl_cleanup_cache_sub">Cache delle pagine; i capitoli scaricati restano</string>
@@ -64,32 +60,22 @@
     <string name="dl_cleanup_toast_fmt">Liberati %1$s</string>
     <string name="dl_confirm_delete_desc">Rimuovere da questo dispositivo i capitoli scaricati?</string>
     <string name="dl_confirm_cleanup_desc">Non si può annullare. Verranno liberati %1$s.</string>
-    <string name="dl_source_summary_fmt">Scaricati %1$d di %2$d capitoli</string>
     <string name="dl_work_chapters_fmt">%1$d di %2$d capitoli</string>
     <string name="dl_translation_pending_fmt">%1$d traduzioni in attesa</string>
     <string name="dl_translation_failed_fmt">%1$d errori di traduzione</string>
     <string name="dl_translation_queue_fmt">Traduzioni: %1$d in attesa · %2$d non riuscite</string>
-    <string name="dl_work_translations_fmt">%1$d traduzioni</string>
     <string name="dl_more_cd">Altre azioni</string>
     <string name="dl_action_delete">Elimina</string>
     <string name="dl_action_delete_sub">Rimuovi da questo dispositivo i capitoli scaricati</string>
     <string name="dl_action_download_all">Scarica tutto</string>
     <string name="dl_action_download_all_sub">Metti in coda i capitoli rimanenti</string>
-    <string name="dl_action_download_translated">Scarica tutto con traduzione</string>
-    <string name="dl_action_download_translated_sub">Metti in coda i capitoli con la traduzione attiva</string>
-    <string name="dl_action_translate_all">Traduci tutto</string>
-    <string name="dl_action_translate_all_sub">Traduci i capitoli scaricati</string>
     <string name="dl_action_more_chapters">+100 capitoli</string>
     <string name="dl_action_more_chapters_sub">Scarica altri 100 capitoli</string>
     <string name="dl_toast_queued">Aggiunto alla coda</string>
-    <string name="dl_toast_translated">Traduzione aggiunta alla coda</string>
     <string name="dl_toast_more_chapters">Scaricati altri 100 capitoli</string>
     <string name="dl_toast_deleted">Rimosso dai download</string>
-    <string name="dl_queue_paused">In pausa</string>
     <string name="dl_queue_pause_cd">Metti in pausa il download</string>
     <string name="dl_queue_resume_cd">Riprendi il download</string>
-    <string name="dl_job_chapters_fmt">Capitoli %1$d–%2$d</string>
-    <string name="dl_job_with_translation">con traduzione</string>
     <string name="dl_channel_name">Download</string>
     <string name="dl_channel_desc">Avanzamento dei download di capitoli e pagine</string>
     <string name="dl_notification_downloading">Download in corso</string>
@@ -117,25 +103,15 @@
     <string name="dl_status_waiting_network">In attesa della rete</string>
     <string name="dl_status_waiting_network_fmt">In attesa della rete: %1$s</string>
     <string name="dl_book_progress_fmt">%1$d di %2$d capitoli in coda · %3$d%%</string>
-    <string name="dl_error_fmt">Ultimo errore: %1$s</string>
 
     <!-- Settings -->
-    <string name="settings_appearance">Aspetto</string>
     <string name="settings_appearance_desc">Come appare l\'app mentre leggi</string>
-    <string name="settings_data">Lettura e dati</string>
-    <string name="settings_data_desc">Impostazioni di lettore, traduzione, download e backup arriveranno qui</string>
-    <string name="settings_nothing">Ancora nulla qui.</string>
 
     <!-- Finder -->
-    <string name="finder_import_title">Importa file locale</string>
-    <string name="finder_import_desc">EPUB, FB2, TXT o PDF dal tuo dispositivo.</string>
-    <string name="finder_import_button">Importa libri locali</string>
-    <string name="finder_imported_fmt">Importato %1$s — lo trovi in Lettura</string>
 
     <!-- Book screen -->
     <string name="book_plugin">estensione</string>
     <string name="book_by_author_fmt">di %1$s</string>
-    <string name="book_came_from_search">La ricerca globale arriva con la schermata Cerca</string>
     <string name="book_title_copied">Titolo copiato</string>
     <string name="book_title_show_full">Mostra tutto</string>
     <string name="book_title_collapse">Riduci</string>
@@ -143,8 +119,6 @@
     <string name="book_move_shelf_empty">Nessuno scaffale disponibile.</string>
     <string name="book_move_shelf_desc">Il libro è in “%1$s”. Scegli un altro scaffale — la modifica resta per questa visita.</string>
     <string name="book_moved_fmt">Spostato in %1$s</string>
-    <string name="book_stat_ongoing">In corso</string>
-    <string name="book_stat_completed">Concluso</string>
     <string name="book_stat_none">—</string>
     <string name="book_stat_read_fmt">letto %1$s</string>
     <string name="book_stat_tts_value_fmt">TTS %1$s</string>
@@ -193,7 +167,6 @@
     <string name="book_dl_waiting_network_desc">Nessuna connessione funzionante. La coda riprova con attese crescenti.</string>
     <string name="book_dl_paused_desc">La coda è in pausa; i capitoli completati restano scaricati.</string>
     <string name="book_dl_failed_desc">Alcuni capitoli non sono riusciti. Riprova solo quelli.</string>
-    <string name="tool_translator_note">La modalità di traduzione globale resta nelle impostazioni principali.</string>
     <string name="book_continue_fmt">Continua · cap. %1$d</string>
     <string name="book_start">Inizia · capitolo 1</string>
     <string name="book_read_again_fmt">Rileggi · cap. %1$d</string>
@@ -204,8 +177,6 @@
     <string name="book_library_update_failed">Impossibile aggiornare la libreria. Riprova.</string>
     <string name="book_library_cleanup_failed">Rimosso dalla libreria, ma alcuni file scaricati non sono stati eliminati.</string>
     <string name="book_library_pending">Aggiornamento libreria…</string>
-    <string name="book_cd_download_all">Scarica tutto</string>
-    <string name="book_download_needs_library">Aggiungi prima il libro alla libreria — i download stanno lì</string>
     <string name="book_read_more">Leggi di più</string>
     <string name="book_read_less">Leggi meno</string>
     <!-- Characters stays dropped; Reader Notes is a fixture section at the
@@ -214,13 +185,6 @@
     <string name="book_section_tools">Strumenti del libro</string>
     <string name="tool_translator">Traduttore per romanzo</string>
     <string name="tool_translator_desc">Traduci questo romanzo senza toccare la modalità globale</string>
-    <string name="tool_translator_mode">Modalità</string>
-    <string name="tool_translator_std">Standard</string>
-    <string name="tool_translator_std_hint">Prima l\'originale, la traduzione sotto</string>
-    <string name="tool_translator_full">Completa</string>
-    <string name="tool_translator_full_hint">Sostituisce ogni paragrafo con la traduzione</string>
-    <string name="tool_run">Avvia</string>
-    <string name="tool_translator_started">Traduzione avviata (stub)</string>
     <string name="tool_epub">Esporta in EPUB</string>
     <string name="tool_epub_desc">Salva questo libro come file EPUB da conservare</string>
     <string name="tool_epub_include_translation">Includi i capitoli tradotti</string>
@@ -252,7 +216,6 @@
     <string name="book_chapters_header_fmt">Capitoli (%1$d)</string>
     <string name="book_ch_search_hint">Cerca capitoli (numero o titolo)…</string>
     <string name="book_ch_empty_no_match">Nessun capitolo corrisponde</string>
-    <string name="book_cd_ch_search">Cerca capitoli</string>
     <string name="book_cd_ch_scrollbar">Barra di scorrimento dei capitoli</string>
     <string name="book_btn_download">Scarica 100</string>
     <string name="book_btn_select">Seleziona</string>
@@ -270,16 +233,7 @@
     <string name="book_select_apply">Applica</string>
     <string name="book_select_empty_range">Inserisci un intervallo di capitoli esistente</string>
     <string name="book_sel_clear">Cancella</string>
-    <string name="book_sel_translate_cd">Traduci selezionati</string>
-    <string name="book_sel_translate_unconfigured_cd">Traduci selezionati (non configurato)</string>
-    <string name="book_sel_read_cd">Segna i selezionati come letti</string>
-    <string name="book_sel_unread_cd">Segna i selezionati come non letti</string>
-    <string name="book_sel_delete_translations_cd">Elimina le traduzioni selezionate</string>
-    <string name="book_sel_download_cd">Scarica i capitoli selezionati</string>
-    <string name="book_sel_delete_downloads_cd">Elimina i download selezionati</string>
-    <string name="book_sel_download_unavailable_cd">Motore di download non disponibile</string>
     <string name="book_sel_delete_translations_title">Eliminare le traduzioni?</string>
-    <string name="book_sel_delete_translations_desc">Rimuovere le traduzioni salvate per %1$d capitoli selezionati?</string>
     <string name="book_sel_delete_translations_confirm">Elimina</string>
     <string name="book_sel_cancel">Annulla</string>
     <string name="book_sel_no_translations_selected">Nessuna traduzione nei capitoli selezionati</string>
@@ -367,16 +321,12 @@
     <string name="lib_tap_flip">Tocca di nuovo per invertire</string>
     <string name="lib_columns_fmt">Colonne: %1$d</string>
     <string name="lib_list_note">La modalità elenco usa sempre la scheda orizzontale.</string>
-    <string name="lib_card_a">A · Titolo sulla copertina</string>
-    <string name="lib_card_b">B · Sotto la copertina</string>
-    <string name="lib_card_d">D · Titolo + dati</string>
     <string name="lib_source_title">Origine</string>
     <string name="lib_source_desc">Mostra i libri delle origini scelte, o di tutte.</string>
     <string name="lib_genres_title">Generi &amp; tag</string>
     <string name="lib_genres_desc">Mostra i libri con almeno uno di questi, in entrambi i campi.</string>
     <string name="lib_sort_title">Ordine</string>
     <string name="lib_sort_desc">Come viene ordinato lo scaffale. Tocca di nuovo la voce selezionata per invertire.</string>
-    <string name="lib_apply">Applica</string>
     <string name="lib_done">Fatto</string>
     <string name="lib_cancel">Annulla</string>
 
@@ -400,23 +350,12 @@
     <string name="type_manga">Manga</string>
     <string name="type_video">Video</string>
     <string name="type_audio">Audio</string>
-    <string name="badge_novel">ROMANZO</string>
-    <string name="badge_manga">MANGA</string>
-    <string name="badge_video">VIDEO</string>
 
     <!-- Card progress wording -->
-    <string name="card_ch_of_fmt">Cap. %1$d di %2$d</string>
-    <string name="card_left_fmt">%1$d rimasti</string>
     <string name="card_slash_fmt">%1$d / %2$d cap.</string>
     <string name="card_ratio_fmt">%1$d/%2$d</string>
     <string name="card_next_ch_fmt">Cap. %1$d</string>
     <string name="card_more_fmt">%1$d cap. rimasti</string>
-    <string name="card_stat_total">totali</string>
-    <string name="card_stat_read">letti</string>
-    <string name="card_stat_left">rimasti</string>
-    <string name="card_stat_total_short">totali</string>
-    <string name="card_stat_read_short">letti</string>
-    <string name="card_stat_left_short">rimasti</string>
 
     <!-- Shelves -->
     <string name="shelf_title">Scaffali</string>
@@ -456,10 +395,8 @@
     <string name="import_from_storage">Dallo spazio di archiviazione</string>
     <string name="import_choose">Scegli file EPUB, FB2, TXT o PDF</string>
     <string name="import_multi">Un file o più file · restano su questo dispositivo</string>
-    <string name="import_samples">File di esempio</string>
 
     <!-- Library toasts -->
-    <string name="toast_imported_fmt">Importato %1$s in Lettura</string>
     <string name="toast_imported_one">1 libro locale aggiunto alla tua libreria</string>
     <string name="toast_import_failed">Impossibile importare i file selezionati</string>
     <string name="import_err_too_large_fmt">Il file è troppo grande: %1$d MB (limite %2$d MB).</string>
@@ -469,26 +406,19 @@
     <string name="import_result_mixed_fmt">%1$s, %2$s</string>
     <string name="import_err_drm">Questo libro è protetto da DRM e non può essere aperto.</string>
     <string name="import_err_bad_archive">Il file è danneggiato o l\'archivio usa una codifica dei nomi file non supportata.</string>
-    <string name="book_toast_hint_caps">Tieni premuto il titolo per copiarlo</string>
     <string name="book_ch_cd_downloaded">Scaricato</string>
     <string name="book_ch_cd_translated">Tradotto</string>
-    <string name="book_genres_more_fmt">+%1$d</string>
-    <string name="book_genres_less">Meno</string>
 
     <!-- Dashboard -->
     <string name="dash_today">Oggi</string>
-    <string name="dash_today_desc">Tempo passato leggendo e ascoltando</string>
     <string name="dash_stat_read">letto</string>
     <string name="dash_stat_listened">ascoltato</string>
-    <string name="dash_stat_today_total">Totale oggi</string>
     <string name="dash_stat_vs_yesterday_fmt">%1$s rispetto a ieri</string>
     <string name="dash_week_title">Ultimi 7 giorni</string>
     <string name="dash_week_avg_fmt">media %1$s / giorno</string>
     <string name="dash_updates">Aggiornamenti</string>
-    <string name="dash_updates_desc">Nuovi capitoli nei libri che segui</string>
     <string name="dash_updates_history">Mostra tutti gli aggiornamenti</string>
     <string name="dash_history">Cronologia</string>
-    <string name="dash_history_desc">Ciò che hai letto di recente</string>
     <string name="dash_history_empty">Ancora niente qui. I libri che apri compariranno qui.</string>
     <string name="dash_history_clear_all">Elimina tutto</string>
     <string name="dash_history_delete_title">Eliminare la cronologia?</string>
@@ -496,7 +426,6 @@
     <string name="dash_history_clear_title">Cancellare tutta la cronologia?</string>
     <string name="dash_history_clear_desc">Ogni voce di cronologia viene rimossa. Libri, avanzamento di lettura e download restano.</string>
     <string name="dash_show_history">Mostra tutta la cronologia</string>
-    <string name="dash_new">NUOVO</string>
     <string name="dash_up_to_date">Tutto aggiornato.</string>
     <string name="dash_open">Apri</string>
     <string name="dash_unit_h">h</string>
@@ -558,7 +487,6 @@
         <item quantity="many">%1$d libri locali aggiunti alla tua libreria</item>
         <item quantity="other">%1$d libri locali aggiunti alla tua libreria</item>
     </plurals>
-    <string name="finder_sources_title">Origini</string>
     <string name="finder_sources_desc">Scegli un catalogo da sfogliare. Le origini fissate vengono prima.</string>
     <string name="finder_filter_all">Tutti</string>
     <string name="finder_type_novel">Romanzi</string>
@@ -566,22 +494,13 @@
     <string name="finder_type_video">Video</string>
     <string name="finder_type_audio">Audio</string>
     <string name="finder_source_meta_fmt">%1$s · %2$s · v%3$s</string>
-    <string name="finder_pin_cd">Fissa origine</string>
     <string name="finder_unpin_cd">Togli il fissaggio</string>
     <string name="finder_sources_empty">Nessuna origine corrisponde a questi filtri.</string>
-    <string name="finder_add_title">Aggiungi un libro</string>
-    <string name="finder_add_desc">Da un file su questo dispositivo o da un link.</string>
-    <string name="finder_add_link">Aggiungi da link</string>
-    <string name="finder_add_link_sub">Incolla l\'indirizzo di un libro da un\'origine installata</string>
-    <string name="finder_add_link_stub">L\'aggiunta da link arriverà presto (solo fixture)</string>
     <string name="finder_catalog_desc">Catalogo</string>
     <string name="finder_search_hint">Cerca o filtra</string>
     <string name="finder_cd_filters">Filtri</string>
-    <string name="finder_caption_in_library_fmt">%1$s · In libreria</string>
     <string name="finder_badge_in_library">In libreria</string>
     <string name="finder_chapters_short_fmt">%1$d cap.</string>
-    <string name="finder_added_fmt">Aggiunto alla libreria: %1$s</string>
-    <string name="finder_removed_fmt">Rimosso dalla libreria: %1$s</string>
     <string name="finder_no_results">Nessun risultato</string>
     <string name="finder_no_more">È tutto</string>
     <string name="finder_reset_filters">Reimposta filtri</string>
@@ -590,7 +509,6 @@
     <string name="finder_error_copy">Copia errore</string>
     <string name="finder_error_copied">Errore copiato</string>
     <string name="finder_sheet_title">Ricerca e filtri</string>
-    <string name="finder_sheet_desc">Una sola richiesta: la query più i filtri. Se un\'estensione non ha API di filtro, i filtri valgono solo per la pagina caricata.</string>
     <string name="finder_sheet_desc_local">Cerca in questo catalogo di cartelle e filtra per formato del file.</string>
     <string name="finder_sheet_desc_plugin">Filtri dichiarati da questa origine. Scegli i filtri, poi Applica.</string>
     <string name="finder_filters_search_hint">Alcuni filtri potrebbero non valere per la ricerca su questa origine.</string>
@@ -608,9 +526,7 @@
     <string name="finder_sort_title_option">Titolo</string>
     <string name="finder_sort_asc_cd">Crescente</string>
     <string name="finder_sort_desc_cd">Decrescente</string>
-    <string name="finder_genres_title">Generi</string>
     <string name="finder_status_title">Stato</string>
-    <string name="finder_ongoing_only">Solo in corso</string>
     <string name="finder_filter_loading">Caricamento filtri…</string>
     <string name="finder_filter_empty">Questa origine non dichiara filtri.</string>
     <string name="finder_filter_error">Impossibile caricare i filtri</string>
@@ -619,10 +535,8 @@
     <string name="finder_tag_add_fmt">Aggiungi: %1$s</string>
     <string name="finder_plugin_translation">Traduzione</string>
     <string name="finder_plugin_from_plugin">Dall\'estensione</string>
-    <string name="finder_plugin_danger">Zona pericolosa</string>
     <string name="finder_plugin_uninstall">Disinstalla estensione</string>
     <string name="finder_presets_title">Preset</string>
-    <string name="finder_preset_summary_fmt">%1$d filtri</string>
     <string name="finder_preset_delete_cd">Elimina preset</string>
     <string name="finder_preset_name_hint">Nome del preset</string>
     <string name="finder_preset_limit_fmt">Fino a %1$d preset per origine. Eliminane uno per salvarne un altro.</string>
@@ -677,23 +591,12 @@
     <string name="finder_source_readonly">Sola lettura: installa un file o reimposta dal repository per modificarlo.</string>
     <string name="finder_repo_refresh">Aggiorna elenco</string>
     <string name="finder_repo_refreshing">Aggiornamento repository…</string>
-    <string name="finder_lua_title">Importa script Lua</string>
-    <string name="finder_lua_sub">Aggiungi un\'estensione da un file .lua</string>
-    <string name="finder_installed_title_fmt">Installate (%1$d)</string>
-    <string name="finder_updates_available_fmt">%1$d aggiornamenti disponibili</string>
-    <string name="finder_all_up_to_date">Tutto aggiornato</string>
     <string name="finder_update_all">Aggiorna tutto</string>
-    <string name="finder_loading">Caricamento…</string>
     <string name="finder_installed_empty">Nessuna estensione installata.</string>
-    <string name="finder_available_title_fmt">Disponibili (%1$d)</string>
-    <string name="finder_available_desc">Estensioni dal repository</string>
     <string name="finder_available_empty">Tutto ciò che è nel repository è installato.</string>
     <string name="finder_version_update_fmt">v%1$s → v%2$s</string>
     <string name="finder_update">Aggiorna</string>
     <string name="finder_install">Installa</string>
-    <string name="finder_tab_browse">Sfoglia</string>
-    <string name="finder_tab_extensions">Estensioni</string>
-    <string name="finder_tab_extensions_updates_fmt">Estensioni · %1$d</string>
     <string name="finder_gs_entry">Cerca in tutte le origini</string>
     <string name="finder_gs_title">Cerca</string>
     <string name="finder_gs_desc">Tutte le origini installate insieme</string>
@@ -729,7 +632,6 @@
     <string name="finder_action_restart_sub">Scarta la copia caricata e avviala di nuovo</string>
     <string name="finder_action_uninstall_sub">Rimuovila da questo dispositivo</string>
     <string name="finder_add_extension">Aggiungi estensione</string>
-    <string name="finder_add_extension_sub">Aggiungi un\'estensione localmente da un file</string>
     <string name="finder_big_add_url">Aggiungi da URL</string>
     <string name="finder_big_import">Importa libri locali</string>
     <string name="finder_btn_language">Lingua</string>
@@ -740,7 +642,6 @@
     <string name="finder_bulk_title_fmt">Disinstallare %1$d estensioni?</string>
     <string name="finder_cd_cancel_selection">Annulla selezione</string>
     <string name="finder_cd_more">Altre azioni</string>
-    <string name="finder_cd_source_settings">Impostazioni origine</string>
     <string name="finder_cd_plugin_translation">Traduzione dell\'estensione</string>
     <string name="finder_ext_no_match">Nessuna estensione corrisponde a questi filtri.</string>
     <string name="finder_ext_query_hint">Cerca estensioni</string>
@@ -750,9 +651,6 @@
     <string name="finder_ext_status_disabled">Disattivata</string>
     <string name="finder_ext_status_enabled">Attiva</string>
     <string name="finder_ext_status_updates">Ha aggiornamenti</string>
-    <string name="finder_extensions_desc">Le estensioni Lua portano cataloghi di origini in Cerca. Le origini integrate restano separate.</string>
-    <string name="finder_info_fmt">%1$d installate</string>
-    <string name="finder_info_updates_fmt">%1$d installate · %2$d aggiornamenti disponibili</string>
     <string name="finder_installed_label">Installate</string>
     <string name="finder_local_add_folder">Aggiungi cartella</string>
     <string name="finder_local_books_title">Libri locali</string>
@@ -770,11 +668,8 @@
     <string name="finder_local_not_imported">Non in libreria</string>
     <string name="finder_local_importing">Importazione…</string>
     <string name="finder_local_import_failed">Impossibile importare questo file</string>
-    <string name="finder_local_import_failed_fmt">Impossibile importare: %1$s</string>
     <string name="finder_local_import_failed_count_fmt">Non riusciti: %1$d</string>
     <string name="finder_local_import_done_fmt">Importati: %1$d</string>
-    <string name="finder_local_import_open">Apri file</string>
-    <string name="finder_local_open">Apri</string>
     <string name="finder_local_pages_short_fmt">%1$d pagine</string>
     <string name="finder_local_catalog_empty">Nessun file locale</string>
     <string name="finder_local_catalog_empty_desc">Aggiungi una cartella con file EPUB, FB2, TXT o CBZ, oppure verifica che le tue cartelle abbiano ancora accesso.</string>
@@ -791,6 +686,20 @@
     <string name="finder_pin_failed">Impossibile salvare il fissaggio. Riprova.</string>
     <string name="finder_plugin_base_url">URL di base</string>
     <string name="finder_plugin_base_url_hint">Cambialo quando il sito si sposta. L\'indirizzo dell\'API lo segue, a meno che l\'estensione non ne imposti uno proprio.</string>
+    <string name="finder_plugin_download_delay">Ritardo di download</string>
+    <string name="finder_plugin_download_delay_custom">Ritardo personalizzato</string>
+    <string name="finder_plugin_delay_same_as_global_fmt">Come globale — %1$s</string>
+    <string name="st_percent_fmt">%1$d%%</string>
+    <string name="st_network_jitter">Jitter del ritardo</string>
+    <string name="st_network_jitter_desc" formatted="false">Aggiunge fino al 50% di variazione casuale ai ritardi di download e pagine. Lo 0% lo disattiva.</string>
+    <string name="finder_plugin_jitter">Jitter del ritardo di download</string>
+    <string name="finder_plugin_jitter_custom">Jitter personalizzato</string>
+    <string name="finder_plugin_jitter_same_as_global_fmt">Come globale — %1$s</string>
+    <string name="finder_plugin_jitter_hint">Si applica solo al ritardo di download di questa estensione. Il ritardo di apertura capitolo è sempre esatto.</string>
+    <string name="finder_plugin_download_delay_hint">Tra i capitoli durante il download. Le pagine manga e le immagini usano ancora il ritardo globale delle pagine. Questa pausa si aggiunge al ritardo proprio dell\'estensione (es. ritardo capitolo WTR-Lab).</string>
+    <string name="finder_plugin_chapter_open_delay">Ritardo apertura capitolo</string>
+    <string name="finder_plugin_chapter_open_delay_slider">Ritardo prima del recupero</string>
+    <string name="finder_plugin_chapter_open_delay_hint">Pausa prima del recupero di un capitolo dalla rete. I capitoli in cache e scaricati non attendono.</string>
     <string name="finder_action_failed_fmt">Impossibile completare: %1$s</string>
     <string name="finder_plugin_saved">Impostazioni dell\'estensione salvate</string>
     <string name="finder_plugin_restarted_fmt">%1$s riavviato</string>
@@ -809,7 +718,6 @@
     <string name="finder_sheet_sort_title">Ordine</string>
     <string name="finder_sheet_type_desc">Mostra solo questi tipi di contenuto. Nessuno selezionato = tutti.</string>
     <string name="finder_sheet_type_title">Tipo di contenuto</string>
-    <string name="finder_source_management">Gestione origini</string>
     <string name="finder_source_row_fmt">%1$s · %2$d in libreria · %3$s</string>
     <string name="finder_source_sort_language">Lingua</string>
     <string name="finder_source_sort_library">Titoli in libreria</string>
@@ -862,25 +770,6 @@
     <string name="st_reader">Lettore</string>
     <string name="st_reader_header_desc">Tipografia, impaginazione e tema</string>
     <string name="st_reader_summary_fmt">%1$d sp · %2$d%%</string>
-    <string name="st_reader_typography">Tipografia</string>
-    <string name="st_reader_font">Famiglia di font</string>
-    <string name="st_reader_font_serif">Serif</string>
-    <string name="st_reader_font_sans">Sans</string>
-    <string name="st_reader_font_system">Sistema</string>
-    <string name="st_reader_font_size">Dimensione font</string>
-    <string name="st_reader_line_height">Interlinea</string>
-    <string name="st_reader_paragraph_spacing">Spaziatura paragrafi</string>
-    <string name="st_reader_layout">Impaginazione</string>
-    <string name="st_reader_margins">Margini pagina</string>
-    <string name="st_reader_align">Allineamento testo</string>
-    <string name="st_reader_align_left">Sinistra</string>
-    <string name="st_reader_align_justify">Giustificato</string>
-    <string name="st_reader_theme">Tema del lettore</string>
-    <string name="st_reader_theme_section">Tema</string>
-    <string name="st_reader_theme_system">Sistema</string>
-    <string name="st_reader_theme_light">Chiaro</string>
-    <string name="st_reader_theme_sepia">Seppia</string>
-    <string name="st_reader_theme_dark">Scuro</string>
     <string name="st_translation">Traduzione globale</string>
     <string name="st_translation_enable">Attiva traduzione</string>
     <string name="st_translation_header_desc">Provider, prompt e coppie di lingue</string>
@@ -890,7 +779,7 @@
     <string name="st_regex_header_desc">Sostituisci termini e pulisci il testo</string>
     <string name="st_regex_summary_fmt">%1$d di %2$d regole attive</string>
     <string name="st_network">Rete</string>
-    <string name="st_network_header_desc">Richieste, ritardi e lavoro in background</string>
+    <string name="st_network_header_desc">Richieste e lavoro in background</string>
     <string name="st_network_summary_on">Bypass Cloudflare attivo</string>
     <string name="st_network_summary_off">Bypass Cloudflare disattivo</string>
     <string name="db_error_title">Database incompatibile</string>
@@ -910,20 +799,36 @@
     <string name="st_save">Salva</string>
     <string name="st_apply">Applica</string>
     <string name="st_delete">Elimina</string>
-    <string name="st_clear">Cancella</string>
     <string name="st_copied">Copiato negli appunti</string>
     <string name="st_on">Attivo</string>
     <string name="st_off">Disattivo</string>
     <string name="st_status_ok">OK</string>
     <string name="st_status_fix">Correggi</string>
     <string name="st_status_unavailable">N/D</string>
-    <string name="st_seconds_fmt">%1$.1f s</string>
     <string name="st_ms_fmt">%1$d ms</string>
     <string name="st_language">Lingua</string>
     <string name="st_language_desc">La lingua dell\'interfaccia dell\'app</string>
     <string name="st_language_app">Lingua dell\'app</string>
     <string name="st_language_sheet_desc">Scegli una lingua o segui quella di sistema.</string>
     <string name="st_language_system">Predefinita di sistema</string>
+    <string name="st_app_font">Font dell\'app</string>
+    <string name="st_app_font_desc">Font dell\'interfaccia e del lettore video. Si applica subito.</string>
+    <string name="st_app_font_default">Predefinito (Noto Sans)</string>
+    <string name="st_app_font_custom_unavailable">File non disponibile</string>
+    <string name="st_app_font_family">Font</string>
+    <string name="st_app_font_serif">Serif</string>
+    <string name="st_app_font_sans">Sans</string>
+    <string name="st_app_font_mono">Mono</string>
+    <string name="st_app_font_custom">Font personalizzato</string>
+    <string name="st_app_font_custom_active">Usato al posto del font integrato</string>
+    <string name="st_app_font_custom_remove">Rimuovi font personalizzato</string>
+    <string name="st_app_font_custom_none">Non selezionato</string>
+    <string name="st_app_font_import_failed">Impossibile importare questo font. Scegli un file TTF, OTF o ZIP</string>
+    <string name="st_app_font_search">Cerca font</string>
+    <string name="st_app_font_search_empty">Nessun font trovato</string>
+    <string name="st_app_font_archive_title">Scegli un font dall\'archivio</string>
+    <string name="st_app_font_archive_desc">L\'archivio contiene più font. Scegli quello da usare.</string>
+    <string name="st_app_font_archive_cancel">Annulla</string>
     <string name="st_theme">Tema</string>
     <string name="st_scale">Scala</string>
     <string name="st_scale_desc" formatted="false">Dimensione di testo e interfaccia: 50–150%. Passi del 5%. 100%: dimensione di sistema.</string>
@@ -938,8 +843,6 @@
     <string name="st_library_layout_desc">Libri come griglia di copertine o come elenco.</string>
     <string name="st_library_columns">Colonne</string>
     <string name="st_library_columns_desc">Da 2 a 6</string>
-    <string name="st_library_strip">Stile scheda</string>
-    <string name="st_library_strip_desc">Come la scheda di un libro mostra titolo, origine e dati</string>
     <string name="st_library_chapters">Capitoli</string>
     <string name="st_library_chapters_desc">Ordine predefinito dell\'elenco dei capitoli</string>
     <string name="st_library_chapter_order">Ordine dei capitoli</string>
@@ -1003,8 +906,6 @@
     <string name="st_interval_24h">1 giorno</string>
     <string name="st_interval_72h">3 giorni</string>
     <string name="st_interval_week">1 settimana</string>
-    <string name="st_tr_mode">Modalità di traduzione</string>
-    <string name="st_tr_mode_desc">Una coppia per tutti i romanzi, oppure una coppia per romanzo</string>
     <string name="st_tr_global_title">Traduzione globale</string>
     <string name="st_tr_global_desc">Usata per tutti i romanzi, salvo esclusione per un romanzo (pagina del libro) o per un\'estensione (impostazioni dell\'estensione).</string>
     <string name="st_tr_global_switch">Attiva la traduzione</string>
@@ -1014,8 +915,6 @@
     <string name="st_tr_source">Lingua di partenza</string>
     <string name="st_tr_target">Lingua di destinazione</string>
     <string name="st_tr_not_set">Non impostata</string>
-    <string name="st_tr_pair_desc">Scegli una lingua.</string>
-    <string name="st_tr_levels_hint">La traduzione si attiva quando la chiede il romanzo, la sua estensione o l\'interruttore globale. La coppia viene presa prima dal romanzo, poi dall\'estensione, poi da qui.</string>
     <string name="st_tr_provider">Servizio di traduzione</string>
     <string name="st_tr_service_header_desc">Chiavi, modelli, prompt e limiti</string>
     <string name="st_tr_provider_choose">Scegli un servizio</string>
@@ -1139,12 +1038,9 @@
     <string name="st_tr_display">Traduzione durante la lettura</string>
     <string name="st_tr_display_desc">Mostra la traduzione insieme all\'originale e scegli quale testo viene prima</string>
     <string name="st_glossary">Glossario</string>
-    <string name="st_tr_parallel">Mostra traduzione e originale insieme</string>
     <string name="st_tr_parallel_desc">Ogni paragrafo appare due volte, uno sotto l\'altro</string>
     <string name="st_tr_parallel_title">Traduzione parallela</string>
     <string name="st_tr_parallel_hint">Globale per tutti i libri · si applica subito</string>
-    <string name="st_tr_parallel_order">Quale testo viene prima</string>
-    <string name="st_tr_parallel_order_desc">In modalità parallela ogni paragrafo appare due volte; qui scegli quale mostrare per primo.</string>
     <string name="st_tr_order_translation">Prima la traduzione</string>
     <string name="st_tr_order_original">Prima l\'originale</string>
     <string name="st_tr_plugins">Traduzione per estensione</string>
@@ -1170,12 +1066,10 @@
     <string name="st_pt_summary_fmt">%1$s → %2$s · %3$s</string>
     <string name="st_pt_sheet_desc">Impostazioni di traduzione di questa origine.</string>
     <string name="st_pt_enable">Traduci questa origine</string>
-    <string name="st_tr_novel_enable">Traduci questo libro</string>
     <string name="st_tr_novel_sheet_desc">Impostazioni di traduzione per questo libro.</string>
     <string name="st_pt_inherit_fmt">Globale — %1$s</string>
     <string name="st_pt_pair">Coppia di lingue</string>
     <string name="st_pt_pair_fmt">%1$s → %2$s</string>
-    <string name="st_pt_swap">Inverti lingue</string>
     <string name="st_pt_pair_same">Le lingue di partenza e di destinazione devono essere diverse</string>
     <string name="st_pt_global_pair_fmt">Coppia attuale: %1$s → %2$s</string>
     <string name="st_pt_scope">Ambito</string>
@@ -1254,9 +1148,8 @@
     <string name="st_net_local_network_denied">Accesso negato. Repository LAN, traduzione e video non funzionano finché non lo consenti.</string>
     <string name="st_net_local_network_repo_required">Serve l\'accesso alla rete locale per questo indirizzo di repository. Consentilo in Impostazioni → Rete.</string>
     <string name="st_network_delays">Ritardi</string>
-    <string name="st_network_delays_desc">Sii gentile con le origini per evitare blocchi</string>
-    <string name="st_network_download_delay">Ritardo download</string>
-    <string name="st_network_download_delay_desc">Tra un capitolo e l\'altro, per evitare limiti di frequenza</string>
+    <string name="st_network_download_delay">Ritardo tra capitoli</string>
+    <string name="st_network_download_delay_desc">Tra richieste di capitoli, per evitare blocchi</string>
     <string name="st_network_background">Lavoro in background</string>
     <string name="st_network_battery">Disattiva ottimizzazione batteria</string>
     <string name="st_network_battery_desc">Serve per scaricare capitoli con lo schermo spento. Alcuni telefoni (MIUI/HyperOS) bloccano la rete in background.</string>
@@ -1313,7 +1206,6 @@
     <string name="backup_channel_desc">Avanzamento di backup e unione della libreria</string>
     <string name="backup_notification_backup_title">Backup della libreria in corso</string>
     <string name="backup_notification_restore_title">Unione del backup in corso</string>
-    <string name="backup_notification_starting">Avvio…</string>
     <string name="backup_notification_result_fmt">Libri: %1$d (in libreria: %2$d), file: %3$d, estensioni: %4$d</string>
     <string name="backup_notification_result_same_fmt">Libri: %1$d, file: %2$d, estensioni: %3$d</string>
     <string name="backup_notification_auto_done_fmt">Backup automatico completato; vecchi backup rimossi: %1$d</string>
@@ -1387,106 +1279,13 @@
     <string name="st_support_logs_failed">Impossibile esportare i log</string>
 
     <!-- Reader -->
-    <string name="rd_chapter_fmt">Capitolo %1$d / %2$d</string>
-    <string name="rd_gap_next_fmt">Successivo: %1$s</string>
-    <string name="rd_gap_loading">Caricamento capitolo successivo…</string>
-    <string name="rd_all_read">Hai finito questo libro</string>
-    <string name="rd_start_over">Ricomincia</string>
-    <string name="rd_tts">TTS</string>
-    <string name="rd_mode">Modalità di lettura</string>
-    <string name="rd_mode_feed">Feed</string>
-    <string name="rd_mode_paged">Pagine</string>
-    <string name="rd_menu_opens_with">Il menu si apre con</string>
-    <string name="rd_tap_one">1 tocco</string>
-    <string name="rd_tap_two">2 tocchi</string>
-    <string name="rd_percent_fmt">%1$d%%</string>
-    <string name="rd_manga_page_fmt">Pagina %1$d / %2$d</string>
-    <string name="rd_manga_settings">Impostazioni manga</string>
-    <string name="rd_manga">Manga</string>
-    <string name="rd_manga_settings_desc">Modalità di lettura, direzione e visualizzazione immagini</string>
-    <string name="rd_manga_last_chapter">Ultimo capitolo</string>
-    <string name="rd_manga_end_of_chapter">Fine del capitolo</string>
-    <string name="rd_manga_next_chapter">Capitolo successivo</string>
-    <string name="rd_manga_prev_chapter">Capitolo precedente</string>
-    <string name="rd_style">Stile</string>
     <string name="rd_translation">Traduzione</string>
-    <string name="rd_prev_chapter">Capitolo precedente</string>
-    <string name="rd_next_chapter">Capitolo successivo</string>
-    <string name="rd_open_web">Apri capitolo nel browser</string>
-    <string name="rd_keep_screen_on">Mantieni schermo acceso</string>
-    <string name="rd_fullscreen">Schermo intero</string>
-    <string name="rd_selectable_text">Testo selezionabile</string>
-    <string name="rd_single_tap">Tocco singolo</string>
-    <string name="rd_autoscroll">Scorrimento automatico</string>
-    <string name="rd_autoscroll_speed">Velocità di scorrimento</string>
-    <string name="rd_autoscroll_speed_value">%1$d dp/s</string>
-    <string name="rd_autoscroll_feed_only">Disponibile in modalità Feed</string>
-    <string name="rd_autoscroll_end">Scorrimento automatico fermato alla fine</string>
-    <string name="rd_reading">Lettura</string>
-    <string name="rd_fullscreen_desc">Nasconde le barre di sistema mentre il menu è chiuso</string>
-    <string name="rd_selectable_text_desc">Tieni premuto per selezionare e copiare il testo</string>
-    <string name="rd_loading">Caricamento…</string>
-    <string name="rd_chapter_error">Impossibile caricare questo capitolo</string>
-    <string name="rd_retry">Riprova</string>
-    <string name="rd_reset_style">Reimposta stile</string>
-    <string name="rd_reset_confirm_title">Reimpostare lo stile?</string>
-    <string name="rd_reset_confirm_desc">Tutte le impostazioni del lettore torneranno ai valori predefiniti.</string>
-    <string name="rd_manual_highlight">Evidenziazione manuale</string>
-    <string name="rd_highlight_color">Colore evidenziazione</string>
-    <string name="rd_tts_later">Arriva con la sintesi vocale</string>
-    <string name="rd_tts_settings">Impostazioni sintesi vocale</string>
-    <string name="rd_tts_settings_desc">Voce, motore, velocità e tono. Le modifiche valgono dalla frase successiva.</string>
-    <string name="rd_tts_voice">Voce</string>
-    <string name="rd_tts_end_of_book">Fine del libro.</string>
-    <string name="tts_notifications_off">Le notifiche sono disattivate: la lettura ad alta voce continua nell\'app, ma i controlli di riproduzione sono nascosti.</string>
     <string name="rd_translation_level_fmt">Livello di traduzione: %1$s</string>
-    <string name="rd_translation_on">Traduzione attiva</string>
-    <string name="rd_translation_loading">Traduzione…</string>
-    <string name="rd_translation_failed">Traduzione non riuscita</string>
     <string name="rd_level_novel">Questo romanzo</string>
     <string name="rd_level_plugin">Estensione</string>
     <string name="rd_level_global">Globale</string>
     <string name="rd_level_none">Disattivato</string>
-    <string name="rd_text_color">Colore del testo</string>
-    <string name="rd_background">Sfondo</string>
-    <string name="rd_custom_background">Sfondo personalizzato</string>
-    <string name="rd_custom_background_active">Usato al posto del colore selezionato</string>
-    <string name="rd_custom_background_remove">Rimuovi sfondo personalizzato</string>
-    <string name="rd_background_import_failed">Impossibile importare questa immagine</string>
-    <string name="rd_color_auto">Auto</string>
-    <string name="rd_letter_spacing">Spaziatura lettere</string>
-    <string name="rd_paragraph_indent">Rientro paragrafo</string>
-    <string name="rd_first_letter">Iniziale in grassetto</string>
-    <string name="rd_split_sentences">Dividi frasi</string>
-    <string name="rd_bold">Grassetto</string>
-    <string name="rd_italic">Corsivo</string>
-    <string name="rd_underline">Sottolineato</string>
-    <string name="rd_shadow">Ombra</string>
-    <string name="rd_justify">Giustificato</string>
-    <string name="rd_hyphenation">Sillabazione</string>
-    <string name="rd_font_serif">Serif</string>
-    <string name="rd_font_sans">Sans</string>
-    <string name="rd_font_mono">Mono</string>
-    <string name="rd_margin_start">Margine sinistro</string>
-    <string name="rd_margin_end">Margine destro</string>
-    <string name="rd_margin_top">Margine superiore</string>
-    <string name="rd_margin_bottom">Margine inferiore</string>
-    <string name="rd_font">Font</string>
-    <string name="rd_custom_font">Font personalizzato</string>
-    <string name="rd_custom_font_active">Usato al posto del font integrato</string>
-    <string name="rd_custom_font_remove">Rimuovi font personalizzato</string>
-    <string name="rd_font_import_failed">Impossibile importare questo font. Scegli un file TTF o OTF</string>
-    <string name="rd_custom_asset_none">Non selezionato</string>
-    <string name="rd_font_size">Dimensione font</string>
-    <string name="rd_line_spacing">Interlinea</string>
-    <string name="rd_paragraph_spacing">Spaziatura paragrafi</string>
-    <string name="rd_typography">Tipografia</string>
-    <string name="rd_layout">Impaginazione</string>
-    <string name="rd_colors">Colori</string>
-    <string name="rd_style_desc">Font, spaziatura, margini e colori del testo</string>
-    <string name="rd_more_desc">Modalità di lettura, controlli, evidenziazione e strumenti</string>
     <string name="rd_translation_desc">Traduzione per questo romanzo</string>
-    <string name="rd_selection_search">Cerca sul web</string>
 
     <string name="finder_local_manage">Gestisci cartelle locali</string>
     <!-- WebView -->
@@ -1562,15 +1361,11 @@
     <string name="migration_sheet_title">Migra su un\'altra origine</string>
     <string name="migration_sheet_desc">Cerca la nuova origine, controlla la corrispondenza dei capitoli, poi trasferisci. Nulla viene eliminato se non lo chiedi.</string>
     <string name="migration_old_book_fmt">Libro di partenza: %1$s</string>
-    <string name="migration_unknown_source_fmt">Origine sconosciuta (%1$s)</string>
-    <string name="migration_source_line_fmt">Origine: %1$s</string>
     <string name="migration_not_in_library">Questo libro non è in libreria</string>
     <string name="migration_unknown_error">Errore sconosciuto</string>
     <string name="migration_loading">Caricamento…</string>
     <string name="migration_loading_sources">Caricamento origini di destinazione…</string>
     <string name="migration_loading_target">Caricamento capitoli di destinazione…</string>
-    <string name="migration_target_sources">Origini di destinazione</string>
-    <string name="migration_all_sources">Tutte le origini</string>
     <string name="migration_search_query">Titolo del libro sulla nuova origine</string>
     <string name="migration_search_action">Cerca</string>
     <string name="migration_search_progress_fmt">%1$d/%2$d</string>
@@ -1602,7 +1397,6 @@
     <string name="migration_tab_single">Singolo</string>
     <string name="migration_tab_mass">In blocco</string>
     <string name="migration_tab_history">Cronologia</string>
-    <string name="migration_pick_book">Scegli un libro dalla libreria</string>
     <string name="migration_change_target">Scegli un altro risultato</string>
     <string name="migration_change_book">Cambia libro</string>
     <string name="migration_filter_books">Filtra i libri della libreria</string>
@@ -1611,7 +1405,6 @@
     <string name="migration_no_sources">Nessuna origine di destinazione installata. Aggiungi prima un\'estensione in Cerca.</string>
     <string name="migration_select_books">Libri da migrare</string>
     <string name="migration_results_title">Risultati della ricerca</string>
-    <string name="migration_mass_match_fmt">%1$s · %2$s · %3$d di %4$d capitoli</string>
     <string name="migration_mass_not_found">Nessun libro di destinazione trovato</string>
     <plurals name="migration_bulk_action">
         <item quantity="one">Migra %1$d libro</item>
@@ -1632,10 +1425,6 @@
     <string name="migration_status_failed">Non riuscita</string>
     <string name="migration_status_cancelled">Annullata</string>
     <string name="migration_status_unknown">Sconosciuto</string>
-    <string name="migration_source_book_title">Libro di partenza</string>
-    <string name="migration_source_book_desc">La copia in libreria che stai spostando.</string>
-    <string name="migration_pick_book_desc">Cerca nella tua libreria, poi tocca il libro da spostare.</string>
-    <string name="migration_target_sources_desc">Vengono cercate solo le origini che tieni attive.</string>
     <string name="migration_source_meta_fmt">%1$s · %2$d in libreria</string>
     <string name="migration_filter_action_fmt">Origini · %1$d/%2$d</string>
     <string name="migration_filter_title">Opzioni di migrazione</string>
@@ -1669,9 +1458,7 @@
     <string name="migration_selected_short_fmt">%1$d selezionati</string>
     <string name="migration_select_all">Seleziona tutto</string>
     <string name="migration_clear_all">Deseleziona tutto</string>
-    <string name="migration_source_meta_unknown_fmt">%1$s · Capitoli: —</string>
     <string name="migration_meta_join_fmt">%1$s · %2$s</string>
-    <string name="migration_library_title">Nella tua libreria</string>
     <plurals name="migration_library_count">
         <item quantity="one">%1$d libro</item>
         <item quantity="many">%1$d libri</item>
@@ -1683,9 +1470,7 @@
     <string name="migration_history_title">Cronologia migrazioni</string>
     <string name="migration_history_empty_desc">Esegui un trasferimento e comparirà qui.</string>
     <string name="migration_unmatched_title">Senza corrispondenza</string>
-    <string name="migration_results_desc">Controlla la corrispondenza dei capitoli prima di iniziare.</string>
     <string name="migration_target_desc">La copia che sostituirà quella vecchia.</string>
-    <string name="migration_options_desc">Scegli cosa si sposta con il libro.</string>
     <string name="migration_option_progress_desc">Dove hai smesso di leggere.</string>
     <string name="migration_option_body_desc">Testo dei capitoli scaricato.</string>
     <string name="migration_option_translations_desc">Traduzioni dei capitoli salvate.</string>
@@ -1716,14 +1501,7 @@
     <string name="video_variant_checking">Controllo…</string>
     <string name="video_variant_fallback">Variante %1$d</string>
     <string name="video_subtitle_track">Traccia sottotitoli</string>
-    <string name="video_episodes">Episodi</string>
-    <string name="video_episodes_desc_fmt">%1$s · %2$d episodi</string>
-    <string name="video_episode_fmt">Episodio %1$d</string>
-    <string name="video_episode_current">Corrente</string>
-    <string name="video_episode_watched">Visto</string>
-    <string name="video_playback">Riproduzione</string>
     <string name="video_speed">Velocità</string>
-    <string name="video_current_fmt">Corrente: %1$s</string>
     <string name="video_quality">Qualità</string>
     <string name="video_voiceover">Voce</string>
     <string name="video_audio">Traccia audio</string>
@@ -1731,12 +1509,10 @@
     <string name="video_subtitles">Sottotitoli</string>
     <string name="video_subtitles_off">Disattivati</string>
     <string name="video_subtitles_none">Nessun sottotitolo per questo stream.</string>
-    <string name="video_screen">Schermo</string>
     <string name="video_keep_screen">Mantieni lo schermo acceso durante la riproduzione</string>
     <string name="video_keep_screen_desc">Solo mentre il video è in riproduzione</string>
     <string name="video_auto_next">Riproduci automaticamente l\'episodio successivo</string>
     <string name="video_auto_next_desc">Continua quando questo episodio finisce</string>
-    <string name="video_gestures">Gesti</string>
     <string name="video_gesture_double_tap">Doppio tocco per spostarti</string>
     <string name="video_gesture_vertical_swipe">Scorri per luminosità e volume</string>
     <string name="video_gesture_long_press">Tieni premuto per velocità 2x</string>
@@ -1749,7 +1525,6 @@
     <string name="video_seconds_value">%1$s s</string>
     <string name="video_gesture_sensitivity">Sensibilità di trascinamento</string>
     <string name="video_gesture_sensitivity_desc">Più bassa: lo spostamento parte prima</string>
-    <string name="video_quality_choose">Scegli qualità</string>
     <string name="video_quality_choose_desc">Usata per ogni episodio di questo libro. Puoi cambiarla dopo nelle impostazioni del lettore.</string>
     <string name="video_source_fmt">Origine %1$d</string>
     <string name="video_track_fmt">Traccia %1$d</string>
@@ -1799,7 +1574,6 @@
     <string name="book_source_open_page">Apri pagina dell\'origine</string>
     <string name="book_source_login_webview">Accedi (WebView)</string>
     <string name="book_source_login_desc">Capitoli VIP e cookie</string>
-    <string name="book_source_page_desc">Apri la pagina dell\'origine nel browser integrato</string>
     <string name="book_download_panel_desc">Capitoli successivi dalla tua posizione</string>
     <string name="book_download_next_desc">Dalla tua posizione attuale</string>
     <string name="book_download_all_unread_desc">Ogni capitolo non letto</string>
@@ -1807,8 +1581,6 @@
     <string name="book_tool_source">Origine</string>
     <string name="book_tools_scope">Solo questo titolo</string>
     <string name="book_tool_epub_no_chapters">Nessun capitolo scaricato</string>
-    <string name="rd_book_not_found">Libro non trovato</string>
-    <string name="rd_no_chapters">Nessun capitolo</string>
     <string name="updates_remaining_hm_fmt">%1$dh %2$dm</string>
     <string name="updates_remaining_m_fmt">%1$dm</string>
     <string name="dash_load_error">Impossibile caricare i dati della panoramica</string>
@@ -1871,8 +1643,6 @@
     <string name="st_manga_ahead_desc">How many pages after the visible one are prepared in advance</string>
     <string name="st_manga_ahead_safe">Su 4 GB, 2–5 pagine; su 8 GB fino a 10.</string>
     <string name="st_manga_not_supported">Manga translation needs a device with at least 4 GB of RAM</string>
-    <string name="st_manga_clear">Clear manga translations</string>
-    <string name="st_manga_clear_value">%1$d MB</string>
     <string name="tool_translator_manga">Manga translator</string>
     <string name="tool_translator_desc_manga">Language, provider and lettering for this title</string>
     <string name="st_manga_ocr_models">OCR models</string>
@@ -1884,7 +1654,6 @@
     <string name="st_manga_models_progress">%1$d%%</string>
     <string name="st_manga_models_failed">Download failed. Check your connection and try again.</string>
     <string name="st_manga_models_confirm">The on-device engine needs about 70 MB of models (text erasing). They are downloaded once and stay in the app storage. Download now?</string>
-    <string name="st_manga_clear_confirm">Every lettered manga page is deleted. Pages are translated again on the next reading.</string>
     <string name="st_tr_pair_missing_toast">Translation is on for this book, but the language pair is not set. Choose both languages in the book translator.</string>
     <string name="st_manga_engine_stopped">Manga translation engine stopped: %1$s</string>
     <string name="st_manga_engine_stage_unknown">no stage recorded</string>
@@ -1920,6 +1689,8 @@
     <string name="gl_toggle_underline_desc">Tocca un termine sottolineato per aprirne la scheda.</string>
     <string name="gl_show_original">Mostra originale</string>
     <string name="gl_show_original_desc">Aggiunge l’originale tra parentesi dopo il termine.</string>
+    <string name="gl_original_block">Paragrafo originale</string>
+    <string name="gl_candidates_hint">Scegli una frase originale dal paragrafo o scrivila sotto</string>
     <string name="gl_original_off">Mai</string>
     <string name="gl_original_first">Prima volta nel capitolo</string>
     <string name="gl_original_every">Ogni volta</string>
@@ -2148,6 +1919,29 @@
     <string name="st_tr_logs_no_matches_desc">Prova una ricerca o un filtro diverso.</string>
     <string name="st_tr_logs_load_error_desc">Impossibile leggere il file dei log. Riprova o cancellalo.</string>
     <string name="st_tr_logs_payload_fmt">%1$d · %2$d car.</string>
+    <string name="st_tr_logs_settings">Impostazioni registri</string>
+    <string name="st_tr_logs_settings_desc">Scegli quali provider scrivono i registri e quante voci recenti mantenere.</string>
+    <string name="st_tr_logs_limit">Voci massime</string>
+    <string name="st_tr_logs_limit_desc">Condiviso tra tutti i provider. Abbassare il limite elimina subito le voci più vecchie.</string>
+    <string name="st_tr_logs_providers_fmt">Provider (%1$d/%2$d)</string>
+    <string name="st_tr_logs_disable_all">Disattiva tutti</string>
+    <string name="st_tr_logs_enable_all">Attiva tutti</string>
+    <string name="st_tr_logs_disabled_title">Registrazione disattivata</string>
+    <string name="st_tr_logs_disabled_desc">Nessun nuovo evento viene salvato. Apri le impostazioni per attivare i provider.</string>
+    <string name="st_tr_logs_disabled_empty_title">Registrazione disattivata</string>
+    <string name="st_tr_logs_disabled_empty_desc">Attiva almeno un provider nelle impostazioni per salvare le richieste.</string>
+    <string name="st_tr_logs_open_settings">Impostazioni registri</string>
+    <string name="st_tr_logs_book">Libro</string>
+    <string name="st_tr_logs_books">Libri</string>
+    <string name="st_tr_logs_chapter">Capitolo</string>
+    <string name="st_tr_logs_chapter_number">N. capitolo</string>
+    <string name="st_tr_logs_page">Pagina</string>
+    <string name="st_tr_logs_pages">Pagine</string>
+    <string name="st_tr_logs_translated_book">Libro tradotto</string>
+    <string name="st_tr_logs_translated_books">Libri tradotti</string>
+    <string name="st_tr_logs_translated_status">Stato tradotto</string>
+    <string name="st_tr_logs_translated_genres">Generi tradotti</string>
+    <string name="st_tr_logs_translated_chapters">Capitoli tradotti</string>
     <string name="st_tr_dur_ms_fmt">%1$d ms</string>
     <string name="st_tr_dur_s_fmt">%1$s s</string>
     <string name="st_tr_log_kind_chapter">Capitolo</string>

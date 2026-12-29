@@ -78,6 +78,8 @@
     <string name="rd_tts_saved_delete_confirm">Excluir</string>
     <string name="rd_tts_saved_detail_fmt">%1$.2f× · tom %2$.2f</string>
     <string name="rd_tts_floating_player">Player flutuante</string>
+    <string name="rd_tts_image_signal">Sinal de imagem</string>
+    <string name="rd_tts_image_signal_desc">Reproduzir um som curto e suave ao chegar a uma imagem com a tela desligada ou o app em segundo plano.</string>
     <string name="rd_tts_mini_player">Mini player</string>
     <string name="rd_tts_mini_player_desc">Manter o mini player no menu do leitor mesmo com o TTS parado.</string>
     <string name="rd_tts_floating_open">Abrir player TTS flutuante</string>

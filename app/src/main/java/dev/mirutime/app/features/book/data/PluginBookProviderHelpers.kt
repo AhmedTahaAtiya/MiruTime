@@ -109,14 +109,26 @@ internal suspend fun localBookCoverUrl(
     coverStore: BookCoverStore?,
 ): String? = row?.let { resolveStoredCover(coverStore, it.bookId, it.coverUrl) }
 
-// Plugin ratings arrive as a raw string: a bare number on the 0-5 scale, or
-// "value/max" (the corpus sends "9.5/10" — see chikari.lua). Scale a "/max"
-// form onto 0-5 and clamp; anything unparseable is 0 ("no rating").
+private val PLUGIN_RANK_WORD = Regex("(?i)\\brank\\b")
+private val PLUGIN_RATING_PREFIX = Regex("(?i)^rating\\s*:\\s*")
+
+// Plugin ratings arrive as a raw string: a bare number on the 0-5 scale, an
+// optional "Rating:" prefix, a comma decimal separator, or "value/max" (the
+// corpus sends "9.5/10" — see chikari.lua). Scale a "/max" form onto 0-5 and
+// clamp; anything unparseable is 0 ("no rating"). A rank is not a rating.
 internal fun parsePluginRating(raw: String?): Float {
-    val parts = raw?.trim().orEmpty().split('/')
-    val value = parts.firstOrNull()?.toFloatOrNull() ?: return 0f
+    val trimmed = raw.orEmpty()
+        .replace('\u00A0', ' ')
+        .replace('\u202F', ' ')
+        .trim()
+    if (trimmed.isEmpty() || PLUGIN_RANK_WORD.containsMatchIn(trimmed)) return 0f
+    val normalized = trimmed
+        .replaceFirst(PLUGIN_RATING_PREFIX, "")
+        .replace(',', '.')
+    val parts = normalized.split('/')
+    val value = parts.firstOrNull()?.trim()?.toFloatOrNull() ?: return 0f
     if (!value.isFinite()) return 0f
-    val max = parts.getOrNull(1)?.toFloatOrNull()?.takeIf { it.isFinite() && it > 0f }
+    val max = parts.getOrNull(1)?.trim()?.toFloatOrNull()?.takeIf { it.isFinite() && it > 0f }
     val scaled = if (max != null) value / max * 5f else value
     return scaled.coerceIn(0f, 5f)
 }

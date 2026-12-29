@@ -6,6 +6,8 @@ import dev.mirutime.app.features.translation.domain.ChapterTranslationResult
 import dev.mirutime.data.library.ChapterBodyEntity
 import dev.mirutime.data.library.LibraryRepository
 import dev.mirutime.data.library.libraryBookKey
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -513,6 +515,104 @@ class DownloadTranslationRunnerTest {
 
         assertEquals(true, cancelled)
         assertEquals(0, store.rows.size)
+    }
+
+    @Test
+    fun `download runner passes resolved log titles to the request`() = runTest {
+        val (store, files, engine) = setup()
+        store.addRow(1L, DownloadTranslationQueue.STATUS_PENDING)
+        addDownloadedBody(store, files, 1L)
+        var askedBookUrl: String? = null
+        var askedChapterIndex: Int? = null
+        val runner = DownloadTranslationRunner(
+            store = store,
+            engine = engine,
+            cache = FakeTranslationCache(store),
+            files = files,
+            configFor = { config },
+            now = { 20L },
+            chapterDelayMs = { 0L },
+            sleep = { },
+            chapterTimeout = kotlin.time.Duration.parse("5s"),
+            logTitlesFor = { bookUrl, chapterIndex ->
+                askedBookUrl = bookUrl
+                askedChapterIndex = chapterIndex
+                LogTitles(bookTitle = "Translated Book", chapterTitle = "Translated Chapter")
+            },
+        )
+
+        val outcome = runner.run(1, 1)
+
+        assertEquals(1, outcome.translated)
+        val request = engine.requests.single()
+        assertEquals(libraryBookKey(store.bookRow!!.installId, store.bookRow!!.url), askedBookUrl)
+        assertEquals(1, askedChapterIndex)
+        assertEquals("Translated Book", request.bookTitle)
+        assertEquals("Translated Chapter", request.chapterTitle)
+        assertEquals(1, request.chapterIndex)
+    }
+
+    @Test
+    fun `download runner falls back to stored raw titles when log title lookup fails`() = runTest {
+        val (store, files, engine) = setup()
+        store.addRow(1L, DownloadTranslationQueue.STATUS_PENDING)
+        addDownloadedBody(store, files, 1L)
+        val runner = DownloadTranslationRunner(
+            store = store,
+            engine = engine,
+            cache = FakeTranslationCache(store),
+            files = files,
+            configFor = { config },
+            now = { 20L },
+            chapterDelayMs = { 0L },
+            sleep = { },
+            chapterTimeout = kotlin.time.Duration.parse("5s"),
+            logTitlesFor = { _, _ -> error("resolver failed") },
+        )
+
+        val outcome = runner.run(1, 1)
+
+        assertEquals(1, outcome.translated)
+        val request = engine.requests.single()
+        assertEquals("Test book", request.bookTitle)
+        assertEquals("Chapter 1", request.chapterTitle)
+    }
+
+    @Test
+    fun `download runner rethrows cancellation from log title lookup`() = runTest {
+        val (store, files, engine) = setup()
+        store.addRow(1L, DownloadTranslationQueue.STATUS_PENDING)
+        addDownloadedBody(store, files, 1L)
+        val started = CompletableDeferred<Unit>()
+        val runner = DownloadTranslationRunner(
+            store = store,
+            engine = engine,
+            cache = FakeTranslationCache(store),
+            files = files,
+            configFor = { config },
+            now = { 20L },
+            chapterDelayMs = { 0L },
+            sleep = { },
+            chapterTimeout = kotlin.time.Duration.parse("5s"),
+            logTitlesFor = { _, _ ->
+                started.complete(Unit)
+                CompletableDeferred<Unit>().await()
+                LogTitles()
+            },
+        )
+
+        val job = async { runner.run(1, 1) }
+        started.await()
+        job.cancel()
+        var cancelled = false
+        try {
+            job.await()
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            cancelled = true
+        }
+
+        assertTrue(cancelled)
+        assertTrue(engine.requests.isEmpty())
     }
 
     private companion object {

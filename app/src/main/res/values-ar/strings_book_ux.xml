@@ -7,7 +7,6 @@
     <string name="book_sel_action_mark_unread">تعليم كغير مقروء</string>
     <string name="book_sel_action_delete_translations">حذف الترجمات</string>
     <string name="book_sel_action_delete_downloads">حذف التنزيلات</string>
-    <string name="book_ch_size_cd">حجم الفصل: %1$s</string>
     <plurals name="book_sel_delete_translations_desc_plural">
         <item quantity="zero">لا توجد فصول محدَّدة لحذف ترجماتها.</item>
         <item quantity="one">إزالة الترجمة المحفوظة لفصل واحد محدَّد؟</item>

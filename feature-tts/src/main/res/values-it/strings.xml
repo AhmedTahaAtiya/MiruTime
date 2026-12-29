@@ -78,6 +78,8 @@
     <string name="rd_tts_saved_delete_confirm">Elimina</string>
     <string name="rd_tts_saved_detail_fmt">%1$.2f× · tono %2$.2f</string>
     <string name="rd_tts_floating_player">Lettore flottante</string>
+    <string name="rd_tts_image_signal">Segnale immagine</string>
+    <string name="rd_tts_image_signal_desc">Riproduci un suono breve e sommesso quando la lettura raggiunge un’immagine con schermo spento o app in background.</string>
     <string name="rd_tts_mini_player">Mini lettore</string>
     <string name="rd_tts_mini_player_desc">Mantieni il mini lettore nel menu del lettore anche quando il TTS è fermo.</string>
     <string name="rd_tts_floating_open">Apri il lettore TTS flottante</string>

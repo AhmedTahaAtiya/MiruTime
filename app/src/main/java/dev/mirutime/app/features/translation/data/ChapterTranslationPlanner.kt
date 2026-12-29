@@ -103,6 +103,9 @@ object ChapterTranslationPlanner {
             // parses the same document and must hit the same cache row.
             sourceHash = sourceHash(document.blocks),
             canonicalBookId = canonicalBookId,
+            bookTitle = document.bookTitle,
+            chapterTitle = document.logChapterTitle ?: document.title,
+            chapterIndex = document.chapterIndex,
         )
     }
 
@@ -112,6 +115,9 @@ object ChapterTranslationPlanner {
         html: String,
         config: ChapterTranslationConfig,
         canonicalBookId: Long? = null,
+        bookTitle: String? = null,
+        chapterTitle: String? = null,
+        chapterIndex: Int? = null,
     ): TranslationRequest? {
         // Match the reader pipeline: cleanup rules are applied before the
         // request is built, so a translated unit is keyed to the same source
@@ -130,6 +136,9 @@ object ChapterTranslationPlanner {
             config = config,
             sourceHash = sourceHash(blocks),
             canonicalBookId = canonicalBookId,
+            bookTitle = bookTitle,
+            chapterTitle = chapterTitle,
+            chapterIndex = chapterIndex,
         )
     }
 
@@ -140,6 +149,9 @@ object ChapterTranslationPlanner {
         config: ChapterTranslationConfig,
         sourceHash: String = sourceHash(blocks),
         canonicalBookId: Long? = null,
+        bookTitle: String? = null,
+        chapterTitle: String? = null,
+        chapterIndex: Int? = null,
     ): TranslationRequest? {
         val mode = config.mode
         if (!mode.hasPair) return null
@@ -168,6 +180,9 @@ object ChapterTranslationPlanner {
                 pipelineVersion = PIPELINE_VERSION,
             ),
             canonicalBookId = canonicalBookId,
+            bookTitle = bookTitle,
+            chapterTitle = chapterTitle,
+            chapterIndex = chapterIndex,
         )
     }
 }

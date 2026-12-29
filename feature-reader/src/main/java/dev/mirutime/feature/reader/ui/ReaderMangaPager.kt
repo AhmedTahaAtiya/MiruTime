@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -90,6 +91,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import dev.mirutime.app.features.reader.document.ReaderBlock
 import dev.mirutime.app.features.reader.document.ReaderDocument
 import dev.mirutime.app.features.reader.document.ReadingAnchor
@@ -110,9 +114,11 @@ import dev.mirutime.feature.reader.R
 import dev.mirutime.feature.reader.mangaEndAction
 import dev.mirutime.feature.reader.mangaTapSide
 import dev.mirutime.feature.reader.tapTurn
+import dev.mirutime.feature.reader.ui.manga.AnimatedImageProbe
 import dev.mirutime.feature.reader.ui.manga.MangaTiledImage
 import dev.mirutime.feature.reader.ui.manga.MangaZoomState
 import dev.mirutime.feature.reader.ui.manga.mangaColorFilter
+import dev.mirutime.feature.reader.ui.manga.mangaPagedGestures
 import dev.mirutime.uikit.MiruRadius
 import java.io.File
 import kotlin.math.min
@@ -772,7 +778,7 @@ private fun MangaWebtoonView(
     var lastLaidOutKey by remember { mutableStateOf<String?>(null) }
     var lastLaidOutOffset by remember { mutableIntStateOf(0) }
     var prevFirstStripId by remember { mutableStateOf(strip.firstOrNull()?.id) }
-    var prevStripIds by remember { mutableStateOf(strip.mapTo(HashSet()) { it.id }) }
+    var prevStripIds by remember { mutableStateOf(strip.map { it.id }.toSet()) }
 
     LaunchedEffect(scrollToken) {
         userInteracted = false
@@ -823,7 +829,7 @@ private fun MangaWebtoonView(
             newFirstId != prevFirstStripId &&
             newFirstId !in prevStripIds
         prevFirstStripId = newFirstId
-        prevStripIds = strip.mapTo(HashSet()) { it.id }
+        prevStripIds = strip.map { it.id }.toSet()
         if (!wasPrepended || appliedScrollToken != scrollToken) return@LaunchedEffect
         val anchorKey = lastLaidOutKey ?: return@LaunchedEffect
         val expectedIndex = strip.indexOfFirst { it.id == anchorKey }
@@ -1239,6 +1245,13 @@ private fun MangaChapterEnd(
     }
 }
 
+/** One resolved page file plus its probed animation flag and height/width ratio. */
+private data class LoadedMangaPage(
+    val file: File,
+    val animated: Boolean,
+    val ratio: Float,
+)
+
 @Composable
 private fun MangaPageFileImage(
     url: String,
@@ -1259,14 +1272,18 @@ private fun MangaPageFileImage(
     onImageRatio: ((Float) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var attempt by remember(url, translated, revision) { mutableIntStateOf(0) }
     // Bumped only after pageFile(url) returns a File so MangaTiledImage never
     // attempts to decode an invalidated/deleted path while a refetch runs.
     var fileVersion by remember(url) { mutableIntStateOf(0) }
     // Keyed on url only: a translate/revision flip re-reads the file, but emptying it here
-    // would drop the AndroidView and re-decode from scratch, which blanks a visible page.
-    var file by remember(url) { mutableStateOf<File?>(null) }
+    // would drop the page and re-decode from scratch, which blanks a visible page.
+    var page by remember(url) { mutableStateOf<LoadedMangaPage?>(null) }
+    // The fileVersion whose animated decode failed; that version falls back to tiles.
+    var animatedFailedVersion by remember(url) { mutableIntStateOf(-1) }
+    val currentOnImageRatio by rememberUpdatedState(onImageRatio)
     var failed by remember(url, translated, revision) { mutableStateOf(false) }
     var manualRetried by remember(url, translated, revision) { mutableStateOf(false) }
     var awaitingRefresh by remember(url, translated, revision) { mutableStateOf(false) }
@@ -1348,32 +1365,103 @@ private fun MangaPageFileImage(
             "tr" to translated,
         )
         if (loaded != null) {
-            file = loaded
+            val needsRatio = !paged && currentOnImageRatio != null
+            val resolved = withContext(Dispatchers.IO) {
+                val animated = AnimatedImageProbe.isAnimated(loaded)
+                LoadedMangaPage(
+                    file = loaded,
+                    animated = animated,
+                    ratio = if (animated && needsRatio) preloadRatio(loaded) ?: 0f else 0f,
+                )
+            }
+            page = resolved
             fileVersion++
+            animatedFailedVersion = -1
+            if (resolved.animated) {
+                dev.mirutime.core.log.MiruLog.event(
+                    "MangaPage", "animated",
+                    "url" to dev.mirutime.core.log.MiruLog.idHash(url),
+                    "ratio" to resolved.ratio,
+                    "paged" to paged,
+                    "rev" to revision,
+                    "tr" to translated,
+                )
+                if (resolved.ratio > 0f) currentOnImageRatio?.invoke(resolved.ratio)
+            }
         } else {
             failed = true
             retryNow()
         }
     }
 
-    Box(modifier.mangaColorFilter(colorFilter), contentAlignment = Alignment.Center) {
-        MangaTiledImage(
-            file = file,
-            contentDescription = contentDescription,
-            paged = paged,
-            revision = revision,
-            attempt = fileVersion,
-            zoomState = zoomState,
-            onTap = onTap,
-            onDoubleTap = onDoubleTap,
-            onSwipe = onSwipe,
-            onRatio = onImageRatio,
-            onError = {
-                failed = true
-                retryNow(invalidateBrokenFile = true)
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
+    Box(
+        modifier.mangaColorFilter(colorFilter),
+        contentAlignment = Alignment.Center,
+    ) {
+        val resolved = page
+        if (resolved != null) {
+            if (resolved.animated && animatedFailedVersion != fileVersion) {
+                val request = remember(context, resolved.file, fileVersion, revision, translated, attempt) {
+                    ImageRequest.Builder(context)
+                        .data(resolved.file)
+                        // No crossfade: the wrapper hides the drawable's lifecycle observer.
+                        .crossfade(false)
+                        .memoryCacheKey(
+                            "${resolved.file.absolutePath}#$fileVersion#$revision#$translated#$attempt",
+                        )
+                        .build()
+                }
+                val imageModifier = if (paged) {
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                        .mangaPagedGestures(
+                            onTap = onTap,
+                            onDoubleTap = onDoubleTap,
+                            onSwipe = onSwipe,
+                        )
+                } else {
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                }
+                AsyncImage(
+                    model = request,
+                    contentDescription = contentDescription,
+                    contentScale = if (paged) ContentScale.Fit else ContentScale.FillWidth,
+                    modifier = imageModifier,
+                    onError = {
+                        animatedFailedVersion = fileVersion
+                        dev.mirutime.core.log.MiruLog.event(
+                            "MangaPage", "animated",
+                            "url" to dev.mirutime.core.log.MiruLog.idHash(url),
+                            "result" to "error",
+                            "paged" to paged,
+                            "rev" to revision,
+                            "tr" to translated,
+                        )
+                    },
+                )
+            } else {
+                MangaTiledImage(
+                    file = resolved.file,
+                    contentDescription = contentDescription,
+                    paged = paged,
+                    revision = revision,
+                    attempt = fileVersion,
+                    zoomState = zoomState,
+                    onTap = onTap,
+                    onDoubleTap = onDoubleTap,
+                    onSwipe = onSwipe,
+                    onRatio = onImageRatio,
+                    onError = {
+                        failed = true
+                        retryNow(invalidateBrokenFile = true)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
         if (failed) {
             Column(
                 modifier = Modifier

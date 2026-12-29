@@ -122,11 +122,40 @@ class NewProvidersTest {
         ).requireOk()
 
         assertEquals(
-            "The skill &lt;Supercharge&gt;</p><p>Hello &lt;/p&gt; A &amp; B",
+            "<p>The skill &lt;Supercharge&gt;</p><p>Hello &lt;/p&gt; A &amp; B</p>",
             capturedPayloadText,
         )
         assertEquals("Навык <Суперзаряд>", result.translations["1"])
         assertEquals("Привет </p> A & B", result.translations["2"])
+    }
+
+    @Test
+    fun yandexPageEscapesHtmlInputAndUnescapesOutput() = networkTest {
+        var sentTexts = emptyList<String>()
+        val engine = MockEngine { request ->
+            sentTexts = request.url.parameters.getAll("text").orEmpty()
+            respond(
+                content = buildJsonObject {
+                    put("code", 200)
+                    put(
+                        "text",
+                        buildJsonArray {
+                            add(JsonPrimitive("Навык &lt;Суперзаряд&gt; &amp; Сила"))
+                        },
+                    )
+                }.toString(),
+                status = HttpStatusCode.OK,
+                headers = jsonHeaders,
+            )
+        }
+        val manager = manager(engine, config(ProviderId.YANDEX_PA))
+
+        val result = manager.translateBatch(
+            request(ProviderId.YANDEX_PA, "Skill <Supercharge> & Power"),
+        ).requireOk()
+
+        assertEquals(listOf("Skill &lt;Supercharge&gt; &amp; Power"), sentTexts)
+        assertEquals("Навык <Суперзаряд> & Сила", result.translations["1"])
     }
 
     // OpenAI-compatible: path, auth, body shape and actual ids.
@@ -1401,6 +1430,45 @@ class NewProvidersTest {
         assertEquals(2, calls)
         assertTrue(sentLengths.all { it <= 2_000 }, "sent lengths: $sentLengths")
         assertEquals("T:xT:x", result.translations["1"])
+    }
+
+    @Test
+    fun yandexPageBudgetsEscapedTextUnderRequestLimit() = networkTest {
+        // 40 specials expand by 120+ chars once escaped: unescaped sizing would
+        // put the group over the 2_048-char request limit.
+        val special = "<&>".repeat(40)
+        val units = listOf(
+            TranslationUnit("a", special + "a".repeat(900)),
+            TranslationUnit("b", special + "b".repeat(900)),
+            TranslationUnit("c", "<".repeat(1_990)),
+        )
+        val sentGroups = mutableListOf<List<String>>()
+        val engine = MockEngine { request ->
+            val sent = request.url.parameters.getAll("text").orEmpty()
+            sentGroups += sent
+            respond(
+                content = buildJsonObject {
+                    put("code", 200)
+                    put(
+                        "text",
+                        buildJsonArray { for (text in sent) add(JsonPrimitive(text)) },
+                    )
+                }.toString(),
+                status = HttpStatusCode.OK,
+                headers = jsonHeaders,
+            )
+        }
+        val manager = manager(engine, config(ProviderId.YANDEX_PA))
+
+        val result = manager.translateBatch(request(ProviderId.YANDEX_PA, units)).requireOk()
+
+        assertTrue(sentGroups.isNotEmpty())
+        assertTrue(
+            sentGroups.all { group -> group.sumOf { it.length } <= 2_000 },
+            "escaped group sizes: ${sentGroups.map { group -> group.sumOf { it.length } }}",
+        )
+        // The echoed escaped text must round-trip back to the original characters.
+        units.forEach { unit -> assertEquals(unit.text, result.translations[unit.id]) }
     }
 
     @Test

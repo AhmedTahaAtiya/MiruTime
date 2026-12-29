@@ -6,6 +6,5 @@
     <string name="loading_translating">Traduciendo…</string>
     <string name="loading_installing">Instalando…</string>
     <string name="loading_adding_folder">Añadiendo carpeta…</string>
-    <string name="loading_pinning">Actualizando fijación…</string>
     <string name="loading_adding_to_queue">Añadiendo a la cola…</string>
 </resources>

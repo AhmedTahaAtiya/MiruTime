@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.MimeTypeMap
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -66,6 +67,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -99,6 +102,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.mirutime.app.R
+import dev.mirutime.app.features.book.data.PluginBookIndex
 import dev.mirutime.uikit.LocalMiruExtraColors
 import dev.mirutime.uikit.MiruRadius
 import dev.mirutime.uikit.MiruSize
@@ -120,6 +124,7 @@ import dev.mirutime.app.features.webview.data.resolvePageTranslationFor
 import dev.mirutime.core.log.MiruLog
 import dev.mirutime.translator.TranslationManager
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import dev.mirutime.uikit.MiruTextField
@@ -218,6 +223,7 @@ fun WebViewScreen(
     onBackAction: ((() -> Unit)?) -> Unit,
     onUrlChange: (String) -> Unit = {},
     localStorageSync: WebViewLocalStorageSync? = null,
+    bookTitleResolver: (suspend (String) -> String?)? = null,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -241,6 +247,7 @@ fun WebViewScreen(
     var failed by remember(url) { mutableStateOf(false) }
     var hasLoadedOnce by remember(url) { mutableStateOf(false) }
     var pageTitle by remember(url) { mutableStateOf("") }
+    var resolvedBookTitle by remember(bookUrl) { mutableStateOf<String?>(null) }
     var canGoBack by remember(url) { mutableStateOf(false) }
     var canGoForward by remember(url) { mutableStateOf(false) }
     var sheet by remember(url) { mutableStateOf(BrowserSheet.None) }
@@ -258,6 +265,10 @@ fun WebViewScreen(
     // query-only history updates leave the current session alone. Persisted so
     // a recreation does not treat the restored route as a route change.
     var historyPath by rememberSaveable(url) { mutableStateOf(webViewPath(url)) }
+    // A dead renderer is never reused: retries bump the generation so the
+    // WebView, its bridge and its Compose host are recreated.
+    var generation by remember(url) { mutableIntStateOf(0) }
+    val webGone = remember(url, generation) { AtomicBoolean(false) }
 
     val currentLocalStorageSync by rememberUpdatedState(localStorageSync)
     val currentOnUrlChange by rememberUpdatedState(onUrlChange)
@@ -280,8 +291,13 @@ fun WebViewScreen(
     }
 
     fun refreshHistory(view: WebView?) {
-        canGoBack = view?.canGoBack() == true
-        canGoForward = view?.canGoForward() == true
+        if (view == null || webGone.get()) {
+            canGoBack = false
+            canGoForward = false
+            return
+        }
+        canGoBack = view.canGoBack()
+        canGoForward = view.canGoForward()
     }
 
     fun publishUrl(raw: String?) {
@@ -298,7 +314,7 @@ fun WebViewScreen(
     // (WebViewLocalStorage.kt). The browser keeps its own state, so the sync is
     // an observer: a failed or empty sample never writes.
     fun syncLocalStorage(view: WebView?, force: Boolean = false) {
-        if (view == null || failed) return
+        if (view == null || failed || webGone.get()) return
         currentLocalStorageSync?.sync(view, force)
     }
 
@@ -332,12 +348,15 @@ fun WebViewScreen(
 
     // The page translator stays dormant until the user taps Translate; the
     // bridge gate is what makes the exposed JS interface harmless before that.
-    val translationBridge: PageTranslationBridge = remember(url) {
+    val translationBridge: PageTranslationBridge = remember(url, generation) {
+        val bridgeGeneration = generation
         PageTranslationBridge(
             manager = translationManager,
-            onBusyChanged = { busy -> translating = busy },
-            onApplied = { translated = true },
-            onFailed = { toast(R.string.webview_translate_failed) },
+            onBusyChanged = { busy -> if (bridgeGeneration == generation) translating = busy },
+            onApplied = { if (bridgeGeneration == generation) translated = true },
+            onFailed = {
+                if (bridgeGeneration == generation) toast(R.string.webview_translate_failed)
+            },
         )
     }
 
@@ -345,6 +364,28 @@ fun WebViewScreen(
     // alive, so the new page can sit behind work for content that no longer
     // exists. Starting a fresh generation drops that work and walks the
     // current DOM; already translated spans simply stay in place.
+    val currentBookTitleResolver by rememberUpdatedState(bookTitleResolver)
+    LaunchedEffect(bookUrl) {
+        resolvedBookTitle = null
+        val raw = bookUrl.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        resolvedBookTitle = try {
+            currentBookTitleResolver?.invoke(raw)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            MiruLog.w(
+                "webview",
+                "event=webview-book-title-failed error=${error::class.simpleName ?: "error"}",
+            )
+            null
+        }?.takeIf { it.isNotBlank() }
+    }
+
+    fun currentBookTitle(): String? {
+        val raw = bookUrl.ifBlank { null } ?: return null
+        return resolvedBookTitle?.takeIf { it.isNotBlank() } ?: PluginBookIndex.titleForBook(raw)
+    }
+
     fun restartTranslationAfterRouteChange(view: WebView, nextUrl: String) {
         val nextPath = webViewPath(nextUrl)
         if (nextPath == historyPath) return
@@ -355,7 +396,12 @@ fun WebViewScreen(
             sourceId = sourceId.ifBlank { null },
             deviceLanguage = Locale.getDefault().language,
         ) ?: return
-        val generation = translationBridge.activate(config, chapterKey = nextUrl)
+        val generation = translationBridge.activate(
+            config = config,
+            chapterKey = nextUrl,
+            bookTitle = currentBookTitle(),
+            pageTitle = pageTitle.takeIf { it.isNotBlank() },
+        )
         translating = true
         view.evaluateJavascript(
             "window.__miruPageTranslator && window.__miruPageTranslator.start($generation)",
@@ -363,8 +409,10 @@ fun WebViewScreen(
         )
     }
 
-    val webView = remember(url) {
+    val webView = remember(url, generation) {
+        val myGeneration = generation
         WebView(context).apply {
+            val self = this
             applyUserAgent(this, liveUrl)
             settings.apply {
                 javaScriptEnabled = true
@@ -379,7 +427,39 @@ fun WebViewScreen(
             attachTranslationBridge(translationBridge)
             translationBridge.attach(this)
             webViewClient = object : WebViewClient() {
+                override fun onRenderProcessGone(
+                    view: WebView?,
+                    detail: RenderProcessGoneDetail?,
+                ): Boolean {
+                    // A crashed WebView is never reused: fail this generation
+                    // only, drop the dead view and let retry recreate it.
+                    if (view !== self || myGeneration != generation) return true
+                    MiruLog.w(
+                        "webview",
+                        "event=render-process-gone crashed=${detail?.didCrash()}",
+                    )
+                    webGone.set(true)
+                    removeFullscreenView()
+                    pendingFileCallback?.onReceiveValue(null)
+                    pendingFileCallback = null
+                    pageTitle = ""
+                    loading = false
+                    hasLoadedOnce = false
+                    failed = true
+                    failedUrl = liveUrl
+                    translated = false
+                    translating = false
+                    canGoBack = false
+                    canGoForward = false
+                    translationBridge.deactivate()
+                    runCatching { (view.parent as? ViewGroup)?.removeView(view) }
+                    runCatching { view.removeJavascriptInterface(TRANSLATE_INTERFACE) }
+                    runCatching { view.destroy() }
+                    return true
+                }
+
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    if (myGeneration != generation || webGone.get()) return
                     loading = true
                     failed = false
                     pageTitle = ""
@@ -394,6 +474,7 @@ fun WebViewScreen(
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
+                    if (myGeneration != generation || webGone.get()) return
                     loading = false
                     hasLoadedOnce = true
                     publishUrl(url ?: view?.url)
@@ -408,6 +489,7 @@ fun WebViewScreen(
                 // SPA history.pushState()/replaceState() fires neither page
                 // callback, but the address field still has to follow the URL.
                 override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                    if (myGeneration != generation || webGone.get()) return
                     if (view != null && url != null) {
                         applyUserAgent(view, url)
                         restartTranslationAfterRouteChange(view, url)
@@ -422,6 +504,7 @@ fun WebViewScreen(
                     request: WebResourceRequest?,
                     error: WebResourceError?,
                 ) {
+                    if (myGeneration != generation || webGone.get()) return
                     if (request?.isForMainFrame == true) {
                         loading = false
                         failed = true
@@ -436,6 +519,7 @@ fun WebViewScreen(
                     view: WebView?,
                     request: WebResourceRequest?,
                 ): Boolean {
+                    if (myGeneration != generation || webGone.get()) return false
                     val uri = request?.url ?: return false
                     val scheme = uri.scheme?.lowercase()
                     if (scheme == "http" || scheme == "https") {
@@ -449,6 +533,7 @@ fun WebViewScreen(
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onReceivedTitle(view: WebView?, title: String?) {
+                    if (myGeneration != generation || webGone.get()) return
                     pageTitle = title?.trim().orEmpty()
                 }
 
@@ -457,6 +542,7 @@ fun WebViewScreen(
                     filePathCallback: ValueCallback<Array<Uri>>?,
                     fileChooserParams: FileChooserParams?,
                 ): Boolean {
+                    if (myGeneration != generation || webGone.get()) return false
                     if (filePathCallback == null) return false
                     pendingFileCallback?.onReceiveValue(null)
                     pendingFileCallback = filePathCallback
@@ -473,6 +559,7 @@ fun WebViewScreen(
                 }
 
                 override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                    if (myGeneration != generation || webGone.get()) return
                     if (view == null || callback == null) return
                     if (fullscreenView != null) {
                         callback.onCustomViewHidden()
@@ -484,6 +571,7 @@ fun WebViewScreen(
                 }
 
                 override fun onHideCustomView() {
+                    if (myGeneration != generation || webGone.get()) return
                     removeFullscreenView()
                 }
             }
@@ -495,6 +583,7 @@ fun WebViewScreen(
     }
 
     fun applyHistoryUserAgent(step: Int) {
+        if (webGone.get()) return
         val history = webView.copyBackForwardList()
         val target = historyTargetIndex(history.currentIndex, history.size, step) ?: return
         applyUserAgent(webView, history.getItemAtIndex(target)?.url)
@@ -504,7 +593,8 @@ fun WebViewScreen(
     // shared with the plugin HTTP client and every other source, so an
     // app-wide wipe (removeAllCookies) would sign the whole app out.
     fun clearSiteData() {
-        val pageUrl = webView.url ?: liveUrl.takeIf { it.isNotBlank() }
+        val gone = webGone.get()
+        val pageUrl = if (gone) liveUrl else webView.url ?: liveUrl.takeIf { it.isNotBlank() }
         val host = localStorageHostOf(pageUrl)
         val manager = CookieManager.getInstance()
         val names = pageUrl?.let { cookieNames(manager.getCookie(it)) }.orEmpty()
@@ -520,9 +610,31 @@ fun WebViewScreen(
         loading = true
         failed = false
         toast(R.string.webview_clear_done)
+        if (gone) {
+            // Dead renderer: recreate instead of touching the destroyed view.
+            generation++
+            return
+        }
         // The reload waits for the page to drop its own storage: a document
         // that survives the reload would write the session straight back.
-        webView.evaluateJavascript(CLEAR_PAGE_STORAGE_JS) { webView.reload() }
+        webView.evaluateJavascript(CLEAR_PAGE_STORAGE_JS) {
+            if (!webGone.get()) webView.reload()
+        }
+    }
+
+    // A dead renderer is never reloaded: every retry mounts a fresh WebView
+    // (and a fresh translation bridge) for the target document.
+    fun recreateWebView(target: String) {
+        liveUrl = target
+        if (!addressFocused) {
+            address = TextFieldValue(target, TextRange(target.length))
+        }
+        failed = false
+        failedUrl = null
+        loading = true
+        canGoBack = false
+        canGoForward = false
+        generation++
     }
 
     fun openAddress(raw: String) {
@@ -538,6 +650,10 @@ fun WebViewScreen(
             currentOnUrlChange(target)
             focusManager.clearFocus()
             keyboard?.hide()
+            if (webGone.get()) {
+                generation++
+                return
+            }
             applyUserAgent(webView, target)
             webView.loadUrl(target)
         } else {
@@ -553,6 +669,7 @@ fun WebViewScreen(
     }
 
     fun togglePageTranslation() {
+        if (webGone.get()) return
         if (translating || translated) {
             translated = false
             translating = false
@@ -573,7 +690,12 @@ fun WebViewScreen(
             toast(R.string.webview_translate_no_target)
             return
         }
-        val generation = translationBridge.activate(config, chapterKey = liveUrl)
+        val generation = translationBridge.activate(
+            config = config,
+            chapterKey = liveUrl,
+            bookTitle = currentBookTitle(),
+            pageTitle = pageTitle.takeIf { it.isNotBlank() },
+        )
         // The active style only turns on once a batch actually lands; a page
         // where every batch failed must not pretend it was translated.
         translating = true
@@ -584,7 +706,7 @@ fun WebViewScreen(
     }
 
     val goBack: () -> Unit = {
-        if (webView.canGoBack()) {
+        if (!webGone.get() && webView.canGoBack()) {
             applyHistoryUserAgent(step = -1)
             webView.goBack()
             refreshHistory(webView)
@@ -597,8 +719,9 @@ fun WebViewScreen(
     // open page is also sampled while it sits idle.
     LaunchedEffect(webView) {
         if (currentLocalStorageSync == null) return@LaunchedEffect
-        while (true) {
+        while (!webGone.get()) {
             delay(LOCAL_STORAGE_POLL_MS)
+            if (webGone.get()) break
             // The route can be torn down under a pending sample; a WebView that
             // is already gone must not take the screen down with it.
             try {
@@ -615,16 +738,23 @@ fun WebViewScreen(
 
     DisposableEffect(webView) {
         currentBackAction(goBack)
+        val view = webView
+        val bridge = translationBridge
+        val gone = webGone
         onDispose {
             currentBackAction(null)
             pendingFileCallback?.onReceiveValue(null)
             fullscreenView?.let { view -> (view.parent as? ViewGroup)?.removeView(view) }
-            translationBridge.close()
-            webView.removeJavascriptInterface(TRANSLATE_INTERFACE)
+            bridge.close()
             CookieManager.getInstance().flush()
-            webView.stopLoading()
-            webView.webViewClient = WebViewClient()
-            webView.destroy()
+            // A crashed WebView was already detached and destroyed by the
+            // crash callback; never touch it again during disposal.
+            if (!gone.get()) {
+                runCatching { view.removeJavascriptInterface(TRANSLATE_INTERFACE) }
+                runCatching { view.webViewClient = DetachWebViewClient }
+                runCatching { view.stopLoading() }
+                runCatching { view.destroy() }
+            }
         }
     }
 
@@ -710,7 +840,7 @@ fun WebViewScreen(
                     onClick = {
                         focusManager.clearFocus()
                         keyboard?.hide()
-                        if (webView.canGoForward()) {
+                        if (!webGone.get() && webView.canGoForward()) {
                             applyHistoryUserAgent(step = 1)
                             webView.goForward()
                             refreshHistory(webView)
@@ -727,19 +857,27 @@ fun WebViewScreen(
                         focusManager.clearFocus()
                         keyboard?.hide()
                         if (loading) {
-                            webView.stopLoading()
-                            loading = false
-                            refreshHistory(webView)
-                        } else {
-                            val retryFailed = failed
+                            if (!webGone.get()) {
+                                webView.stopLoading()
+                                loading = false
+                                refreshHistory(webView)
+                            } else {
+                                loading = false
+                            }
+                        } else if (webGone.get()) {
+                            // Dead renderer: mount a fresh generation, never
+                            // loadUrl/reload on the destroyed view.
+                            recreateWebView(failedUrl?.takeIf { it.isNotBlank() } ?: liveUrl)
+                        } else if (failed) {
+                            // Ordinary network error: the live WebView keeps
+                            // its history, so reload the failed URL in place.
                             failed = false
                             failedUrl = null
                             loading = true
-                            if (retryFailed) {
-                                webView.loadUrl(liveUrl)
-                            } else {
-                                webView.reload()
-                            }
+                            webView.loadUrl(liveUrl)
+                        } else {
+                            loading = true
+                            webView.reload()
                         }
                     },
                 )
@@ -820,20 +958,28 @@ fun WebViewScreen(
                     SkeletonBar(modifier = Modifier.fillMaxWidth(0.68f), height = 12.dp)
                 }
             }
-            AndroidView(
-                factory = { webView },
-                modifier = Modifier.fillMaxSize(),
-            )
+            if (!webGone.get()) {
+                key(webView) {
+                    AndroidView(
+                        factory = { webView },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
             if (failed) {
                 val errorHost = remember(failedUrl, liveUrl) {
                     val raw = failedUrl ?: liveUrl
                     Uri.parse(raw).host.orEmpty().ifBlank { raw }
                 }
                 WebViewError(host = errorHost, onRetry = {
-                    failed = false
-                    loading = true
-                    webView.loadUrl(failedUrl ?: liveUrl)
-                    failedUrl = null
+                    if (webGone.get()) {
+                        recreateWebView(failedUrl?.takeIf { it.isNotBlank() } ?: liveUrl)
+                    } else {
+                        failed = false
+                        loading = true
+                        webView.loadUrl(failedUrl ?: liveUrl)
+                        failedUrl = null
+                    }
                 })
             }
         }
@@ -1082,6 +1228,15 @@ private fun WebViewError(host: String, onRetry: () -> Unit) {
             }
         }
     }
+}
+
+// Stops stale state callbacks from a WebView leaving composition before it is
+// destroyed; the renderer-gone override keeps the detach client lint-clean.
+private object DetachWebViewClient : WebViewClient() {
+    override fun onRenderProcessGone(
+        view: WebView?,
+        detail: RenderProcessGoneDetail?,
+    ): Boolean = true
 }
 
 private fun startExternal(context: Context, uri: Uri): Boolean {

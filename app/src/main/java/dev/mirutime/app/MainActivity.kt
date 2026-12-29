@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
 import dev.mirutime.core.log.MiruFileLogger
@@ -48,6 +50,7 @@ import dev.mirutime.app.design.deleteBackgroundFile
 import dev.mirutime.app.design.isPresetBackgroundPath
 import dev.mirutime.app.design.loadBgLibrary
 import dev.mirutime.app.design.loadThemePrefs
+import dev.mirutime.app.design.rememberAppFontResolution
 import dev.mirutime.app.design.rememberBackgroundBitmap
 import dev.mirutime.app.design.saveBgLibrary
 import dev.mirutime.app.design.saveThemePrefs
@@ -57,6 +60,9 @@ import dev.mirutime.app.features.settings.data.AppSettings
 import dev.mirutime.app.features.settings.ui.uiLocale
 import dev.mirutime.app.features.webview.ui.LocalWebUserAgent
 import dev.mirutime.app.shell.MiruShell
+import dev.mirutime.feature.tts.TtsOpenTarget
+import dev.mirutime.feature.tts.TtsPlaybackIntent
+import dev.mirutime.feature.tts.ttsOpenTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -75,6 +81,8 @@ class MainActivity : ComponentActivity() {
     private val pendingOpenUpdates = mutableStateOf(false)
     // App-update notification: route to Settings -> Updates once per intent.
     private val pendingOpenAppUpdate = mutableStateOf(false)
+    // TTS notification tap: open the reader at the spoken book/chapter once.
+    private val pendingOpenReader = mutableStateOf<TtsOpenTarget?>(null)
     private var navController: androidx.navigation.NavHostController? = null
 
     // The app language is applied before the activity's resources are built,
@@ -103,6 +111,10 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(EXTRA_OPEN_APP_UPDATE, false) == true) {
             pendingOpenAppUpdate.value = true
         }
+        ttsOpenTarget(
+            intent?.getStringExtra(TtsPlaybackIntent.ExtraOpenBookUrl),
+            intent?.getIntExtra(TtsPlaybackIntent.ExtraOpenChapterIndex, 0) ?: 0,
+        )?.let { pendingOpenReader.value = it }
         val url = intent?.getStringExtra(EXTRA_OPEN_URL)?.takeIf { it.isNotBlank() } ?: return
         pendingOpenTitle.value = intent.getStringExtra(EXTRA_OPEN_TITLE).orEmpty()
         pendingOpenUrl.value = url
@@ -136,9 +148,10 @@ class MainActivity : ComponentActivity() {
             // Release builds no longer have a destructive DB fallback. Probe on
             // IO so an incompatible file shows a blocking message instead of
             // crashing in composition (and without blocking onCreate).
+            val appFont = rememberAppFontResolution()
             var databaseFailure by remember { mutableStateOf<Throwable?>(null) }
             var databaseChecked by remember { mutableStateOf(false) }
-            var databaseAttempt by remember { mutableStateOf(0) }
+            var databaseAttempt by remember { mutableIntStateOf(0) }
             LaunchedEffect(databaseAttempt) {
                 databaseChecked = false
                 databaseFailure = withContext(Dispatchers.IO) {
@@ -149,13 +162,14 @@ class MainActivity : ComponentActivity() {
                 databaseChecked = true
             }
             if (!databaseChecked) {
-                DatabaseLoadingScreen()
+                DatabaseLoadingScreen(fontFamily = appFont.fontFamily)
                 return@setContent
             }
             if (databaseFailure != null) {
                 DatabaseUnavailableScreen(
                     error = databaseFailure!!,
                     onRetry = { databaseAttempt++ },
+                    fontFamily = appFont.fontFamily,
                 )
                 return@setContent
             }
@@ -195,6 +209,7 @@ class MainActivity : ComponentActivity() {
                 mode = themeMode,
                 background = bgSource?.let { ThemeBackground.Image(it) } ?: ThemeBackground.None,
                 backgroundBitmap = bgBitmap,
+                fontFamily = appFont.fontFamily,
             ) {
                 // Иконки системных баров следуют ЗА темой приложения (она
                 // живёт здесь, минуя day/night флаги окна): светлый фон темы
@@ -244,6 +259,9 @@ class MainActivity : ComponentActivity() {
                         onOpenUpdatesHandled = { pendingOpenUpdates.value = false },
                         openAppUpdate = pendingOpenAppUpdate.value,
                         onOpenAppUpdateHandled = { pendingOpenAppUpdate.value = false },
+                        openReaderBookUrl = pendingOpenReader.value?.bookUrl,
+                        openReaderChapterIndex = pendingOpenReader.value?.chapterIndex ?: 0,
+                        onOpenReaderHandled = { pendingOpenReader.value = null },
                         customBg = customBg,
                         bgLibrary = bgLibrary,
                         onCustomBg = { source ->
@@ -293,8 +311,8 @@ class MainActivity : ComponentActivity() {
     }
 
 @Composable
-private fun DatabaseLoadingScreen() {
-    MiruTheme(mode = ThemeMode.Paper) {
+private fun DatabaseLoadingScreen(fontFamily: FontFamily) {
+    MiruTheme(mode = ThemeMode.Paper, fontFamily = fontFamily) {
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
@@ -308,13 +326,14 @@ private fun DatabaseLoadingScreen() {
 private fun DatabaseUnavailableScreen(
     error: Throwable,
     onRetry: () -> Unit,
+    fontFamily: FontFamily,
 ) {
     val context = LocalContext.current
     val logPath = remember {
         MiruFileLogger.logFile()?.absolutePath
             ?: MiruFileLogger.currentDirectory()?.absolutePath
     }
-    MiruTheme(mode = ThemeMode.Paper) {
+    MiruTheme(mode = ThemeMode.Paper, fontFamily = fontFamily) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

@@ -23,20 +23,15 @@
 
 
     <!-- Extra screens sheet -->
-    <string name="more_managers_title">Trình quản lý</string>
-    <string name="more_managers_stub">Trình quản lý tải xuống và tiện ích sẽ ở đây.</string>
     <string name="extra_regex">Biểu thức chính quy</string>
     <string name="extra_extensions">Quản lý tiện ích mở rộng</string>
 
     <!-- Download manager -->
-    <string name="dl_in_progress_fmt">Đang chạy (%1$d)</string>
-    <string name="dl_completed_fmt">Đã xong (%1$d)</string>
     <string name="dl_empty_active">Hiện không có gì đang tải.</string>
     <string name="dl_empty_done">Chưa tải xuống gì.</string>
     <string name="dl_status_queued">Trong hàng đợi</string>
     <string name="dl_status_downloading_fmt">Đang tải %1$d%%</string>
     <string name="dl_cancel_cd">Hủy tải xuống</string>
-    <string name="dl_delete_cd">Xóa khỏi danh sách</string>
     <string name="dl_tab_downloaded">Đã tải</string>
     <string name="dl_tab_queue">Hàng đợi</string>
     <string name="dl_storage_title">Bộ nhớ thiết bị</string>
@@ -45,11 +40,12 @@
     <string name="dl_storage_manga_translations">Bản dịch manga</string>
     <string name="dl_storage_images">Ảnh</string>
     <string name="dl_storage_texts">Văn bản gốc</string>
-    <string name="dl_storage_translations">Bản dịch</string>
     <string name="dl_storage_video">Video</string>
     <string name="dl_settings">Cài đặt tải xuống</string>
-    <string name="dl_settings_sub">Bộ nhớ đệm trang và dọn dẹp</string>
-    <string name="dl_settings_desc">Bộ nhớ đệm trang manga và dọn dẹp</string>
+    <string name="dl_settings_sub">Độ trễ, bộ nhớ đệm trang và dọn dẹp</string>
+    <string name="dl_settings_desc">Độ trễ, bộ nhớ đệm và dọn dẹp</string>
+    <string name="dl_page_delay">Độ trễ giữa trang và hình ảnh</string>
+    <string name="dl_page_delay_desc">Giữa trang manga và hình ảnh nội tuyến, để tránh bị giới hạn tốc độ</string>
     <string name="dl_cleanup_section">Dọn dẹp</string>
     <string name="dl_cleanup_cache">Chỉ bộ nhớ đệm manga</string>
     <string name="dl_cleanup_cache_sub">Bộ nhớ đệm trang; chương đã tải vẫn giữ</string>
@@ -64,32 +60,22 @@
     <string name="dl_cleanup_toast_fmt">Đã giải phóng %1$s</string>
     <string name="dl_confirm_delete_desc">Xóa các chương đã tải khỏi thiết bị này?</string>
     <string name="dl_confirm_cleanup_desc">Không thể hoàn tác. %1$s sẽ được giải phóng.</string>
-    <string name="dl_source_summary_fmt">Đã tải %1$d trên %2$d chương</string>
     <string name="dl_work_chapters_fmt">%1$d trên %2$d chương</string>
     <string name="dl_translation_pending_fmt">%1$d bản dịch đang chờ</string>
     <string name="dl_translation_failed_fmt">%1$d lỗi dịch</string>
     <string name="dl_translation_queue_fmt">Bản dịch: %1$d đang chờ · %2$d thất bại</string>
-    <string name="dl_work_translations_fmt">%1$d bản dịch</string>
     <string name="dl_more_cd">Thêm hành động</string>
     <string name="dl_action_delete">Xóa</string>
     <string name="dl_action_delete_sub">Xóa các chương đã tải khỏi thiết bị này</string>
     <string name="dl_action_download_all">Tải tất cả</string>
     <string name="dl_action_download_all_sub">Đưa các chương còn lại vào hàng đợi</string>
-    <string name="dl_action_download_translated">Tải tất cả kèm bản dịch</string>
-    <string name="dl_action_download_translated_sub">Đưa các chương vào hàng đợi với bản dịch đang bật</string>
-    <string name="dl_action_translate_all">Dịch tất cả</string>
-    <string name="dl_action_translate_all_sub">Dịch các chương đã tải</string>
     <string name="dl_action_more_chapters">+100 chương</string>
     <string name="dl_action_more_chapters_sub">Tải thêm 100 chương</string>
     <string name="dl_toast_queued">Đã thêm vào hàng đợi</string>
-    <string name="dl_toast_translated">Đã thêm bản dịch vào hàng đợi</string>
     <string name="dl_toast_more_chapters">Đã tải thêm 100 chương</string>
     <string name="dl_toast_deleted">Đã xóa khỏi mục tải xuống</string>
-    <string name="dl_queue_paused">Đã tạm dừng</string>
     <string name="dl_queue_pause_cd">Tạm dừng tải xuống</string>
     <string name="dl_queue_resume_cd">Tiếp tục tải xuống</string>
-    <string name="dl_job_chapters_fmt">Chương %1$d–%2$d</string>
-    <string name="dl_job_with_translation">kèm bản dịch</string>
     <string name="dl_channel_name">Tải xuống</string>
     <string name="dl_channel_desc">Tiến độ tải chương và trang</string>
     <string name="dl_notification_downloading">Đang tải xuống</string>
@@ -117,25 +103,15 @@
     <string name="dl_status_waiting_network">Đang chờ mạng</string>
     <string name="dl_status_waiting_network_fmt">Đang chờ mạng: %1$s</string>
     <string name="dl_book_progress_fmt">%1$d trên %2$d chương trong hàng đợi · %3$d%%</string>
-    <string name="dl_error_fmt">Lỗi cuối: %1$s</string>
 
     <!-- Settings -->
-    <string name="settings_appearance">Giao diện</string>
     <string name="settings_appearance_desc">Cách ứng dụng hiển thị khi bạn đọc</string>
-    <string name="settings_data">Đọc và dữ liệu</string>
-    <string name="settings_data_desc">Cài đặt trình đọc, dịch, tải xuống và sao lưu sẽ ở đây</string>
-    <string name="settings_nothing">Chưa có gì ở đây.</string>
 
     <!-- Finder -->
-    <string name="finder_import_title">Nhập tệp cục bộ</string>
-    <string name="finder_import_desc">EPUB, FB2, TXT hoặc PDF từ thiết bị của bạn.</string>
-    <string name="finder_import_button">Nhập sách cục bộ</string>
-    <string name="finder_imported_fmt">Đã nhập %1$s — tìm trong Đang đọc</string>
 
     <!-- Book screen -->
     <string name="book_plugin">tiện ích</string>
     <string name="book_by_author_fmt">bởi %1$s</string>
-    <string name="book_came_from_search">Tìm kiếm toàn cầu sẽ có cùng màn hình Tìm kiếm</string>
     <string name="book_title_copied">Đã sao chép tiêu đề</string>
     <string name="book_title_show_full">Hiện đầy đủ</string>
     <string name="book_title_collapse">Thu gọn</string>
@@ -143,8 +119,6 @@
     <string name="book_move_shelf_empty">Không có kệ nào.</string>
     <string name="book_move_shelf_desc">Sách đang ở “%1$s”. Chọn kệ khác — thay đổi chỉ có hiệu lực trong lần xem này.</string>
     <string name="book_moved_fmt">Đã chuyển sang %1$s</string>
-    <string name="book_stat_ongoing">Đang tiến hành</string>
-    <string name="book_stat_completed">Đã hoàn thành</string>
     <string name="book_stat_none">—</string>
     <string name="book_stat_read_fmt">đã đọc %1$s</string>
     <string name="book_stat_tts_value_fmt">TTS %1$s</string>
@@ -193,7 +167,6 @@
     <string name="book_dl_waiting_network_desc">Không có kết nối. Hàng đợi sẽ thử lại với khoảng chờ tăng dần.</string>
     <string name="book_dl_paused_desc">Hàng đợi đang tạm dừng; các chương đã xong vẫn được giữ.</string>
     <string name="book_dl_failed_desc">Một số chương thất bại. Chỉ thử lại các chương lỗi.</string>
-    <string name="tool_translator_note">Chế độ dịch toàn cầu nằm trong cài đặt chính.</string>
     <string name="book_continue_fmt">Tiếp tục · Ch. %1$d</string>
     <string name="book_start">Bắt đầu · Chương 1</string>
     <string name="book_read_again_fmt">Đọc lại · Ch. %1$d</string>
@@ -204,8 +177,6 @@
     <string name="book_library_update_failed">Không cập nhật được thư viện. Thử lại.</string>
     <string name="book_library_cleanup_failed">Đã xóa khỏi thư viện, nhưng không xóa được vài tệp đã tải.</string>
     <string name="book_library_pending">Đang cập nhật thư viện…</string>
-    <string name="book_cd_download_all">Tải tất cả</string>
-    <string name="book_download_needs_library">Thêm sách vào thư viện trước — mục tải xuống nằm ở đó</string>
     <string name="book_read_more">Đọc thêm</string>
     <string name="book_read_less">Thu gọn</string>
     <!-- Characters stays dropped; Reader Notes is a fixture section at the
@@ -214,13 +185,6 @@
     <string name="book_section_tools">Công cụ sách</string>
     <string name="tool_translator">Trình dịch riêng cho tiểu thuyết</string>
     <string name="tool_translator_desc">Dịch tiểu thuyết này mà không đổi chế độ toàn cầu</string>
-    <string name="tool_translator_mode">Chế độ</string>
-    <string name="tool_translator_std">Tiêu chuẩn</string>
-    <string name="tool_translator_std_hint">Bản gốc trước, bản dịch bên dưới</string>
-    <string name="tool_translator_full">Đầy đủ</string>
-    <string name="tool_translator_full_hint">Thay mọi đoạn bằng bản dịch</string>
-    <string name="tool_run">Chạy</string>
-    <string name="tool_translator_started">Đã bắt đầu dịch (bản thử)</string>
     <string name="tool_epub">Xuất EPUB</string>
     <string name="tool_epub_desc">Lưu sách này thành tệp EPUB để giữ</string>
     <string name="tool_epub_include_translation">Gồm các chương đã dịch</string>
@@ -252,7 +216,6 @@
     <string name="book_chapters_header_fmt">Chương (%1$d)</string>
     <string name="book_ch_search_hint">Tìm chương (số hoặc tiêu đề)…</string>
     <string name="book_ch_empty_no_match">Không có chương phù hợp</string>
-    <string name="book_cd_ch_search">Tìm chương</string>
     <string name="book_cd_ch_scrollbar">Thanh cuộn danh sách chương</string>
     <string name="book_btn_download">Tải 100</string>
     <string name="book_btn_select">Chọn</string>
@@ -270,16 +233,7 @@
     <string name="book_select_apply">Áp dụng</string>
     <string name="book_select_empty_range">Nhập một khoảng chương tồn tại</string>
     <string name="book_sel_clear">Xóa</string>
-    <string name="book_sel_translate_cd">Dịch mục đã chọn</string>
-    <string name="book_sel_translate_unconfigured_cd">Dịch mục đã chọn (chưa cấu hình)</string>
-    <string name="book_sel_read_cd">Đánh dấu mục đã chọn là đã đọc</string>
-    <string name="book_sel_unread_cd">Đánh dấu mục đã chọn là chưa đọc</string>
-    <string name="book_sel_delete_translations_cd">Xóa bản dịch đã chọn</string>
-    <string name="book_sel_download_cd">Tải các chương đã chọn</string>
-    <string name="book_sel_delete_downloads_cd">Xóa mục tải xuống đã chọn</string>
-    <string name="book_sel_download_unavailable_cd">Công cụ tải xuống không khả dụng</string>
     <string name="book_sel_delete_translations_title">Xóa bản dịch?</string>
-    <string name="book_sel_delete_translations_desc">Xóa bản dịch đã lưu của %1$d chương đã chọn?</string>
     <string name="book_sel_delete_translations_confirm">Xóa</string>
     <string name="book_sel_cancel">Hủy</string>
     <string name="book_sel_no_translations_selected">Không có bản dịch trong các chương đã chọn</string>
@@ -367,16 +321,12 @@
     <string name="lib_tap_flip">Chạm lần nữa để đảo chiều</string>
     <string name="lib_columns_fmt">Cột: %1$d</string>
     <string name="lib_list_note">Chế độ danh sách luôn dùng thẻ ngang.</string>
-    <string name="lib_card_a">A · Tiêu đề trên bìa</string>
-    <string name="lib_card_b">B · Dưới bìa</string>
-    <string name="lib_card_d">D · Tiêu đề + số liệu</string>
     <string name="lib_source_title">Nguồn</string>
     <string name="lib_source_desc">Hiện sách từ các nguồn đã chọn, hoặc tất cả.</string>
     <string name="lib_genres_title">Thể loại &amp; thẻ</string>
     <string name="lib_genres_desc">Hiện sách có bất kỳ mục nào trong số này, ở cả hai nơi cùng lúc.</string>
     <string name="lib_sort_title">Thứ tự sắp xếp</string>
     <string name="lib_sort_desc">Cách sắp xếp kệ. Chạm lại mục đã chọn để đảo chiều.</string>
-    <string name="lib_apply">Áp dụng</string>
     <string name="lib_done">Xong</string>
     <string name="lib_cancel">Hủy</string>
 
@@ -400,23 +350,12 @@
     <string name="type_manga">Manga</string>
     <string name="type_video">Video</string>
     <string name="type_audio">Âm thanh</string>
-    <string name="badge_novel">TIỂU THUYẾT</string>
-    <string name="badge_manga">MANGA</string>
-    <string name="badge_video">VIDEO</string>
 
     <!-- Card progress wording -->
-    <string name="card_ch_of_fmt">Ch. %1$d trên %2$d</string>
-    <string name="card_left_fmt">còn %1$d</string>
     <string name="card_slash_fmt">%1$d / %2$d ch.</string>
     <string name="card_ratio_fmt">%1$d/%2$d</string>
     <string name="card_next_ch_fmt">Ch. %1$d</string>
     <string name="card_more_fmt">còn %1$d ch.</string>
-    <string name="card_stat_total">tổng</string>
-    <string name="card_stat_read">đã đọc</string>
-    <string name="card_stat_left">còn lại</string>
-    <string name="card_stat_total_short">tổng</string>
-    <string name="card_stat_read_short">đã đọc</string>
-    <string name="card_stat_left_short">còn</string>
 
     <!-- Shelves -->
     <string name="shelf_title">Kệ</string>
@@ -456,10 +395,8 @@
     <string name="import_from_storage">Từ bộ nhớ</string>
     <string name="import_choose">Chọn tệp EPUB, FB2, TXT hoặc PDF</string>
     <string name="import_multi">Một hoặc nhiều tệp · nằm trên thiết bị này</string>
-    <string name="import_samples">Tệp mẫu</string>
 
     <!-- Library toasts -->
-    <string name="toast_imported_fmt">Đã nhập %1$s vào Đang đọc</string>
     <string name="toast_imported_one">Đã thêm 1 sách cục bộ vào thư viện</string>
     <string name="toast_import_failed">Không nhập được các tệp đã chọn</string>
     <string name="import_err_too_large_fmt">Tệp quá lớn: %1$d MB (giới hạn %2$d MB).</string>
@@ -469,26 +406,19 @@
     <string name="import_result_mixed_fmt">%1$s, %2$s</string>
     <string name="import_err_drm">Sách này được bảo vệ bằng DRM và không thể mở.</string>
     <string name="import_err_bad_archive">Tệp bị hỏng hoặc kho lưu trữ dùng bảng mã tên tệp không được hỗ trợ.</string>
-    <string name="book_toast_hint_caps">Nhấn giữ tiêu đề để sao chép</string>
     <string name="book_ch_cd_downloaded">Đã tải</string>
     <string name="book_ch_cd_translated">Đã dịch</string>
-    <string name="book_genres_more_fmt">+%1$d</string>
-    <string name="book_genres_less">Bớt</string>
 
     <!-- Dashboard -->
     <string name="dash_today">Hôm nay</string>
-    <string name="dash_today_desc">Thời gian bạn đã đọc và nghe</string>
     <string name="dash_stat_read">đã đọc</string>
     <string name="dash_stat_listened">đã nghe</string>
-    <string name="dash_stat_today_total">Tổng hôm nay</string>
     <string name="dash_stat_vs_yesterday_fmt">%1$s so với hôm qua</string>
     <string name="dash_week_title">7 ngày qua</string>
     <string name="dash_week_avg_fmt">tb %1$s / ngày</string>
     <string name="dash_updates">Cập nhật</string>
-    <string name="dash_updates_desc">Chương mới trong sách bạn theo dõi</string>
     <string name="dash_updates_history">Xem tất cả cập nhật</string>
     <string name="dash_history">Lịch sử</string>
-    <string name="dash_history_desc">Những gì bạn đọc gần đây</string>
     <string name="dash_history_empty">Chưa có gì ở đây. Sách bạn mở sẽ xuất hiện ở đây.</string>
     <string name="dash_history_clear_all">Xóa tất cả</string>
     <string name="dash_history_delete_title">Xóa lịch sử?</string>
@@ -496,7 +426,6 @@
     <string name="dash_history_clear_title">Xóa toàn bộ lịch sử?</string>
     <string name="dash_history_clear_desc">Mọi bản ghi lịch sử bị xóa. Sách, tiến độ đọc và mục tải xuống vẫn giữ.</string>
     <string name="dash_show_history">Xem toàn bộ lịch sử</string>
-    <string name="dash_new">MỚI</string>
     <string name="dash_up_to_date">Mọi thứ đã cập nhật.</string>
     <string name="dash_open">Mở</string>
     <string name="dash_unit_h">g</string>
@@ -536,7 +465,6 @@
     <plurals name="plural_local_books">
         <item quantity="other">Đã thêm %1$d sách cục bộ vào thư viện</item>
     </plurals>
-    <string name="finder_sources_title">Nguồn</string>
     <string name="finder_sources_desc">Chọn danh mục để duyệt. Nguồn đã ghim lên trước.</string>
     <string name="finder_filter_all">Tất cả</string>
     <string name="finder_type_novel">Tiểu thuyết</string>
@@ -544,22 +472,13 @@
     <string name="finder_type_video">Video</string>
     <string name="finder_type_audio">Âm thanh</string>
     <string name="finder_source_meta_fmt">%1$s · %2$s · v%3$s</string>
-    <string name="finder_pin_cd">Ghim nguồn</string>
     <string name="finder_unpin_cd">Bỏ ghim nguồn</string>
     <string name="finder_sources_empty">Không có nguồn phù hợp các bộ lọc này.</string>
-    <string name="finder_add_title">Thêm sách</string>
-    <string name="finder_add_desc">Từ tệp trên thiết bị này hoặc bằng liên kết.</string>
-    <string name="finder_add_link">Thêm bằng liên kết</string>
-    <string name="finder_add_link_sub">Dán địa chỉ sách từ một nguồn đã cài</string>
-    <string name="finder_add_link_stub">Thêm bằng liên kết sẽ sớm có (chỉ dữ liệu mẫu)</string>
     <string name="finder_catalog_desc">Danh mục</string>
     <string name="finder_search_hint">Tìm hoặc lọc</string>
     <string name="finder_cd_filters">Bộ lọc</string>
-    <string name="finder_caption_in_library_fmt">%1$s · Trong thư viện</string>
     <string name="finder_badge_in_library">Trong thư viện</string>
     <string name="finder_chapters_short_fmt">%1$d ch.</string>
-    <string name="finder_added_fmt">Đã thêm vào thư viện: %1$s</string>
-    <string name="finder_removed_fmt">Đã xóa khỏi thư viện: %1$s</string>
     <string name="finder_no_results">Không tìm thấy gì</string>
     <string name="finder_no_more">Chỉ có vậy</string>
     <string name="finder_reset_filters">Đặt lại bộ lọc</string>
@@ -568,7 +487,6 @@
     <string name="finder_error_copy">Sao chép lỗi</string>
     <string name="finder_error_copied">Đã sao chép lỗi</string>
     <string name="finder_sheet_title">Tìm kiếm và bộ lọc</string>
-    <string name="finder_sheet_desc">Một yêu cầu: từ khóa cộng bộ lọc. Nếu tiện ích không có API lọc, bộ lọc chỉ áp dụng cho trang đã tải.</string>
     <string name="finder_sheet_desc_local">Tìm trong danh mục thư mục này và lọc theo định dạng tệp.</string>
     <string name="finder_sheet_desc_plugin">Bộ lọc do nguồn này khai báo. Chọn bộ lọc rồi Áp dụng.</string>
     <string name="finder_filters_search_hint">Một số bộ lọc có thể không áp dụng cho tìm kiếm trên nguồn này.</string>
@@ -586,9 +504,7 @@
     <string name="finder_sort_title_option">Tiêu đề</string>
     <string name="finder_sort_asc_cd">Tăng dần</string>
     <string name="finder_sort_desc_cd">Giảm dần</string>
-    <string name="finder_genres_title">Thể loại</string>
     <string name="finder_status_title">Trạng thái</string>
-    <string name="finder_ongoing_only">Chỉ đang tiến hành</string>
     <string name="finder_filter_loading">Đang tải bộ lọc…</string>
     <string name="finder_filter_empty">Nguồn này không khai báo bộ lọc nào.</string>
     <string name="finder_filter_error">Không tải được bộ lọc</string>
@@ -597,10 +513,8 @@
     <string name="finder_tag_add_fmt">Thêm: %1$s</string>
     <string name="finder_plugin_translation">Dịch</string>
     <string name="finder_plugin_from_plugin">Từ tiện ích</string>
-    <string name="finder_plugin_danger">Vùng nguy hiểm</string>
     <string name="finder_plugin_uninstall">Gỡ tiện ích</string>
     <string name="finder_presets_title">Mẫu lưu sẵn</string>
-    <string name="finder_preset_summary_fmt">%1$d bộ lọc</string>
     <string name="finder_preset_delete_cd">Xóa mẫu</string>
     <string name="finder_preset_name_hint">Tên mẫu</string>
     <string name="finder_preset_limit_fmt">Tối đa %1$d mẫu mỗi nguồn. Xóa một mẫu để lưu mẫu mới.</string>
@@ -655,23 +569,12 @@
     <string name="finder_source_readonly">Chỉ đọc: cài một tệp hoặc đặt lại từ kho để thay đổi.</string>
     <string name="finder_repo_refresh">Làm mới danh sách</string>
     <string name="finder_repo_refreshing">Đang làm mới kho…</string>
-    <string name="finder_lua_title">Nhập script Lua</string>
-    <string name="finder_lua_sub">Thêm tiện ích từ tệp .lua</string>
-    <string name="finder_installed_title_fmt">Đã cài (%1$d)</string>
-    <string name="finder_updates_available_fmt">%1$d bản cập nhật có sẵn</string>
-    <string name="finder_all_up_to_date">Mọi thứ đã cập nhật</string>
     <string name="finder_update_all">Cập nhật tất cả</string>
-    <string name="finder_loading">Đang tải…</string>
     <string name="finder_installed_empty">Chưa cài tiện ích nào.</string>
-    <string name="finder_available_title_fmt">Có sẵn (%1$d)</string>
-    <string name="finder_available_desc">Tiện ích từ kho</string>
     <string name="finder_available_empty">Mọi thứ trong kho đã được cài.</string>
     <string name="finder_version_update_fmt">v%1$s → v%2$s</string>
     <string name="finder_update">Cập nhật</string>
     <string name="finder_install">Cài</string>
-    <string name="finder_tab_browse">Duyệt</string>
-    <string name="finder_tab_extensions">Tiện ích mở rộng</string>
-    <string name="finder_tab_extensions_updates_fmt">Tiện ích mở rộng · %1$d</string>
     <string name="finder_gs_entry">Tìm trên mọi nguồn</string>
     <string name="finder_gs_title">Tìm kiếm</string>
     <string name="finder_gs_desc">Tất cả nguồn đã cài cùng lúc</string>
@@ -707,7 +610,6 @@
     <string name="finder_action_restart_sub">Bỏ bản đã tải và chạy lại</string>
     <string name="finder_action_uninstall_sub">Gỡ khỏi thiết bị này</string>
     <string name="finder_add_extension">Thêm tiện ích mở rộng</string>
-    <string name="finder_add_extension_sub">Thêm tiện ích cục bộ từ tệp</string>
     <string name="finder_big_add_url">Thêm bằng URL</string>
     <string name="finder_big_import">Nhập sách cục bộ</string>
     <string name="finder_btn_language">Ngôn ngữ</string>
@@ -718,7 +620,6 @@
     <string name="finder_bulk_title_fmt">Gỡ %1$d tiện ích?</string>
     <string name="finder_cd_cancel_selection">Hủy chọn</string>
     <string name="finder_cd_more">Thêm hành động</string>
-    <string name="finder_cd_source_settings">Cài đặt nguồn</string>
     <string name="finder_cd_plugin_translation">Dịch của tiện ích</string>
     <string name="finder_ext_no_match">Không có tiện ích mở rộng phù hợp các bộ lọc này.</string>
     <string name="finder_ext_query_hint">Tìm tiện ích mở rộng</string>
@@ -728,9 +629,6 @@
     <string name="finder_ext_status_disabled">Đã tắt</string>
     <string name="finder_ext_status_enabled">Đang bật</string>
     <string name="finder_ext_status_updates">Có bản cập nhật</string>
-    <string name="finder_extensions_desc">Tiện ích Lua mang danh mục nguồn vào Tìm kiếm. Các nguồn tích hợp vẫn tách riêng.</string>
-    <string name="finder_info_fmt">Đã cài %1$d</string>
-    <string name="finder_info_updates_fmt">Đã cài %1$d · %2$d bản cập nhật có sẵn</string>
     <string name="finder_installed_label">Đã cài</string>
     <string name="finder_local_add_folder">Thêm thư mục</string>
     <string name="finder_local_books_title">Sách cục bộ</string>
@@ -748,11 +646,8 @@
     <string name="finder_local_not_imported">Chưa có trong thư viện</string>
     <string name="finder_local_importing">Đang nhập…</string>
     <string name="finder_local_import_failed">Không nhập được tệp này</string>
-    <string name="finder_local_import_failed_fmt">Không nhập được: %1$s</string>
     <string name="finder_local_import_failed_count_fmt">Thất bại: %1$d</string>
     <string name="finder_local_import_done_fmt">Đã nhập: %1$d</string>
-    <string name="finder_local_import_open">Mở tệp</string>
-    <string name="finder_local_open">Mở</string>
     <string name="finder_local_pages_short_fmt">%1$d trang</string>
     <string name="finder_local_catalog_empty">Không có tệp cục bộ</string>
     <string name="finder_local_catalog_empty_desc">Thêm thư mục chứa tệp EPUB, FB2, TXT hoặc CBZ, hoặc kiểm tra xem các thư mục của bạn còn quyền truy cập không.</string>
@@ -769,6 +664,20 @@
     <string name="finder_pin_failed">Không lưu được ghim. Thử lại.</string>
     <string name="finder_plugin_base_url">URL gốc</string>
     <string name="finder_plugin_base_url_hint">Đổi khi trang chuyển sang địa chỉ mới. Địa chỉ API theo đó trừ khi tiện ích tự đặt.</string>
+    <string name="finder_plugin_download_delay">Độ trễ tải xuống</string>
+    <string name="finder_plugin_download_delay_custom">Độ trễ tùy chỉnh</string>
+    <string name="finder_plugin_delay_same_as_global_fmt">Như toàn cục — %1$s</string>
+    <string name="st_percent_fmt">%1$d%%</string>
+    <string name="st_network_jitter">Độ lệch trễ (jitter)</string>
+    <string name="st_network_jitter_desc" formatted="false">Thêm tối đa 50% biến thiên ngẫu nhiên vào độ trễ tải xuống và trang. 0% sẽ tắt.</string>
+    <string name="finder_plugin_jitter">Độ lệch trễ tải xuống</string>
+    <string name="finder_plugin_jitter_custom">Độ lệch tùy chỉnh</string>
+    <string name="finder_plugin_jitter_same_as_global_fmt">Như toàn cục — %1$s</string>
+    <string name="finder_plugin_jitter_hint">Chỉ áp dụng cho độ trễ tải xuống của tiện ích này. Độ trễ mở chương luôn chính xác.</string>
+    <string name="finder_plugin_download_delay_hint">Giữa các chương khi tải xuống. Trang truyện và hình ảnh vẫn dùng độ trễ trang toàn cục. Độ trễ này cộng thêm vào độ trễ riêng của tiện ích (ví dụ độ trễ chương của WTR-Lab).</string>
+    <string name="finder_plugin_chapter_open_delay">Độ trễ mở chương</string>
+    <string name="finder_plugin_chapter_open_delay_slider">Độ trễ trước khi tải</string>
+    <string name="finder_plugin_chapter_open_delay_hint">Tạm dừng trước khi tải chương qua mạng. Chương trong bộ nhớ đệm và đã tải không chờ.</string>
     <string name="finder_action_failed_fmt">Không hoàn tất được: %1$s</string>
     <string name="finder_plugin_saved">Đã lưu cài đặt tiện ích</string>
     <string name="finder_plugin_restarted_fmt">%1$s đã được khởi động lại</string>
@@ -787,7 +696,6 @@
     <string name="finder_sheet_sort_title">Sắp xếp</string>
     <string name="finder_sheet_type_desc">Chỉ hiện các loại nội dung này. Không chọn gì = tất cả.</string>
     <string name="finder_sheet_type_title">Loại nội dung</string>
-    <string name="finder_source_management">Quản lý nguồn</string>
     <string name="finder_source_row_fmt">%1$s · %2$d trong thư viện · %3$s</string>
     <string name="finder_source_sort_language">Ngôn ngữ</string>
     <string name="finder_source_sort_library">Số sách trong thư viện</string>
@@ -840,25 +748,6 @@
     <string name="st_reader">Trình đọc</string>
     <string name="st_reader_header_desc">Kiểu chữ, bố cục và chủ đề</string>
     <string name="st_reader_summary_fmt">%1$d sp · %2$d%%</string>
-    <string name="st_reader_typography">Kiểu chữ</string>
-    <string name="st_reader_font">Họ phông</string>
-    <string name="st_reader_font_serif">Serif</string>
-    <string name="st_reader_font_sans">Sans</string>
-    <string name="st_reader_font_system">Hệ thống</string>
-    <string name="st_reader_font_size">Cỡ chữ</string>
-    <string name="st_reader_line_height">Giãn dòng</string>
-    <string name="st_reader_paragraph_spacing">Khoảng cách đoạn</string>
-    <string name="st_reader_layout">Bố cục</string>
-    <string name="st_reader_margins">Lề trang</string>
-    <string name="st_reader_align">Căn văn bản</string>
-    <string name="st_reader_align_left">Trái</string>
-    <string name="st_reader_align_justify">Căn đều</string>
-    <string name="st_reader_theme">Chủ đề trình đọc</string>
-    <string name="st_reader_theme_section">Chủ đề</string>
-    <string name="st_reader_theme_system">Hệ thống</string>
-    <string name="st_reader_theme_light">Sáng</string>
-    <string name="st_reader_theme_sepia">Nâu vàng</string>
-    <string name="st_reader_theme_dark">Tối</string>
     <string name="st_translation">Dịch toàn cầu</string>
     <string name="st_translation_enable">Bật dịch</string>
     <string name="st_translation_header_desc">Nhà cung cấp, lời nhắc và cặp ngôn ngữ</string>
@@ -868,7 +757,7 @@
     <string name="st_regex_header_desc">Thay thế thuật ngữ và dọn văn bản</string>
     <string name="st_regex_summary_fmt">%1$d trên %2$d quy tắc đang bật</string>
     <string name="st_network">Mạng</string>
-    <string name="st_network_header_desc">Yêu cầu, độ trễ và tác vụ nền</string>
+    <string name="st_network_header_desc">Yêu cầu và tác vụ nền</string>
     <string name="st_network_summary_on">Vượt Cloudflare đang bật</string>
     <string name="st_network_summary_off">Vượt Cloudflare đang tắt</string>
     <string name="db_error_title">Cơ sở dữ liệu không tương thích</string>
@@ -888,20 +777,36 @@
     <string name="st_save">Lưu</string>
     <string name="st_apply">Áp dụng</string>
     <string name="st_delete">Xóa</string>
-    <string name="st_clear">Xóa</string>
     <string name="st_copied">Đã sao chép vào bộ nhớ tạm</string>
     <string name="st_on">Bật</string>
     <string name="st_off">Tắt</string>
     <string name="st_status_ok">OK</string>
     <string name="st_status_fix">Sửa</string>
     <string name="st_status_unavailable">K.Á.</string>
-    <string name="st_seconds_fmt">%1$.1f giây</string>
     <string name="st_ms_fmt">%1$d ms</string>
     <string name="st_language">Ngôn ngữ</string>
     <string name="st_language_desc">Ngôn ngữ giao diện ứng dụng</string>
     <string name="st_language_app">Ngôn ngữ ứng dụng</string>
     <string name="st_language_sheet_desc">Chọn một ngôn ngữ hoặc theo hệ thống.</string>
     <string name="st_language_system">Mặc định hệ thống</string>
+    <string name="st_app_font">Phông ứng dụng</string>
+    <string name="st_app_font_desc">Phông cho giao diện ứng dụng và trình phát video. Áp dụng ngay.</string>
+    <string name="st_app_font_default">Mặc định (Noto Sans)</string>
+    <string name="st_app_font_custom_unavailable">Tệp không khả dụng</string>
+    <string name="st_app_font_family">Phông chữ</string>
+    <string name="st_app_font_serif">Serif</string>
+    <string name="st_app_font_sans">Sans</string>
+    <string name="st_app_font_mono">Mono</string>
+    <string name="st_app_font_custom">Phông tùy chỉnh</string>
+    <string name="st_app_font_custom_active">Dùng thay cho phông có sẵn</string>
+    <string name="st_app_font_custom_remove">Xóa phông tùy chỉnh</string>
+    <string name="st_app_font_custom_none">Chưa chọn</string>
+    <string name="st_app_font_import_failed">Không nhập được phông này. Chọn tệp TTF, OTF hoặc ZIP</string>
+    <string name="st_app_font_search">Tìm phông chữ</string>
+    <string name="st_app_font_search_empty">Không tìm thấy phông chữ</string>
+    <string name="st_app_font_archive_title">Chọn phông từ tệp nén</string>
+    <string name="st_app_font_archive_desc">Tệp nén có nhiều phông. Chọn phông muốn dùng.</string>
+    <string name="st_app_font_archive_cancel">Hủy</string>
     <string name="st_theme">Chủ đề</string>
     <string name="st_scale">Tỉ lệ</string>
     <string name="st_scale_desc" formatted="false">Cỡ chữ và giao diện từ 50% đến 150%, theo bước 5%. 100% theo cỡ hệ thống.</string>
@@ -916,8 +821,6 @@
     <string name="st_library_layout_desc">Sách dạng lưới bìa hoặc dạng danh sách.</string>
     <string name="st_library_columns">Cột</string>
     <string name="st_library_columns_desc">Từ 2 đến 6</string>
-    <string name="st_library_strip">Kiểu thẻ</string>
-    <string name="st_library_strip_desc">Cách thẻ sách hiển thị tiêu đề, nguồn và số liệu</string>
     <string name="st_library_chapters">Chương</string>
     <string name="st_library_chapters_desc">Thứ tự mặc định của danh sách chương</string>
     <string name="st_library_chapter_order">Thứ tự chương</string>
@@ -981,8 +884,6 @@
     <string name="st_interval_24h">1 ngày</string>
     <string name="st_interval_72h">3 ngày</string>
     <string name="st_interval_week">1 tuần</string>
-    <string name="st_tr_mode">Chế độ dịch</string>
-    <string name="st_tr_mode_desc">Một cặp cho mọi tiểu thuyết, hoặc mỗi tiểu thuyết một cặp</string>
     <string name="st_tr_global_title">Dịch toàn cầu</string>
     <string name="st_tr_global_desc">Dùng cho mọi tiểu thuyết trừ khi bị ghi đè cho một tiểu thuyết (trang sách) hoặc cho một tiện ích (cài đặt tiện ích).</string>
     <string name="st_tr_global_switch">Bật dịch</string>
@@ -992,8 +893,6 @@
     <string name="st_tr_source">Ngôn ngữ nguồn</string>
     <string name="st_tr_target">Ngôn ngữ đích</string>
     <string name="st_tr_not_set">Chưa đặt</string>
-    <string name="st_tr_pair_desc">Chọn một ngôn ngữ.</string>
-    <string name="st_tr_levels_hint">Dịch bật khi tiểu thuyết, tiện ích của nó hoặc công tắc toàn cầu yêu cầu. Cặp ngôn ngữ lấy từ tiểu thuyết trước, rồi đến tiện ích, rồi đến đây.</string>
     <string name="st_tr_provider">Dịch vụ dịch</string>
     <string name="st_tr_service_header_desc">Khóa, mô hình, câu lệnh và giới hạn</string>
     <string name="st_tr_provider_choose">Chọn dịch vụ</string>
@@ -1115,12 +1014,9 @@
     <string name="st_tr_display">Dịch khi đọc</string>
     <string name="st_tr_display_desc">Hiện bản dịch cùng bản gốc và chọn văn bản nào đứng trước</string>
     <string name="st_glossary">Bảng thuật ngữ</string>
-    <string name="st_tr_parallel">Hiện bản dịch và bản gốc cùng nhau</string>
     <string name="st_tr_parallel_desc">Mỗi đoạn xuất hiện hai lần, bản này dưới bản kia</string>
     <string name="st_tr_parallel_title">Dịch song song</string>
     <string name="st_tr_parallel_hint">Toàn cầu cho mọi sách · áp dụng ngay</string>
-    <string name="st_tr_parallel_order">Văn bản nào đứng trước</string>
-    <string name="st_tr_parallel_order_desc">Ở chế độ song song mỗi đoạn xuất hiện hai lần; mục này chọn bản hiển thị trước.</string>
     <string name="st_tr_order_translation">Bản dịch trước</string>
     <string name="st_tr_order_original">Bản gốc trước</string>
     <string name="st_tr_plugins">Dịch theo tiện ích</string>
@@ -1146,12 +1042,10 @@
     <string name="st_pt_summary_fmt">%1$s → %2$s · %3$s</string>
     <string name="st_pt_sheet_desc">Cài đặt dịch của nguồn này.</string>
     <string name="st_pt_enable">Dịch nguồn này</string>
-    <string name="st_tr_novel_enable">Dịch sách này</string>
     <string name="st_tr_novel_sheet_desc">Cài đặt dịch cho sách này.</string>
     <string name="st_pt_inherit_fmt">Toàn cầu — %1$s</string>
     <string name="st_pt_pair">Cặp ngôn ngữ</string>
     <string name="st_pt_pair_fmt">%1$s → %2$s</string>
-    <string name="st_pt_swap">Đổi ngôn ngữ</string>
     <string name="st_pt_pair_same">Ngôn ngữ nguồn và đích phải khác nhau</string>
     <string name="st_pt_global_pair_fmt">Cặp hiện tại: %1$s → %2$s</string>
     <string name="st_pt_scope">Phạm vi</string>
@@ -1230,9 +1124,8 @@
     <string name="st_net_local_network_denied">Quyền truy cập bị từ chối. Kho LAN, dịch và video sẽ thất bại cho đến khi bạn cho phép.</string>
     <string name="st_net_local_network_repo_required">Cần quyền truy cập mạng cục bộ cho địa chỉ kho này. Hãy cho phép trong Cài đặt → Mạng.</string>
     <string name="st_network_delays">Độ trễ</string>
-    <string name="st_network_delays_desc">Lịch sự với nguồn để tránh bị chặn</string>
-    <string name="st_network_download_delay">Độ trễ tải xuống</string>
-    <string name="st_network_download_delay_desc">Giữa các lần tải chương, để tránh bị giới hạn tốc độ</string>
+    <string name="st_network_download_delay">Độ trễ giữa các chương</string>
+    <string name="st_network_download_delay_desc">Giữa các yêu cầu chương, để tránh bị chặn</string>
     <string name="st_network_background">Tác vụ nền</string>
     <string name="st_network_battery">Tắt tối ưu pin</string>
     <string name="st_network_battery_desc">Cần để tải chương khi màn hình tắt. Một số điện thoại (MIUI/HyperOS) chặn mạng trong nền.</string>
@@ -1289,7 +1182,6 @@
     <string name="backup_channel_desc">Tiến độ sao lưu và hợp nhất thư viện</string>
     <string name="backup_notification_backup_title">Đang sao lưu thư viện</string>
     <string name="backup_notification_restore_title">Đang hợp nhất bản sao lưu</string>
-    <string name="backup_notification_starting">Đang bắt đầu…</string>
     <string name="backup_notification_result_fmt">Sách: %1$d (thư viện: %2$d), tệp: %3$d, tiện ích: %4$d</string>
     <string name="backup_notification_result_same_fmt">Sách: %1$d, tệp: %2$d, tiện ích: %3$d</string>
     <string name="backup_notification_auto_done_fmt">Tự động sao lưu xong; đã xóa bản cũ: %1$d</string>
@@ -1363,106 +1255,13 @@
     <string name="st_support_logs_failed">Không xuất được nhật ký</string>
 
     <!-- Reader -->
-    <string name="rd_chapter_fmt">Chương %1$d / %2$d</string>
-    <string name="rd_gap_next_fmt">Tiếp: %1$s</string>
-    <string name="rd_gap_loading">Đang tải chương tiếp theo…</string>
-    <string name="rd_all_read">Bạn đã đọc xong cuốn sách này</string>
-    <string name="rd_start_over">Bắt đầu lại</string>
-    <string name="rd_tts">TTS</string>
-    <string name="rd_mode">Chế độ đọc</string>
-    <string name="rd_mode_feed">Feed</string>
-    <string name="rd_mode_paged">Trang</string>
-    <string name="rd_menu_opens_with">Mở menu bằng</string>
-    <string name="rd_tap_one">1 lần chạm</string>
-    <string name="rd_tap_two">2 lần chạm</string>
-    <string name="rd_percent_fmt">%1$d%%</string>
-    <string name="rd_manga_page_fmt">Trang %1$d / %2$d</string>
-    <string name="rd_manga_settings">Cài đặt manga</string>
-    <string name="rd_manga">Manga</string>
-    <string name="rd_manga_settings_desc">Chế độ đọc, hướng và hiển thị ảnh</string>
-    <string name="rd_manga_last_chapter">Chương cuối</string>
-    <string name="rd_manga_end_of_chapter">Hết chương</string>
-    <string name="rd_manga_next_chapter">Chương tiếp theo</string>
-    <string name="rd_manga_prev_chapter">Chương trước</string>
-    <string name="rd_style">Kiểu</string>
     <string name="rd_translation">Dịch</string>
-    <string name="rd_prev_chapter">Chương trước</string>
-    <string name="rd_next_chapter">Chương tiếp theo</string>
-    <string name="rd_open_web">Mở chương trong trình duyệt</string>
-    <string name="rd_keep_screen_on">Giữ màn hình bật</string>
-    <string name="rd_fullscreen">Toàn màn hình</string>
-    <string name="rd_selectable_text">Văn bản chọn được</string>
-    <string name="rd_single_tap">Một lần chạm</string>
-    <string name="rd_autoscroll">Tự động cuộn</string>
-    <string name="rd_autoscroll_speed">Tốc độ tự động cuộn</string>
-    <string name="rd_autoscroll_speed_value">%1$d dp/s</string>
-    <string name="rd_autoscroll_feed_only">Chỉ có trong chế độ Feed</string>
-    <string name="rd_autoscroll_end">Tự động cuộn đã dừng ở cuối</string>
-    <string name="rd_reading">Đang đọc</string>
-    <string name="rd_fullscreen_desc">Ẩn thanh hệ thống khi menu đóng</string>
-    <string name="rd_selectable_text_desc">Nhấn giữ để chọn và sao chép văn bản</string>
-    <string name="rd_loading">Đang tải…</string>
-    <string name="rd_chapter_error">Không tải được chương này</string>
-    <string name="rd_retry">Thử lại</string>
-    <string name="rd_reset_style">Đặt lại kiểu</string>
-    <string name="rd_reset_confirm_title">Đặt lại kiểu?</string>
-    <string name="rd_reset_confirm_desc">Mọi cài đặt trình đọc sẽ trở về mặc định.</string>
-    <string name="rd_manual_highlight">Tô sáng thủ công</string>
-    <string name="rd_highlight_color">Màu tô sáng</string>
-    <string name="rd_tts_later">Đi kèm văn bản thành tiếng</string>
-    <string name="rd_tts_settings">Cài đặt văn bản thành tiếng</string>
-    <string name="rd_tts_settings_desc">Giọng đọc, bộ máy, tốc độ và cao độ. Thay đổi áp dụng cho câu được đọc tiếp theo.</string>
-    <string name="rd_tts_voice">Giọng đọc</string>
-    <string name="rd_tts_end_of_book">Hết sách.</string>
-    <string name="tts_notifications_off">Thông báo đang tắt: đọc thành tiếng vẫn tiếp tục trong ứng dụng, nhưng các nút điều khiển bị ẩn.</string>
     <string name="rd_translation_level_fmt">Mức dịch: %1$s</string>
-    <string name="rd_translation_on">Dịch đang bật</string>
-    <string name="rd_translation_loading">Đang dịch…</string>
-    <string name="rd_translation_failed">Dịch thất bại</string>
     <string name="rd_level_novel">Tiểu thuyết này</string>
     <string name="rd_level_plugin">Tiện ích</string>
     <string name="rd_level_global">Toàn cầu</string>
     <string name="rd_level_none">Tắt</string>
-    <string name="rd_text_color">Màu chữ</string>
-    <string name="rd_background">Nền</string>
-    <string name="rd_custom_background">Nền tùy chỉnh</string>
-    <string name="rd_custom_background_active">Dùng thay cho màu đã chọn</string>
-    <string name="rd_custom_background_remove">Xóa nền tùy chỉnh</string>
-    <string name="rd_background_import_failed">Không nhập được ảnh này</string>
-    <string name="rd_color_auto">Tự động</string>
-    <string name="rd_letter_spacing">Khoảng cách chữ</string>
-    <string name="rd_paragraph_indent">Thụt đầu đoạn</string>
-    <string name="rd_first_letter">Chữ cái đầu đậm</string>
-    <string name="rd_split_sentences">Tách câu</string>
-    <string name="rd_bold">Đậm</string>
-    <string name="rd_italic">Nghiêng</string>
-    <string name="rd_underline">Gạch chân</string>
-    <string name="rd_shadow">Đổ bóng</string>
-    <string name="rd_justify">Căn đều</string>
-    <string name="rd_hyphenation">Ngắt từ</string>
-    <string name="rd_font_serif">Serif</string>
-    <string name="rd_font_sans">Sans</string>
-    <string name="rd_font_mono">Mono</string>
-    <string name="rd_margin_start">Lề trái</string>
-    <string name="rd_margin_end">Lề phải</string>
-    <string name="rd_margin_top">Lề trên</string>
-    <string name="rd_margin_bottom">Lề dưới</string>
-    <string name="rd_font">Phông chữ</string>
-    <string name="rd_custom_font">Phông tùy chỉnh</string>
-    <string name="rd_custom_font_active">Dùng thay cho phông có sẵn</string>
-    <string name="rd_custom_font_remove">Xóa phông tùy chỉnh</string>
-    <string name="rd_font_import_failed">Không nhập được phông này. Chọn tệp TTF hoặc OTF</string>
-    <string name="rd_custom_asset_none">Chưa chọn</string>
-    <string name="rd_font_size">Cỡ chữ</string>
-    <string name="rd_line_spacing">Giãn dòng</string>
-    <string name="rd_paragraph_spacing">Khoảng cách đoạn</string>
-    <string name="rd_typography">Kiểu chữ</string>
-    <string name="rd_layout">Bố cục</string>
-    <string name="rd_colors">Màu sắc</string>
-    <string name="rd_style_desc">Phông, giãn cách, lề và màu chữ</string>
-    <string name="rd_more_desc">Chế độ đọc, điều khiển, tô sáng và công cụ</string>
     <string name="rd_translation_desc">Bản dịch cho tiểu thuyết này</string>
-    <string name="rd_selection_search">Tìm trên web</string>
 
     <string name="finder_local_manage">Quản lý thư mục cục bộ</string>
     <!-- WebView -->
@@ -1536,15 +1335,11 @@
     <string name="migration_sheet_title">Chuyển sang nguồn khác</string>
     <string name="migration_sheet_desc">Tìm trên nguồn mới, kiểm tra mức khớp chương, rồi chuyển. Không có gì bị xóa trừ khi bạn yêu cầu.</string>
     <string name="migration_old_book_fmt">Sách nguồn: %1$s</string>
-    <string name="migration_unknown_source_fmt">Nguồn không xác định (%1$s)</string>
-    <string name="migration_source_line_fmt">Nguồn: %1$s</string>
     <string name="migration_not_in_library">Sách này không có trong thư viện</string>
     <string name="migration_unknown_error">Lỗi không xác định</string>
     <string name="migration_loading">Đang tải…</string>
     <string name="migration_loading_sources">Đang tải nguồn đích…</string>
     <string name="migration_loading_target">Đang tải chương đích…</string>
-    <string name="migration_target_sources">Nguồn đích</string>
-    <string name="migration_all_sources">Tất cả nguồn</string>
     <string name="migration_search_query">Tiêu đề sách trên nguồn mới</string>
     <string name="migration_search_action">Tìm</string>
     <string name="migration_search_progress_fmt">%1$d/%2$d</string>
@@ -1576,7 +1371,6 @@
     <string name="migration_tab_single">Đơn lẻ</string>
     <string name="migration_tab_mass">Hàng loạt</string>
     <string name="migration_tab_history">Lịch sử</string>
-    <string name="migration_pick_book">Chọn sách từ thư viện</string>
     <string name="migration_change_target">Chọn kết quả khác</string>
     <string name="migration_change_book">Đổi sách</string>
     <string name="migration_filter_books">Lọc sách trong thư viện</string>
@@ -1585,7 +1379,6 @@
     <string name="migration_no_sources">Chưa cài nguồn đích. Hãy thêm tiện ích mở rộng trong Tìm kiếm trước.</string>
     <string name="migration_select_books">Sách cần chuyển</string>
     <string name="migration_results_title">Kết quả tìm kiếm</string>
-    <string name="migration_mass_match_fmt">%1$s · %2$s · %3$d trên %4$d chương</string>
     <string name="migration_mass_not_found">Không tìm thấy sách đích</string>
     <plurals name="migration_bulk_action">
         <item quantity="other">Chuyển %1$d sách</item>
@@ -1604,10 +1397,6 @@
     <string name="migration_status_failed">Thất bại</string>
     <string name="migration_status_cancelled">Đã hủy</string>
     <string name="migration_status_unknown">Không rõ</string>
-    <string name="migration_source_book_title">Sách nguồn</string>
-    <string name="migration_source_book_desc">Bản trong thư viện mà bạn đang chuyển.</string>
-    <string name="migration_pick_book_desc">Tìm trong thư viện, rồi chạm vào sách cần chuyển.</string>
-    <string name="migration_target_sources_desc">Chỉ các nguồn bạn đang bật mới được tìm.</string>
     <string name="migration_source_meta_fmt">%1$s · %2$d trong thư viện</string>
     <string name="migration_filter_action_fmt">Nguồn · %1$d/%2$d</string>
     <string name="migration_filter_title">Tùy chọn chuyển đổi</string>
@@ -1641,9 +1430,7 @@
     <string name="migration_selected_short_fmt">Đã chọn %1$d</string>
     <string name="migration_select_all">Chọn tất cả</string>
     <string name="migration_clear_all">Xóa tất cả</string>
-    <string name="migration_source_meta_unknown_fmt">%1$s · Chương: —</string>
     <string name="migration_meta_join_fmt">%1$s · %2$s</string>
-    <string name="migration_library_title">Trong thư viện của bạn</string>
     <plurals name="migration_library_count">
         <item quantity="other">%1$d sách</item>
     </plurals>
@@ -1653,9 +1440,7 @@
     <string name="migration_history_title">Lịch sử chuyển đổi</string>
     <string name="migration_history_empty_desc">Chạy một lần chuyển đổi và nó sẽ hiện ở đây.</string>
     <string name="migration_unmatched_title">Không khớp</string>
-    <string name="migration_results_desc">Kiểm tra mức khớp chương trước khi bắt đầu.</string>
     <string name="migration_target_desc">Bản sẽ thay thế bản cũ.</string>
-    <string name="migration_options_desc">Chọn những gì đi cùng sách.</string>
     <string name="migration_option_progress_desc">Nơi bạn dừng đọc.</string>
     <string name="migration_option_body_desc">Văn bản chương đã tải.</string>
     <string name="migration_option_translations_desc">Bản dịch chương đã lưu.</string>
@@ -1686,14 +1471,7 @@
     <string name="video_variant_checking">Đang kiểm tra…</string>
     <string name="video_variant_fallback">Biến thể %1$d</string>
     <string name="video_subtitle_track">Bản phụ đề</string>
-    <string name="video_episodes">Tập</string>
-    <string name="video_episodes_desc_fmt">%1$s · %2$d tập</string>
-    <string name="video_episode_fmt">Tập %1$d</string>
-    <string name="video_episode_current">Hiện tại</string>
-    <string name="video_episode_watched">Đã xem</string>
-    <string name="video_playback">Phát</string>
     <string name="video_speed">Tốc độ</string>
-    <string name="video_current_fmt">Hiện tại: %1$s</string>
     <string name="video_quality">Chất lượng</string>
     <string name="video_voiceover">Lồng tiếng</string>
     <string name="video_audio">Bản âm thanh</string>
@@ -1701,12 +1479,10 @@
     <string name="video_subtitles">Phụ đề</string>
     <string name="video_subtitles_off">Tắt</string>
     <string name="video_subtitles_none">Luồng này không có phụ đề.</string>
-    <string name="video_screen">Màn hình</string>
     <string name="video_keep_screen">Giữ màn hình bật khi phát</string>
     <string name="video_keep_screen_desc">Chỉ khi video đang phát</string>
     <string name="video_auto_next">Tự phát tập tiếp theo</string>
     <string name="video_auto_next_desc">Tiếp tục khi tập này kết thúc</string>
-    <string name="video_gestures">Cử chỉ</string>
     <string name="video_gesture_double_tap">Chạm hai lần để tua</string>
     <string name="video_gesture_vertical_swipe">Vuốt để đổi độ sáng và âm lượng</string>
     <string name="video_gesture_long_press">Giữ để phát 2x</string>
@@ -1719,7 +1495,6 @@
     <string name="video_seconds_value">%1$s giây</string>
     <string name="video_gesture_sensitivity">Độ nhạy kéo</string>
     <string name="video_gesture_sensitivity_desc">Thấp hơn thì tua sớm hơn</string>
-    <string name="video_quality_choose">Chọn chất lượng</string>
     <string name="video_quality_choose_desc">Dùng cho mọi tập của sách này. Bạn có thể đổi sau trong cài đặt trình phát.</string>
     <string name="video_source_fmt">Nguồn %1$d</string>
     <string name="video_track_fmt">Bản %1$d</string>
@@ -1769,7 +1544,6 @@
     <string name="book_source_open_page">Mở trang nguồn</string>
     <string name="book_source_login_webview">Đăng nhập (WebView)</string>
     <string name="book_source_login_desc">Chương VIP và cookie</string>
-    <string name="book_source_page_desc">Mở trang nguồn trong trình duyệt tích hợp</string>
     <string name="book_download_panel_desc">Các chương tiếp theo từ vị trí của bạn</string>
     <string name="book_download_next_desc">Từ vị trí hiện tại của bạn</string>
     <string name="book_download_all_unread_desc">Mọi chương chưa đọc</string>
@@ -1777,8 +1551,6 @@
     <string name="book_tool_source">Nguồn</string>
     <string name="book_tools_scope">Chỉ tác phẩm này</string>
     <string name="book_tool_epub_no_chapters">Không có chương đã tải</string>
-    <string name="rd_book_not_found">Không tìm thấy sách</string>
-    <string name="rd_no_chapters">Không có chương</string>
     <string name="updates_remaining_hm_fmt">%1$d giờ %2$d phút</string>
     <string name="updates_remaining_m_fmt">%1$d phút</string>
     <string name="dash_load_error">Không tải được dữ liệu bảng điều khiển</string>
@@ -1841,8 +1613,6 @@
     <string name="st_manga_ahead_desc">How many pages after the visible one are prepared in advance</string>
     <string name="st_manga_ahead_safe">Trên 4 GB, 2–5 trang; trên 8 GB, tối đa 10.</string>
     <string name="st_manga_not_supported">Manga translation needs a device with at least 4 GB of RAM</string>
-    <string name="st_manga_clear">Clear manga translations</string>
-    <string name="st_manga_clear_value">%1$d MB</string>
     <string name="tool_translator_manga">Manga translator</string>
     <string name="tool_translator_desc_manga">Language, provider and lettering for this title</string>
     <string name="st_manga_ocr_models">OCR models</string>
@@ -1854,7 +1624,6 @@
     <string name="st_manga_models_progress">%1$d%%</string>
     <string name="st_manga_models_failed">Download failed. Check your connection and try again.</string>
     <string name="st_manga_models_confirm">The on-device engine needs about 70 MB of models (text erasing). They are downloaded once and stay in the app storage. Download now?</string>
-    <string name="st_manga_clear_confirm">Every lettered manga page is deleted. Pages are translated again on the next reading.</string>
     <string name="st_tr_pair_missing_toast">Translation is on for this book, but the language pair is not set. Choose both languages in the book translator.</string>
     <string name="st_manga_engine_stopped">Manga translation engine stopped: %1$s</string>
     <string name="st_manga_engine_stage_unknown">no stage recorded</string>
@@ -1890,6 +1659,8 @@
     <string name="gl_toggle_underline_desc">Chạm thuật ngữ gạch chân để mở thẻ của nó.</string>
     <string name="gl_show_original">Hiện bản gốc</string>
     <string name="gl_show_original_desc">Thêm bản gốc trong ngoặc sau thuật ngữ.</string>
+    <string name="gl_original_block">Đoạn gốc</string>
+    <string name="gl_candidates_hint">Chọn cụm từ gốc trong đoạn này hoặc nhập bên dưới</string>
     <string name="gl_original_off">Không bao giờ</string>
     <string name="gl_original_first">Lần đầu trong chương</string>
     <string name="gl_original_every">Mỗi lần</string>
@@ -2100,6 +1871,29 @@
     <string name="st_tr_logs_no_matches_desc">Thử từ khóa hoặc bộ lọc khác.</string>
     <string name="st_tr_logs_load_error_desc">Không đọc được tệp nhật ký. Hãy thử lại hoặc xóa tệp.</string>
     <string name="st_tr_logs_payload_fmt">%1$d · %2$d kt</string>
+    <string name="st_tr_logs_settings">Cài đặt nhật ký</string>
+    <string name="st_tr_logs_settings_desc">Chọn nhà cung cấp nào ghi nhật ký và giữ bao nhiêu mục gần nhất.</string>
+    <string name="st_tr_logs_limit">Số mục tối đa</string>
+    <string name="st_tr_logs_limit_desc">Dùng chung cho mọi nhà cung cấp. Giảm giới hạn sẽ cắt ngay các mục cũ.</string>
+    <string name="st_tr_logs_providers_fmt">Nhà cung cấp (%1$d/%2$d)</string>
+    <string name="st_tr_logs_disable_all">Tắt tất cả</string>
+    <string name="st_tr_logs_enable_all">Bật tất cả</string>
+    <string name="st_tr_logs_disabled_title">Đã tắt ghi nhật ký</string>
+    <string name="st_tr_logs_disabled_desc">Không ghi sự kiện mới. Mở cài đặt nhật ký để bật nhà cung cấp.</string>
+    <string name="st_tr_logs_disabled_empty_title">Đã tắt ghi nhật ký</string>
+    <string name="st_tr_logs_disabled_empty_desc">Bật ít nhất một nhà cung cấp trong cài đặt nhật ký để ghi yêu cầu.</string>
+    <string name="st_tr_logs_open_settings">Cài đặt nhật ký</string>
+    <string name="st_tr_logs_book">Sách</string>
+    <string name="st_tr_logs_books">Sách</string>
+    <string name="st_tr_logs_chapter">Chương</string>
+    <string name="st_tr_logs_chapter_number">Số chương</string>
+    <string name="st_tr_logs_page">Trang</string>
+    <string name="st_tr_logs_pages">Trang</string>
+    <string name="st_tr_logs_translated_book">Sách đã dịch</string>
+    <string name="st_tr_logs_translated_books">Sách đã dịch</string>
+    <string name="st_tr_logs_translated_status">Trạng thái đã dịch</string>
+    <string name="st_tr_logs_translated_genres">Thể loại đã dịch</string>
+    <string name="st_tr_logs_translated_chapters">Chương đã dịch</string>
     <string name="st_tr_dur_ms_fmt">%1$d ms</string>
     <string name="st_tr_dur_s_fmt">%1$s s</string>
     <string name="st_tr_log_kind_chapter">Chương</string>

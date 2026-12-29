@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,6 +69,7 @@ import dev.mirutime.app.features.reader.document.ReaderDocument
 import dev.mirutime.app.features.reader.document.ReadingAnchor
 import dev.mirutime.app.features.reader.document.mangaPages
 import dev.mirutime.app.features.reader.document.pageIndexForAnchor
+import dev.mirutime.core.reader.sameBookKey
 import dev.mirutime.core.log.MiruLog
 import dev.mirutime.feature.reader.ChapterLoadStatus
 import dev.mirutime.feature.reader.MangaFeedPage
@@ -83,6 +85,7 @@ import dev.mirutime.feature.reader.session.ReaderSessionState
 import dev.mirutime.feature.reader.session.ReaderSessionStore
 import dev.mirutime.feature.reader.session.RestorePhase
 import dev.mirutime.feature.reader.session.TtsChapterCoordinator
+import dev.mirutime.feature.reader.session.sessionBelongsToRoute
 import dev.mirutime.feature.reader.ui.ReaderAutoscrollEffect
 import dev.mirutime.feature.reader.ui.ReaderChrome
 import dev.mirutime.feature.reader.ui.ReaderFeed
@@ -95,6 +98,7 @@ import dev.mirutime.feature.reader.ui.ReaderPanelHost
 import dev.mirutime.feature.reader.ui.ReaderStylePreviewState
 import dev.mirutime.feature.reader.ui.ReaderTap
 import dev.mirutime.feature.reader.ui.SelectionActions
+import dev.mirutime.feature.reader.ui.LocalReaderSelectionBackEnabled
 import dev.mirutime.feature.reader.ui.LocalTermTapRegistry
 import dev.mirutime.feature.reader.ui.TermHit
 import dev.mirutime.feature.reader.ui.TermTapRegistry
@@ -102,6 +106,7 @@ import dev.mirutime.feature.reader.ui.readerBackClosesOverlay
 import dev.mirutime.feature.reader.ui.awaitReaderTap
 import dev.mirutime.feature.reader.ui.menuTapToggles
 import dev.mirutime.feature.reader.ui.canProcessText
+import dev.mirutime.feature.reader.ui.copySelectionText
 import dev.mirutime.feature.reader.ui.openProcessText
 import dev.mirutime.feature.reader.ui.openShareText
 import dev.mirutime.feature.reader.ui.openWebSearch
@@ -136,6 +141,9 @@ fun ReaderScreen(
     // True when the composable is restored after process death: the saved
     // anchor then wins over the chapter the route was first opened on.
     reopened: Boolean = false,
+    // Fired once this open attempt actually loaded a document (never on a failed
+    // initial open or from stale state left in the app-scoped session store).
+    onSessionEntered: () -> Unit = {},
     onBack: () -> Unit,
     onOpenRegex: (String) -> Unit,
     /** Term-replacement destination prefilled with the selected text. */
@@ -241,15 +249,29 @@ fun ReaderScreen(
     // Selection actions: the reader is the only place that knows the open book,
     // so the menu handlers are bound here and handed down as one value.
     val dictionaryAvailable = remember(context) { canProcessText(context) }
-    val selectionActions = remember(context, bookUrl, onOpenTermReplace, glossaryPort, dictionaryAvailable) {
+    val glossaryEnabled = glossaryPort?.enabled == true
+    val selectionActions = remember(context, bookUrl, onOpenTermReplace, glossaryPort, glossaryEnabled, dictionaryAvailable) {
         SelectionActions(
             onSearch = { text -> openWebSearch(context, text) },
+            onShare = { text -> openShareText(context, text) },
+            onCopy = { text -> copySelectionText(context, text) },
             onReplace = onOpenTermReplace?.let { open ->
                 { text: String -> open(bookUrl, text) }
             },
-            onShare = { text -> openShareText(context, text) },
             onDictionary = if (dictionaryAvailable) {
                 { text -> openProcessText(context, text) }
+            } else {
+                null
+            },
+            onAddToGlossary = if (glossaryPort != null && glossaryEnabled) {
+                { originalBlockText, isTranslated, selectedText ->
+                    glossaryPort.onAddSelectionToGlossary(
+                        bookUrl,
+                        originalBlockText,
+                        isTranslated,
+                        selectedText,
+                    )
+                }
             } else {
                 null
             },
@@ -280,7 +302,7 @@ fun ReaderScreen(
     val mangaScrubber = remember { MangaScrubberState() }
     // Bumped by the player's Focus action; the feed/pager scrolls to the
     // spoken block even when it did not change since the last follow.
-    var ttsFocusToken by rememberSaveable { mutableStateOf(0) }
+    var ttsFocusToken by rememberSaveable { mutableIntStateOf(0) }
     var chromeVisible by rememberSaveable { mutableStateOf(false) }
     // Autoscroll is a session switch: speed is persisted in ReaderStyle, but
     // starting it is a deliberate per-chapter action.
@@ -304,7 +326,10 @@ fun ReaderScreen(
     // becomes active, this line is the only evidence why.
     var loggedAnchorDrop by remember { mutableStateOf("") }
     var loggedAnchorAccept by remember { mutableStateOf("") }
-    val onReaderAnchor: (ReadingAnchor, Int) -> Unit = { anchor, offset ->
+    val onReaderAnchor: (ReadingAnchor, Int) -> Unit = readerAnchor@{ anchor, offset ->
+        // The store is app-scoped: a callback queued from the previous book must
+        // not write its anchor into the route that opened meanwhile.
+        if (!sessionBelongsToRoute(store.state.value, bookUrl)) return@readerAnchor
         // A style preview reflows the page; persisting the reflowed anchor
         // would lose the pre-preview reading position.
         if (stylePreview.preview == null) {
@@ -353,8 +378,10 @@ fun ReaderScreen(
     // stale check compares against the previous session, not this open.
     var restoreSession by remember(bookUrl) { mutableStateOf<TtsSession?>(null) }
     var sessionCaptured by remember(bookUrl) { mutableStateOf(false) }
+    var openDispatched by remember(bookUrl, startChapterIndex, restoreSaved) { mutableStateOf(false) }
 
     LaunchedEffect(bookUrl, startChapterIndex, restoreSaved) {
+        openDispatched = false
         if (!sessionCaptured) {
             val progress = graph.positions.load(bookUrl)
             // A live controller already holds the session; restoring the
@@ -382,16 +409,24 @@ fun ReaderScreen(
             restoreSaved = restoreSaved,
             reopened = reopened,
         )
+        openDispatched = true
+    }
+
+    LaunchedEffect(openDispatched, state.documents.isNotEmpty()) {
+        if (openDispatched && state.documents.isNotEmpty() && sessionBelongsToRoute(state, bookUrl)) {
+            onSessionEntered()
+        }
     }
 
     // Original-stage cleanup rules changed: re-parse the open chapter so the
     // screen and TTS do not keep showing/speaking the old text. Translation
     // rules need no reload — the translation port recomputes on its revision.
     val rulesOriginalRevision by graph.rules.originalRevision.collectAsState()
-    var seenRulesRevision by remember(bookUrl) { mutableStateOf(rulesOriginalRevision) }
+    var seenRulesRevision by remember(bookUrl) { mutableLongStateOf(rulesOriginalRevision) }
     LaunchedEffect(rulesOriginalRevision) {
         if (rulesOriginalRevision == seenRulesRevision) return@LaunchedEffect
         seenRulesRevision = rulesOriginalRevision
+        if (!sessionBelongsToRoute(store.state.value, bookUrl)) return@LaunchedEffect
         if (ttsActive) graph.tts.stop()
         // The re-parse changes the chapter's config key, so the cached entry no
         // longer matches and stays hidden; queue the translation here or it is
@@ -403,19 +438,21 @@ fun ReaderScreen(
     // that no longer has its original blocks.
     val rulesTranslationRevision by graph.rules.revision.collectAsState()
     var seenTranslationRulesRevision by remember(bookUrl) {
-        mutableStateOf(rulesTranslationRevision)
+        mutableLongStateOf(rulesTranslationRevision)
     }
     LaunchedEffect(rulesTranslationRevision) {
         if (rulesTranslationRevision == seenTranslationRulesRevision) return@LaunchedEffect
         seenTranslationRulesRevision = rulesTranslationRevision
+        if (!sessionBelongsToRoute(state, bookUrl)) return@LaunchedEffect
         if (state.documents[state.activeChapterIndex]?.translationOnly == true) {
             store.reloadActiveChapter(allowTranslationOnly = true)
         }
     }
-    var seenGlossaryRevision by remember(bookUrl) { mutableStateOf(glossaryRevision) }
+    var seenGlossaryRevision by remember(bookUrl) { mutableLongStateOf(glossaryRevision) }
     LaunchedEffect(glossaryRevision) {
         if (glossaryRevision == seenGlossaryRevision) return@LaunchedEffect
         seenGlossaryRevision = glossaryRevision
+        if (!sessionBelongsToRoute(state, bookUrl)) return@LaunchedEffect
         if (state.documents[state.activeChapterIndex]?.translationOnly == true) {
             store.reloadActiveChapter(allowTranslationOnly = true)
         }
@@ -580,11 +617,12 @@ fun ReaderScreen(
             return@LaunchedEffect
         }
         val chapterUrl = activeChapter?.chapterUrl ?: return@LaunchedEffect
-        val bookUrl = state.book?.bookUrl.orEmpty()
+        if (!sessionBelongsToRoute(state, bookUrl)) return@LaunchedEffect
+        val routeBookUrl = bookUrl
         // Prefetch needs the next chapter's identity even before its document is loaded.
         val next = nextChapterIndex?.let { idx -> state.chapters.firstOrNull { it.index == idx } }
         graph.onMangaPageVisible(
-            bookUrl = bookUrl,
+            bookUrl = routeBookUrl,
             chapterIndex = state.activeChapterIndex,
             chapterUrl = chapterUrl,
             pageUrls = mangaPages.map { it.imageRef.orEmpty() },
@@ -614,6 +652,7 @@ fun ReaderScreen(
     }
     LaunchedEffect(ttsActive, state.activeChapterIndex) {
         if (ttsActive) {
+            if (!sessionBelongsToRoute(state, bookUrl)) return@LaunchedEffect
             store.pauseSession()
             graph.ttsSessionTracker?.start(bookUrl, state.activeChapterIndex)
         } else {
@@ -651,6 +690,7 @@ fun ReaderScreen(
         mode?.chapterTitles,
     ) {
         if (metadataConfig == null) return@LaunchedEffect
+        if (!sessionBelongsToRoute(state, bookUrl)) return@LaunchedEffect
         val title = state.book?.title.orEmpty()
         if (title.isBlank()) return@LaunchedEffect
         graph.translation.hydrateMetadata(bookUrl)
@@ -713,6 +753,7 @@ fun ReaderScreen(
         // A recreate reopens the session and briefly has no document for the
         // active index; that is not a manual chapter change.
         if (state.restorePhase != RestorePhase.Ready) return@LaunchedEffect
+        if (!sessionBelongsToRoute(state, bookUrl)) return@LaunchedEffect
         val document = state.documents[state.activeChapterIndex] ?: return@LaunchedEffect
         // The coordinator owns the hand-off; a chapter change it caused must
         // not stop the speech it is about to restart. The key re-runs when the
@@ -775,12 +816,14 @@ fun ReaderScreen(
     // a plain open.
     LaunchedEffect(mode, bookUrl, state.documents, state.activeChapterIndex, nextChapterIndex) {
         if (mode?.hasPair != true) return@LaunchedEffect
+        if (!sessionBelongsToRoute(state, bookUrl)) return@LaunchedEffect
         translationEnsureTargets(
             activeChapterIndex = state.activeChapterIndex,
             loadedChapterIndices = state.documents.keys,
             nextChapterIndex = nextChapterIndex,
         ).forEach { index ->
             val document = state.documents[index] ?: return@forEach
+            if (!sameBookKey(document.bookUrl, bookUrl)) return@forEach
             val expected = expectedConfigKeys[document.chapterUrl]
             val entry = translations[document.chapterUrl]
             // Already requested for this exact parse: don't re-hash the whole
@@ -858,6 +901,7 @@ fun ReaderScreen(
         val session = restoreSession ?: return@LaunchedEffect
         val document = activeDocument ?: return@LaunchedEffect
         if (state.restorePhase != RestorePhase.Ready) return@LaunchedEffect
+        if (!sessionBelongsToRoute(state, bookUrl)) return@LaunchedEffect
         if (state.activeChapterIndex != session.chapterIndex ||
             document.chapterUrl != session.chapterUrl
         ) {
@@ -907,6 +951,17 @@ fun ReaderScreen(
             return@LaunchedEffect
         }
         val blockId = ttsState.blockId ?: return@LaunchedEffect
+        if (state.documents.isEmpty()) return@LaunchedEffect
+        if (!sessionBelongsToRoute(state, bookUrl)) return@LaunchedEffect
+        val sessionBook = state.book?.bookUrl
+        if (sessionBook != null &&
+            ttsState.bookUrl?.let { !sameBookKey(it, sessionBook) } == true
+        ) {
+            return@LaunchedEffect
+        }
+        if (ttsState.status == TtsStatus.Paused && state.documents[state.activeChapterIndex] == null) {
+            return@LaunchedEffect
+        }
         if (state.chapters.none { it.chapterUrl == blockId.chapterUrl }) return@LaunchedEffect
         store.adoptAnchor(
             ReadingAnchor(
@@ -998,7 +1053,8 @@ fun ReaderScreen(
                 ?.mapKeys { (index, _) -> BlockId(document.chapterUrl, index) }
         }.orEmpty()
     }
-    val bookTitle = metadataEntry?.title ?: state.book?.title.orEmpty()
+    val bookTitle = metadataEntry?.title
+        ?: state.book?.takeIf { sameBookKey(it.bookUrl, bookUrl) }?.title.orEmpty()
     var notificationDenied by rememberSaveable { mutableStateOf(false) }
     // API 33+ needs a runtime grant before the ongoing playback notification is
     // visible. Playback itself stays in-app either way.
@@ -1184,15 +1240,32 @@ fun ReaderScreen(
         val tapRegistry = remember { TermTapRegistry() }
         var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
         val termHitSlopPx = with(LocalDensity.current) { 6.dp.toPx() }
-        CompositionLocalProvider(LocalTermTapRegistry provides tapRegistry) {
+        CompositionLocalProvider(
+            LocalTermTapRegistry provides tapRegistry,
+            LocalReaderSelectionBackEnabled provides (panel == null),
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .onGloballyPositioned { rootCoords = it }
-                    .pointerInput(state.mode, style.doubleTapMenu, isManga, chromeVisible, onTermTap) {
+                    .pointerInput(
+                        state.mode,
+                        style.doubleTapMenu,
+                        isManga,
+                        activeDocument == null,
+                        mangaPages.isEmpty(),
+                        chromeVisible,
+                        onTermTap,
+                    ) {
                         // With chrome shown, the full-screen content gesture layer
                         // must not steal taps from the floating bottom buttons.
-                        if (isManga || state.mode == ReaderMode.Paged || chromeVisible) return@pointerInput
+                        // Paged handles its own taps (including its empty/error box);
+                        // Manga with no loaded pages falls through to ReaderFeed
+                        // so tapping the error surface must still toggle chrome.
+                        val showingMangaPager = isManga && activeDocument != null && mangaPages.isNotEmpty()
+                        if (showingMangaPager || state.mode == ReaderMode.Paged || chromeVisible) {
+                            return@pointerInput
+                        }
                         // SelectionContainer sits inside this Box, so taps are read
                         // at the Initial pass: handled short taps consume their up
                         // before selection sees them, while long presses and drags
@@ -1273,7 +1346,7 @@ fun ReaderScreen(
                     }
                 },
                 onChapterFinished = { index ->
-                    scope.launch { store.onChapterFinished(index) }
+                    scope.launch { store.onChapterFinished(index, expectedBookUrl = bookUrl) }
                 },
                 onToggleChrome = { chromeVisible = !chromeVisible },
                 onVisiblePage = { mangaPage = it },
@@ -1844,8 +1917,11 @@ internal suspend fun reloadActiveChapterForRules(
     translation: ReaderTranslationPort,
     bookUrl: String,
 ): Boolean {
+    val before = store.state.value
+    if (!sessionBelongsToRoute(before, bookUrl)) return false
     if (!store.reloadActiveChapter()) return false
     val state = store.state.value
+    if (!sessionBelongsToRoute(state, bookUrl)) return false
     val document = state.documents[state.activeChapterIndex] ?: return true
     translation.ensureChapter(bookUrl, state.activeChapterIndex, document)
     return true

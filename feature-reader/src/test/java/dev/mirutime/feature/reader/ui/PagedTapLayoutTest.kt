@@ -21,11 +21,12 @@ class PagedTapLayoutTest {
     }
 
     @Test
-    fun `vertical layout maps top 25 percent prev middle 25 percent menu bottom 50 percent next`() {
+    fun `vertical layout splits top 25 percent prev middle 50 percent menu bottom 25 percent next`() {
         assertEquals(PagedTapAction.Prev, resolvePagedTapAction(Offset(500f, 499f), size, PagedTapLayout.Vertical))
         assertEquals(PagedTapAction.Menu, resolvePagedTapAction(Offset(500f, 500f), size, PagedTapLayout.Vertical))
-        assertEquals(PagedTapAction.Menu, resolvePagedTapAction(Offset(500f, 999f), size, PagedTapLayout.Vertical))
-        assertEquals(PagedTapAction.Next, resolvePagedTapAction(Offset(500f, 1000f), size, PagedTapLayout.Vertical))
+        assertEquals(PagedTapAction.Menu, resolvePagedTapAction(Offset(500f, 1000f), size, PagedTapLayout.Vertical))
+        assertEquals(PagedTapAction.Menu, resolvePagedTapAction(Offset(500f, 1500f), size, PagedTapLayout.Vertical))
+        assertEquals(PagedTapAction.Next, resolvePagedTapAction(Offset(500f, 1501f), size, PagedTapLayout.Vertical))
         assertEquals(PagedTapAction.Next, resolvePagedTapAction(Offset(100f, 1900f), size, PagedTapLayout.Vertical))
     }
 

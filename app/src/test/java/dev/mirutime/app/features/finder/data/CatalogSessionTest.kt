@@ -219,6 +219,16 @@ class CatalogSessionTest {
     }
 
     @Test
+    fun `clearScroll forgets the saved book and offset`() = runTest {
+        val session = CatalogSession({ _, _ -> CatalogPage(emptyList(), false) }, this)
+        session.saveScroll("b", 40)
+        session.clearScroll()
+
+        assertEquals(0, session.scrollIndex(listOf(book("a"), book("b"), book("c"))))
+        assertEquals(0, session.scrollOffset())
+    }
+
+    @Test
     fun `deactivate does not clear the loaded list`() = runTest {
         val session = CatalogSession(
             { _, _ -> CatalogPage(listOf(book("a")), hasMore = false) },

@@ -23,6 +23,20 @@ object TtsPlaybackIntent {
     const val ExtraCoverUrl = "cover_url"
     const val ExtraChapterNumber = "chapter_number"
     const val ExtraChapterCount = "chapter_count"
+    const val ExtraBookUrl = "book_url"
+
+    /** Extras on the launch intent that opens the reader at the spoken chapter. */
+    const val ExtraOpenBookUrl = "open_book_url"
+    const val ExtraOpenChapterIndex = "open_chapter_index"
+}
+
+/** Reader destination of a notification tap; null when there is no book to open. */
+data class TtsOpenTarget(val bookUrl: String, val chapterIndex: Int)
+
+fun ttsOpenTarget(bookUrl: String?, chapterIndex: Int): TtsOpenTarget? {
+    val url = bookUrl?.trim().orEmpty()
+    if (url.isEmpty()) return null
+    return TtsOpenTarget(url, chapterIndex)
 }
 
 /** Service command decoded from an intent action; null means "start". */

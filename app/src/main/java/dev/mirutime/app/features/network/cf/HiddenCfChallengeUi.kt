@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -60,6 +61,8 @@ class HiddenCfChallengeUi(
         private val closed = AtomicBoolean(false)
         private val web = WebView(context)
         private var lastClearance: String? = null
+        @Volatile
+        private var rendererGone = false
 
         @Volatile
         private var snapshot: Map<String, String> = emptyMap()
@@ -104,29 +107,47 @@ class HiddenCfChallengeUi(
             web.settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
+                // Turnstile renders its widget iframe under about:blank/about:srcdoc.
+                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                 // A cached challenge page can carry a stale token: always fetch
                 // the live interstitial.
                 cacheMode = WebSettings.LOAD_NO_CACHE
                 allowFileAccess = false
                 allowContentAccess = false
             }
-            // cf_clearance is UA-bound: present the exact UA of the challenged
-            // request (before anything is sent) so the post-solve retry stays clear.
-            challenge.userAgent?.takeIf { it.isNotBlank() }?.let { web.settings.userAgentString = it }
 
             web.webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(
                     view: WebView?,
                     request: WebResourceRequest?,
                 ): Boolean {
-                    // Only web schemes; the hidden page never opens file/content.
-                    val scheme = request?.url?.scheme?.lowercase()
-                    return scheme != "http" && scheme != "https"
+                    // Only web schemes and Turnstile's about:blank/about:srcdoc
+                    // widget frames; the hidden page never opens file/content.
+                    val url = request?.url ?: return false
+                    val scheme = url.scheme?.lowercase()
+                    if (scheme == "http" || scheme == "https") return false
+                    return scheme != "about" ||
+                        !(url.toString().startsWith("about:blank", ignoreCase = true) ||
+                            url.toString().startsWith("about:srcdoc", ignoreCase = true))
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     publish()
                     events.trySend(CfPageEvent.Loaded)
+                }
+
+                override fun onRenderProcessGone(
+                    view: WebView?,
+                    detail: RenderProcessGoneDetail?,
+                ): Boolean {
+                    MiruCoreLogger.w(
+                        TAG,
+                        "event=render-process-gone role=hidden host=${challenge.host} " +
+                            "crashed=${detail?.didCrash()}",
+                    )
+                    rendererGone = true
+                    close()
+                    return true
                 }
             }
             web.loadUrl(navigateUrl, mapOf("Cache-Control" to "no-store"))
@@ -159,9 +180,11 @@ class HiddenCfChallengeUi(
             handler.removeCallbacksAndMessages(null)
             // destroy() is Main-only; the coordinator calls close() from IO.
             Handler(Looper.getMainLooper()).post {
-                web.stopLoading()
-                web.loadUrl("about:blank")
-                web.clearHistory()
+                if (!rendererGone) {
+                    web.stopLoading()
+                    web.loadUrl("about:blank")
+                    web.clearHistory()
+                }
                 (web.parent as? ViewGroup)?.removeView(web)
                 web.destroy()
                 CookieManager.getInstance().flush()

@@ -8,6 +8,8 @@ import dev.mirutime.app.features.reader.data.AppReaderGlossaryPort
 import dev.mirutime.app.features.reader.data.EditTermSheetRequest
 import dev.mirutime.app.features.reader.data.TranslationOnlyDocuments
 import dev.mirutime.app.features.reader.data.resolveAndCleanChapterBlocks
+import dev.mirutime.app.features.glossary.ui.TermEditorState
+import dev.mirutime.app.features.glossary.ui.extractBlockCandidatePhrases
 import dev.mirutime.app.features.translation.data.CachedChapterTranslation
 import dev.mirutime.app.features.translation.data.ChapterTranslation
 import dev.mirutime.app.features.translation.data.ChapterTranslationStatus
@@ -33,6 +35,7 @@ import dev.mirutime.glossary.TranslatedTermSpan
 import dev.mirutime.glossary.TranslationOrigin
 import dev.mirutime.translator.PromptSpec
 import dev.mirutime.translator.ProviderId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,6 +43,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -351,6 +355,101 @@ class Stage2GlossaryIntegrationTest {
 
             port.dismissSheet()
             assertNull(port.activeSheet.value)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `AppReaderGlossaryPort opens the term sheet from a selection and respects the toggle`() = runBlocking {
+        val rawUrl = "https://example.com/selection-book"
+        val (_, bookUrl) = seedBook(rawUrl)
+
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            var enabled = true
+            val port = AppReaderGlossaryPort(
+                glossaryRepository = glossary,
+                libraryRepository = library,
+                scope = scope,
+                isGlossaryEnabled = { enabled },
+                glossaryRevision = MutableStateFlow(0L),
+            )
+
+            port.onAddSelectionToGlossary(
+                bookUrl = bookUrl,
+                originalBlockText = "Young master Lin Feng entered Azure Cloud Sect.",
+                isTranslated = true,
+                selectedText = "Линь Фэн",
+            )
+            val selection = port.activeSheet.value as? EditTermSheetRequest.FromSelection
+            assertNotNull(selection)
+            assertEquals(bookUrl, selection!!.bookUrl)
+            assertEquals("Линь Фэн", selection.selectedText)
+            assertTrue(selection.isTranslated)
+            assertEquals("Young master Lin Feng entered Azure Cloud Sect.", selection.originalBlockText)
+
+            port.dismissSheet()
+            assertNull(port.activeSheet.value)
+
+            enabled = false
+            port.onAddSelectionToGlossary(
+                bookUrl = bookUrl,
+                originalBlockText = null,
+                isTranslated = false,
+                selectedText = "Lin Feng",
+            )
+            assertNull(port.activeSheet.value)
+
+            val candidates = extractBlockCandidatePhrases(
+                "Young master Lin Feng entered Azure Cloud Sect.",
+                "en",
+            )
+            assertTrue(candidates.contains("Lin Feng"))
+            assertTrue(candidates.contains("Azure Cloud Sect"))
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `selection editor creates the book glossary only on save`() = runBlocking {
+        val (bookId, _) = seedBook("https://example.com/selection-editor")
+        assertNull(glossary.glossaryForBook(bookId))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            suspend fun save(translation: String) {
+                val closed = CompletableDeferred<Unit>()
+                val state = TermEditorState(
+                    repo = glossary,
+                    scope = scope,
+                    bookId = bookId,
+                    targetLang = "ru",
+                    termUid = null,
+                    createGlossaryId = null,
+                    initial = null,
+                    initialSource = "Lin Feng",
+                    initialTranslation = translation,
+                    createSourceLanguage = "en",
+                    onClose = { closed.complete(Unit) },
+                )
+                assertTrue("editor should be savable", state.canSave)
+                state.save()
+                withTimeout(5_000) {
+                    while (state.busy) delay(10)
+                }
+                assertFalse("save failed for $translation", state.failed)
+                assertTrue("editor should close after save", closed.isCompleted)
+            }
+
+            save("Линь Фэн")
+            val bookGlossary = glossary.glossaryForBook(bookId)
+            assertNotNull(bookGlossary)
+            assertEquals("en", bookGlossary!!.sourceLanguage)
+            val terms = glossary.termsForGlossary(bookGlossary.glossaryId, "ru")
+            assertEquals(1, terms.size)
+            assertEquals("Lin Feng", terms.single().term.canonicalOriginal)
+            assertEquals("Линь Фэн", terms.single().preferred)
         } finally {
             scope.cancel()
         }

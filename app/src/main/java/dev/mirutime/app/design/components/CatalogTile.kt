@@ -93,6 +93,9 @@ fun CatalogTile(
         membershipDescription = membershipDescription,
         selectionDescription = stringResource(R.string.lib_cd_selected),
         footer = footer,
+        topRightBadge = book.topRightBadge,
+        bottomRightBadge = book.bottomRightBadge,
+        bottomLeftBadge = book.bottomLeftBadge,
         cover = {
             Box(modifier = Modifier.fillMaxSize()) {
                 BookCover(

@@ -3,11 +3,8 @@
      touch the shared strings.xml. -->
 <resources>
     <string name="loading_value">…</string>
-    <string name="loading_updates">Đang tải cập nhật…</string>
-    <string name="loading_history">Đang tải lịch sử…</string>
     <string name="loading_searching">Đang tìm…</string>
     <string name="loading_importing">Đang nhập tệp…</string>
-    <string name="loading_downloads">Đang tải mục tải xuống…</string>
     <string name="loading_deleting">Đang xóa…</string>
     <string name="loading_cleaning">Đang dọn dẹp…</string>
     <string name="loading_queueing">Đang thêm vào hàng đợi…</string>

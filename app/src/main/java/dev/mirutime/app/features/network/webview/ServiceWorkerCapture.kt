@@ -34,6 +34,9 @@ internal object ServiceWorkerCapture {
             return
         }
         val ok = runCatching {
+            if (!WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE)) {
+                return@runCatching true
+            }
             ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(
                 object : ServiceWorkerClientCompat() {
                     override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? {

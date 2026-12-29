@@ -8,7 +8,6 @@
     <string name="book_sel_action_mark_unread">Segna come non letto</string>
     <string name="book_sel_action_delete_translations">Elimina traduzioni</string>
     <string name="book_sel_action_delete_downloads">Elimina download</string>
-    <string name="book_ch_size_cd">Dimensione capitolo: %1$s</string>
     <plurals name="book_sel_delete_translations_desc_plural">
         <item quantity="one">Rimuovere la traduzione salvata per %1$d capitolo selezionato?</item>
         <item quantity="many">Rimuovere le traduzioni salvate per %1$d capitoli selezionati?</item>

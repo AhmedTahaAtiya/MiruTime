@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Translate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,7 +51,7 @@ fun SettingsScreen(
     val storage = remember(context) {
         (context.applicationContext as dev.mirutime.app.MiruApp).storageUsageService
     }
-    var storageTotal by remember { mutableStateOf(0L) }
+    var storageTotal by remember { mutableLongStateOf(0L) }
     // "…" until storage.refresh() returns: a 0 B summary would be a lie.
     var storageLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(storage) {

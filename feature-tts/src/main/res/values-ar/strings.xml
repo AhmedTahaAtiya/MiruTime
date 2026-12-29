@@ -78,6 +78,8 @@
     <string name="rd_tts_saved_delete_confirm">حذف</string>
     <string name="rd_tts_saved_detail_fmt">%1$.2f× · الطبقة %2$.2f</string>
     <string name="rd_tts_floating_player">مشغّل عائم</string>
+    <string name="rd_tts_image_signal">إشارة الصور</string>
+    <string name="rd_tts_image_signal_desc">تشغيل صوت قصير وهادئ عند وصول القراءة إلى صورة مع إطفاء الشاشة أو وجود التطبيق في الخلفية.</string>
     <string name="rd_tts_mini_player">مشغّل مصغّر</string>
     <string name="rd_tts_mini_player_desc">إبقاء المشغّل المصغّر في قائمة القارئ حتى عند إيقاف TTS.</string>
     <string name="rd_tts_floating_open">فتح مشغّل TTS العائم</string>

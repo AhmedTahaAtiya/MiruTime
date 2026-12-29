@@ -182,4 +182,96 @@ class ChunkFallbackTest {
             result,
         )
     }
+
+    @Test
+    fun `empty internal paragraph slot bisects instead of shifting neighbors`() = runTest {
+        val paUnits = listOf(
+            TranslationUnit("a", "<p>one</p>"),
+            TranslationUnit("b", "<p>two</p>"),
+        )
+        val paChunk = TextChunk(listOf(0, 1), "<p>one</p><p>two</p>", "")
+        var batchCalls = 0
+        val result = applyChunkWithFallback(
+            chunk = paChunk,
+            units = paUnits,
+            provider = ProviderId.GOOGLE_PA,
+            separatorRegex = PA_PARAGRAPH_END,
+            transformLine = ::stripParagraphMarkup,
+            translateChunk = { req ->
+                if (req.indices.size == 2) {
+                    batchCalls++
+                    "<p>eins</p><p></p><p>zwei</p>"
+                } else {
+                    req.text
+                }
+            },
+        )
+
+        assertEquals(1, batchCalls)
+        assertEquals(mapOf("a" to "one", "b" to "two"), result)
+    }
+
+    @Test
+    fun `extra trailing empty paragraph bisects instead of shifting neighbors`() = runTest {
+        val paUnits = listOf(
+            TranslationUnit("a", "<p>one</p>"),
+            TranslationUnit("b", "<p>two</p>"),
+        )
+        val paChunk = TextChunk(listOf(0, 1), "<p>one</p><p>two</p>", "")
+        var batchCalls = 0
+        val result = applyChunkWithFallback(
+            chunk = paChunk,
+            units = paUnits,
+            provider = ProviderId.GOOGLE_PA,
+            separatorRegex = PA_PARAGRAPH_END,
+            transformLine = ::stripParagraphMarkup,
+            translateChunk = { req ->
+                if (req.indices.size == 2) {
+                    batchCalls++
+                    "<p>A1</p><p>A2</p><p></p>"
+                } else {
+                    req.text
+                }
+            },
+        )
+
+        assertEquals(1, batchCalls)
+        assertEquals(mapOf("a" to "one", "b" to "two"), result)
+    }
+
+    @Test
+    fun `blank single paragraph is rejected while multiline single unit is preserved`() = runTest {
+        val paSingle = TextChunk(listOf(0), "<p>one</p>", "")
+        assertFailsWith<TranslationFailure> {
+            validateChunkLines("<p></p>", paSingle, ProviderId.GOOGLE_PA, PA_PARAGRAPH_END, ::stripParagraphMarkup)
+        }
+
+        val freeSingle = TextChunk(listOf(0), "Para 1\n\nPara 2")
+        val freeResult = applyChunkWithFallback(
+            chunk = freeSingle,
+            units = listOf(TranslationUnit("desc", "Para 1\n\nPara 2")),
+            provider = ProviderId.GOOGLE_FREE,
+            separatorRegex = newline,
+            translateChunk = { "Абзац 1\n\nАбзац 2" },
+        )
+        assertEquals(mapOf("desc" to "Абзац 1\nАбзац 2"), freeResult)
+    }
+
+    @Test
+    fun `chunkUnits isolates multiline units into standalone chunks`() {
+        val mixed = listOf(
+            TranslationUnit("0", "Title A"),
+            TranslationUnit("1", "Title B"),
+            TranslationUnit("2", "Desc line 1\nDesc line 2"),
+            TranslationUnit("3", "Title C\rTitle D"),
+            TranslationUnit("4", "Title E"),
+        )
+        val chunks = chunkUnits(mixed, maxChars = 1_000, separator = "\n") {
+            '\n' in it.text || '\r' in it.text
+        }
+        assertEquals(
+            listOf(listOf(0, 1), listOf(2), listOf(3), listOf(4)),
+            chunks.map { it.indices },
+        )
+    }
 }

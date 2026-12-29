@@ -75,6 +75,56 @@ internal object TextStructure {
         0x1F300..0x1FAFF, // Emoji & Pictographs
     )
 
+    /**
+     * Code points speech never reads: ornamentation, emoji/pictographs,
+     * selectors/tags and invisible/control characters. Separate from
+     * [DECORATIVE_RANGES] so the splitter's structural policy stays unchanged.
+     */
+    private val SPEECH_SILENT_RANGES = listOf(
+        0x00..0x08, // C0 except \t, \n, \r
+        0x0B..0x0C,
+        0x0E..0x1F,
+        0x80..0x9F, // C1 controls
+        0x115F..0x1160, // Hangul fillers
+        0x180B..0x180E, // Mongolian free variation selectors + vowel separator
+        0x200B..0x200F, // zero-width + bidi marks
+        0x2028..0x202E, // line/paragraph separators + bidi embeddings
+        0x2060..0x206F, // word joiner and invisible format chars
+        0x2190..0x21FF, // arrows
+        0x2300..0x23FF, // miscellaneous technical
+        0x2500..0x25FF, // box drawing, block elements, geometric shapes
+        0x2600..0x26FF, // miscellaneous symbols
+        0x2700..0x27BF, // dingbats
+        0x27F0..0x27FF, // supplemental arrows-A
+        0x2900..0x297F, // supplemental arrows-B
+        0x2B00..0x2BFF, // miscellaneous symbols and arrows
+        0x1F000..0x1FAFF, // emoji, pictographs, flags, skin tones
+        0xD800..0xDFFF, // unpaired surrogates
+        0xE0000..0xE007F, // tags
+        0xE0100..0xE01EF, // variation selectors supplement
+        // Variation selectors; after CJK they become a space — deliberate length-preserving compromise.
+        0xFE00..0xFE0F,
+    )
+
+    private val SPEECH_SILENT_CODE_POINTS: Set<Int> = setOf(
+        0x7F,
+        0x00A9, 0x00AD, 0x00AE, // ©, soft hyphen, ®
+        0x034F,
+        0x061C,
+        0x203C, 0x2049,
+        0x20E3, // combining enclosing keycap
+        0x2122, 0x2139, 0x24C2,
+        0x2934, 0x2935,
+        0x3030, 0x303D,
+        0x3164,
+        0x3297, 0x3299,
+        0xFEFF, 0xFFA0,
+    )
+
+    /** True when speech should never read [codePoint] (masked to a space). */
+    fun isSpeechSilentCodePoint(codePoint: Int): Boolean =
+        codePoint in SPEECH_SILENT_CODE_POINTS || SPEECH_SILENT_RANGES.any { codePoint in it }
+
     /** Decoration glyphs NoveLA strips from the edges of a spoken line. */
     private const val EDGE_DECORATION = "-=*_~+#·•°"
 

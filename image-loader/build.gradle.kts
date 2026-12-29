@@ -30,6 +30,7 @@ android {
 // network fetcher is supplied by the caller through ImageFetchPort.
 dependencies {
     implementation(libs.coil)
+    implementation(libs.coil.gif)
     implementation(libs.coil.network.core)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

@@ -76,10 +76,13 @@ import dev.mirutime.uikit.MiruFilterChip
 import dev.mirutime.uikit.MiruRowDivider
 import dev.mirutime.uikit.MiruSectionCard
 import dev.mirutime.uikit.SettingsPage
+import dev.mirutime.uikit.SettingsSliderRow
 import dev.mirutime.uikit.SkeletonBar
 import dev.mirutime.app.features.downloads.data.DownloadBookUi
 import dev.mirutime.app.features.downloads.data.DownloadState
 import dev.mirutime.app.features.downloads.data.DownloadUiMapper
+import dev.mirutime.app.features.settings.data.AppSettings
+import dev.mirutime.app.features.settings.data.MaxDelayJitterPercent
 import dev.mirutime.app.features.settings.data.StorageBucket
 import dev.mirutime.app.features.settings.data.StorageUsage
 import dev.mirutime.app.features.settings.ui.formatBytes
@@ -911,12 +914,50 @@ private fun DownloadSettingsSheet(
     onCleanup: (CleanupKind) -> Unit,
 ) {
     val extra = LocalMiruExtraColors.current
+    val s = AppSettings
 
     AppBottomSheet(
         title = stringResource(R.string.dl_settings),
         description = stringResource(R.string.dl_settings_desc),
         onClose = onClose,
     ) {
+        Text(
+            text = stringResource(R.string.st_network_delays),
+            style = MaterialTheme.typography.labelLarge,
+            color = extra.accent,
+        )
+        SettingsSliderRow(
+            title = stringResource(R.string.st_network_download_delay),
+            subtitle = stringResource(R.string.st_network_download_delay_desc),
+            valueText = stringResource(R.string.st_ms_fmt, s.downloadDelayMs),
+            value = s.downloadDelayMs.toFloat(),
+            range = 0f..10_000f,
+            steps = 39,
+            onChange = { s.downloadDelayMs = it.toInt() },
+            // The sheet already pads its content, like the other flat rows.
+            horizontalPadding = 0.dp,
+        )
+        SettingsSliderRow(
+            title = stringResource(R.string.dl_page_delay),
+            subtitle = stringResource(R.string.dl_page_delay_desc),
+            valueText = stringResource(R.string.st_ms_fmt, s.downloadPageDelayMs),
+            value = s.downloadPageDelayMs.toFloat(),
+            range = 0f..5_000f,
+            steps = 19,
+            onChange = { s.downloadPageDelayMs = it.toInt() },
+            horizontalPadding = 0.dp,
+        )
+        SettingsSliderRow(
+            title = stringResource(R.string.st_network_jitter),
+            subtitle = stringResource(R.string.st_network_jitter_desc),
+            valueText = stringResource(R.string.st_percent_fmt, s.delayJitterPercent),
+            value = s.delayJitterPercent.toFloat(),
+            range = 0f..MaxDelayJitterPercent.toFloat(),
+            steps = MaxDelayJitterPercent - 1,
+            onChange = { s.delayJitterPercent = it.toInt() },
+            horizontalPadding = 0.dp,
+        )
+        Spacer(modifier = Modifier.height(MiruSpace.S))
         Text(
             text = stringResource(R.string.dl_cleanup_section),
             style = MaterialTheme.typography.labelLarge,

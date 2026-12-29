@@ -23,7 +23,17 @@ class PluginFinderMappingTest {
         title: String = "Title",
         url: String = "https://example.com/book/1",
         rating: String? = null,
-    ) = CatalogItem(title = title, url = url, rating = rating)
+        topRightBadge: String? = null,
+        bottomRightBadge: String? = null,
+        bottomLeftBadge: String? = null,
+    ) = CatalogItem(
+        title = title,
+        url = url,
+        rating = rating,
+        topRightBadge = topRightBadge,
+        bottomRightBadge = bottomRightBadge,
+        bottomLeftBadge = bottomLeftBadge,
+    )
 
     @Test
     fun `duplicate urls collapse to one item`() {
@@ -85,6 +95,44 @@ class PluginFinderMappingTest {
         )
 
         assertEquals(3, mapCatalogPage(page, cap = 3).size)
+    }
+
+    @Test
+    fun `mapCatalogPage carries normalized badges and drops blank ones`() {
+        val page = CoreCatalogPage(
+            items = listOf(
+                item(
+                    title = "Badged",
+                    url = "https://example.com/badged",
+                    topRightBadge = "  Rank:\u00A03\n",
+                    bottomRightBadge = "a\u00A0 \u202F\u2007b\r\nc\u3000",
+                    bottomLeftBadge = "   ",
+                ),
+                item(title = "Plain", url = "https://example.com/plain"),
+            ),
+            hasNext = false,
+        )
+
+        val books = mapCatalogPage(page)
+
+        val badged = books.first { it.title == "Badged" }
+        assertEquals("Rank: 3", badged.topRightBadge)
+        assertEquals("a b c", badged.bottomRightBadge)
+        assertNull(badged.bottomLeftBadge)
+        val plain = books.first { it.title == "Plain" }
+        assertNull(plain.topRightBadge)
+        assertNull(plain.bottomRightBadge)
+        assertNull(plain.bottomLeftBadge)
+    }
+
+    @Test
+    fun `catalog badge text truncates at 40 code units without splitting surrogates`() {
+        assertEquals("x".repeat(40), catalogBadgeText("x".repeat(41)))
+        assertEquals("a".repeat(38) + "\uD83D\uDE00", catalogBadgeText("a".repeat(38) + "\uD83D\uDE00"))
+        assertEquals("a".repeat(39), catalogBadgeText("a".repeat(39) + "\uD83D\uDE00"))
+        assertEquals("a".repeat(38), catalogBadgeText("a".repeat(38) + " \uD83D\uDE00"))
+        assertNull(catalogBadgeText(null))
+        assertNull(catalogBadgeText(" \t\n "))
     }
 
     @Test

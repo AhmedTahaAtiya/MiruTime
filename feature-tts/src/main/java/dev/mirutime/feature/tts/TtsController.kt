@@ -2,6 +2,7 @@ package dev.mirutime.feature.tts
 
 import android.os.SystemClock
 import dev.mirutime.app.features.reader.document.BlockId
+import dev.mirutime.app.features.reader.document.BlockKind
 import dev.mirutime.app.features.reader.document.ReaderDocument
 import dev.mirutime.core.log.MiruLog
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +42,7 @@ data class TtsState(
     val currentChunk: Int = 0,
     val chunkCount: Int = 0,
     val blockId: BlockId? = null,
+    val bookUrl: String? = null,
     val sentenceIndex: Int = 0,
     val rangeStart: Int = 0,
     val rangeEnd: Int = 0,
@@ -66,6 +68,8 @@ class TtsController(
     /** Monotonic clock; tests inject the virtual scheduler time. */
     private val now: () -> Long = { SystemClock.elapsedRealtime() },
     private val voicePreviewer: TtsVoicePreviewer = NoopTtsVoicePreviewer,
+    /** Called when reading reaches an image block; the app turns it into a quiet signal. */
+    private val onImageReached: () -> Unit = {},
 ) : TtsHandoffSource {
     private val _state = MutableStateFlow(TtsState())
     override val state: StateFlow<TtsState> = _state.asStateFlow()
@@ -197,6 +201,11 @@ class TtsController(
     // O(1) on every chunk/range update.
     private var chunkCharSuffix: IntArray = IntArray(0)
     private var current = 0
+    // Indices of image blocks in the active document; detect when the reading
+    // passes one without changing chunks, state or the persisted cursor.
+    private var imageBlocks: IntArray = IntArray(0)
+    // Last block the reading has already passed; monotonic per playback pass.
+    private var imageScanBlock: Int = -1
     private var active = false
     // Platform utterance ids are unique per queue (not chunk indexes), so a
     // late callback from a stopped queue cannot be mistaken for the current
@@ -289,6 +298,8 @@ class TtsController(
         bookUrl = document.bookUrl
         chapterIndex = document.chapterIndex
         current = if (blockIndex == null) 0 else ttsStartIndex(next, blockIndex, charOffset)
+        imageBlocks = collectImageBlocks(document)
+        imageScanBlock = if (blockIndex == null) -1 else chunks[current].blockId.index
         active = true
         MiruLog.event(
             "tts",
@@ -344,6 +355,7 @@ class TtsController(
                     "startChunk" to target,
                     "fast" to true,
                 )
+                resetImageScan(chunks[target].blockId.index)
                 speakFrom(target)
                 return
             }
@@ -369,6 +381,8 @@ class TtsController(
         bookUrl = document.bookUrl
         chapterIndex = document.chapterIndex
         current = ttsStartIndex(next, blockIndex, charOffset)
+        imageBlocks = collectImageBlocks(document)
+        resetImageScan(chunks[current].blockId.index)
         active = false
         MiruLog.event(
             "tts",
@@ -407,6 +421,8 @@ class TtsController(
         bookUrl = document.bookUrl.ifBlank { session.bookUrl }
         chapterIndex = document.chapterIndex
         current = cursor
+        imageBlocks = collectImageBlocks(document)
+        resetImageScan(chunks[cursor].blockId.index)
         active = false
         sessionTranslated = language == TtsLanguage.Translation
         val restoredSelection = sessionVoiceSelection(_settings.value, sessionTranslated)
@@ -578,6 +594,7 @@ class TtsController(
      */
     private fun moveTo(target: Int) {
         invalidateUtterances()
+        resetImageScan(chunks[target].blockId.index)
         if (target == current) {
             if (active && ready) speakFrom(current)
             return
@@ -694,6 +711,8 @@ class TtsController(
         sessionDocument = null
         sessionSpoken = emptyMap()
         chunkCharSuffix = IntArray(0)
+        imageBlocks = IntArray(0)
+        imageScanBlock = -1
         current = 0
         sessionTranslated = false
         bookUrl = ""
@@ -714,6 +733,8 @@ class TtsController(
         engine.shutdown()
         voicePreviewer.shutdown()
         ready = false
+        imageBlocks = IntArray(0)
+        imageScanBlock = -1
         publishCapabilities()
     }
 
@@ -814,10 +835,12 @@ class TtsController(
         }
 
         val currentUnchanged = oldChunk != null && oldChunk.text == next[newIndex].text
+        imageBlocks = collectImageBlocks(document)
         chunks = next
         sessionDocument = document
         sessionSpoken = snapshot
         current = newIndex
+        resetImageScan(chunks[newIndex].blockId.index)
         rebuildChunkCharStats()
 
         MiruLog.event(
@@ -929,6 +952,7 @@ class TtsController(
         if (!ready || chunks.isEmpty()) return
         invalidateUtterances()
         current = index.coerceIn(0, chunks.lastIndex)
+        signalImagesBefore(chunks[current].blockId.index)
         active = true
         setState(chunkState(current, TtsStatus.Playing))
         // Persist before the platform callback so skipping cannot lose the
@@ -1007,6 +1031,7 @@ class TtsController(
             currentChunk = index,
             chunkCount = chunks.size,
             blockId = chunk.blockId,
+            bookUrl = bookUrl.takeIf { it.isNotBlank() },
             sentenceIndex = chunk.sentenceIndex,
             // Do not paint the whole sentence before the platform reports its
             // first word range; that looked like a full-sentence flash.
@@ -1027,6 +1052,39 @@ class TtsController(
         chunkCharSuffix = IntArray(chunks.size + 1)
         for (index in chunks.indices.reversed()) {
             chunkCharSuffix[index] = chunkCharSuffix[index + 1] + chunks[index].text.length
+        }
+    }
+
+    private fun collectImageBlocks(document: ReaderDocument): IntArray =
+        document.blocks
+            .filter { it.kind == BlockKind.Image && !it.imageRef.isNullOrBlank() }
+            .map { it.id.index }
+            .toIntArray()
+
+    private fun resetImageScan(blockIndex: Int) {
+        imageScanBlock = blockIndex
+    }
+
+    /** Fires once per pass when the reading moves past image blocks strictly before [blockIndex]. */
+    private fun signalImagesBefore(blockIndex: Int) {
+        if (blockIndex <= imageScanBlock) return
+        val from = imageScanBlock
+        imageScanBlock = blockIndex
+        if (_settings.value.imageSignal && imageBlocks.any { it > from && it < blockIndex }) {
+            MiruLog.event("tts", "image-reached", "block" to blockIndex)
+            onImageReached()
+        }
+    }
+
+    /** Fires when the last chunk finishes and images follow it in the chapter. */
+    private fun signalTrailingImages(lastBlock: Int) {
+        val from = imageScanBlock
+        // Everything up to the last image has now been passed: replaying the
+        // final chunk must not fire the same trailing image again.
+        imageScanBlock = maxOf(imageScanBlock, lastBlock, imageBlocks.lastOrNull() ?: lastBlock)
+        if (_settings.value.imageSignal && imageBlocks.any { it > from }) {
+            MiruLog.event("tts", "image-reached", "block" to lastBlock)
+            onImageReached()
         }
     }
 
@@ -1243,6 +1301,7 @@ class TtsController(
             // a stopped/replaced queue no longer has any valid ids.
             val index = utteranceChunks[utteranceId] ?: return
             if (!active || index < current) return
+            signalImagesBefore(chunks[index].blockId.index)
             if (index > current || _state.value.status != TtsStatus.Playing) {
                 current = index
                 setState(chunkState(index, TtsStatus.Playing))
@@ -1258,6 +1317,7 @@ class TtsController(
             if (!active || index < current) return
             if (index < chunks.lastIndex) {
                 val nextIndex = index + 1
+                signalImagesBefore(chunks[nextIndex].blockId.index)
                 if (queuedUpTo <= index) {
                     MiruLog.d("tts", "event=tts_queue_reprime next=$nextIndex total=${chunks.size}")
                     staleLookaheadPending = false
@@ -1280,6 +1340,7 @@ class TtsController(
                 staleLookaheadPending = false
                 engine.stop()
             }
+            signalTrailingImages(chunks[index].blockId.index)
             current = index
             active = false
             persist(wasPlaying = false, immediate = true)

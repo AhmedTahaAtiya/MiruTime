@@ -49,6 +49,8 @@ class DownloadTranslationRunner(
     private val sleep: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
     private val chapterTimeout: Duration = DefaultChapterTimeout,
     private val chapterTimeoutProvider: () -> Duration = { chapterTimeout },
+    private val logTitlesFor: suspend (bookUrl: String, chapterIndex: Int) -> LogTitles =
+        { _, _ -> LogTitles() },
 ) {
     suspend fun run(
         bookId: Long,
@@ -161,12 +163,27 @@ class DownloadTranslationRunner(
                 )
                 continue
             }
+            val requestBookUrl = libraryBookKey(book.installId, book.url)
+            val logTitles = try {
+                logTitlesFor(requestBookUrl, chapter.idx)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                MiruLog.w(
+                    "translation",
+                    "event=download-log-title-failed error=${error::class.simpleName ?: "error"}",
+                )
+                LogTitles()
+            }
             val request = ChapterTranslationPlanner.requestFromHtml(
-                bookUrl = libraryBookKey(book.installId, book.url),
+                bookUrl = requestBookUrl,
                 chapterUrl = chapter.url,
                 html = html,
                 config = config,
                 canonicalBookId = book.bookId,
+                bookTitle = logTitles.bookTitle ?: book.title,
+                chapterTitle = logTitles.chapterTitle ?: chapter.title,
+                chapterIndex = chapter.idx,
             )
             if (request == null) {
                 // Nothing textual (image-only or empty parse); not an error and

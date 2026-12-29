@@ -182,6 +182,10 @@ internal class OpdsCatalogSession(
         scroll[url] = bookUrl to offset
     }
 
+    override fun clearScroll() {
+        scroll.clear()
+    }
+
     override fun updateBook(bookUrl: String, transform: (CatalogBook) -> CatalogBook) {
         mutableState.update { state ->
             state.copy(
@@ -396,6 +400,7 @@ internal class OpdsCatalogSession(
             canGoBack = layers.size > 1,
             sectionsOnly = books.isEmpty() && sections.isNotEmpty(),
             searchAvailable = feed.searchLink != null,
+            feedDepth = layers.size,
         )
     }
 

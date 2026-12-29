@@ -15,8 +15,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * foreground service while possible.
  *
  * Retry contract: transport failures park rows as WAITING_NETWORK and use the
- * bounded WorkManager backoff. Auth/CF/429 marks the whole book
- * NEEDS_SOURCE_ACTION and never consumes a retry. Parse/not-found rows are
+ * bounded retry backoff on the book's unique chain. Auth/CF/429 marks the whole
+ * book NEEDS_SOURCE_ACTION and never consumes a retry. Parse/not-found rows are
  * terminal FAILED. On the final attempt no QUEUED/RUNNING row is left behind:
  * transport leftovers become WAITING_NETWORK, real terminal ones become FAILED.
  */
@@ -29,6 +29,44 @@ class DownloadWorker(
         val engine = app.downloadEngine
         val bookId = inputData.getLong(KEY_BOOK_ID, -1L)
         if (bookId <= 0) return Result.failure()
+        // Logical attempt count travels in inputData: WorkManager bumps
+        // runAttemptCount on every start, including starts that only wait here.
+        val attempt = inputData.getInt(KEY_ATTEMPT, 1).coerceAtLeast(1)
+        val runToken = inputData.getString(KEY_RUN_TOKEN).orEmpty()
+        val waitStarted = System.nanoTime()
+        MiruLog.event("downloads", "gate-wait", "bookId" to bookId, "attempt" to attempt)
+        var acquired = false
+        return try {
+            app.downloadGate.withBookTurn {
+                acquired = true
+                MiruLog.event(
+                    "downloads",
+                    "gate-acquired",
+                    "bookId" to bookId,
+                    "attempt" to attempt,
+                    "waitedMs" to ((System.nanoTime() - waitStarted) / 1_000_000L),
+                )
+                runBook(app, engine, bookId, attempt, runToken)
+            }
+        } catch (e: CancellationException) {
+            MiruLog.event(
+                "downloads",
+                "gate-cancelled",
+                "bookId" to bookId,
+                "attempt" to attempt,
+                "acquired" to acquired,
+            )
+            throw e
+        }
+    }
+
+    private suspend fun runBook(
+        app: MiruApp,
+        engine: DownloadEngine,
+        bookId: Long,
+        attempt: Int,
+        runToken: String,
+    ): Result {
         // A page queue can outlive the screen; keep the CPU awake so the
         // WorkManager job actually progresses through its retries in Doze.
         val wakeLock = (applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager)
@@ -51,13 +89,13 @@ class DownloadWorker(
         }
         MiruLog.i(
             "downloads",
-            "work-start bookId=$bookId attempt=${runAttemptCount + 1} " +
+            "work-start bookId=$bookId attempt=$attempt " +
                 "foreground=$foreground total=${progress.total}",
         )
 
         var lastPercent = (progress.fraction * 100).toInt()
         return try {
-            val outcome = engine.run(bookId, attempt = runAttemptCount + 1) { update ->
+            val outcome = engine.run(bookId, attempt = attempt) { update ->
                 val percent = (update.fraction * 100).toInt()
                 if (foreground && percent != lastPercent) {
                     lastPercent = percent
@@ -72,15 +110,23 @@ class DownloadWorker(
             // Bodies written by this pass make PENDING translation intents
             // runnable; the translation worker keeps its own unique chain.
             runCatching { app.schedulePendingTranslations(bookId) }
-            when (DownloadWorkPolicy.decide(outcome, runAttemptCount + 1)) {
+            when (DownloadWorkPolicy.decide(outcome, attempt)) {
                 DownloadWorkDecision.RETRY -> {
+                    val scheduled = app.downloadScheduler.retryLater(
+                        bookId = bookId,
+                        attempt = attempt + 1,
+                        delayMs = DownloadRetryPolicy.backoffMillis(attempt),
+                        token = runToken,
+                    )
                     MiruLog.i(
                         "downloads",
-                        "work-result bookId=$bookId attempt=${runAttemptCount + 1} " +
-                            "result=retry retryable=${outcome.retryable} " +
-                            "failed=${outcome.failed} completed=${outcome.completed}",
+                        "work-result bookId=$bookId attempt=$attempt " +
+                            "result=${if (scheduled) "retry" else "retry-skipped"} " +
+                            "retryable=${outcome.retryable} " +
+                            "failed=${outcome.failed} completed=${outcome.completed} " +
+                            "delayMs=${DownloadRetryPolicy.backoffMillis(attempt)}",
                     )
-                    Result.retry()
+                    Result.success()
                 }
                 DownloadWorkDecision.EXHAUSTED -> {
                     when {
@@ -100,7 +146,7 @@ class DownloadWorker(
                     }
                     MiruLog.i(
                         "downloads",
-                        "work-result bookId=$bookId attempt=${runAttemptCount + 1} " +
+                        "work-result bookId=$bookId attempt=$attempt " +
                             "result=exhausted failed=${outcome.failed} " +
                             "retryable=${outcome.retryable} completed=${outcome.completed} " +
                             "needsSourceAction=${outcome.needsSourceAction} " +
@@ -125,7 +171,7 @@ class DownloadWorker(
                     }
                     MiruLog.i(
                         "downloads",
-                        "work-result bookId=$bookId attempt=${runAttemptCount + 1} " +
+                        "work-result bookId=$bookId attempt=$attempt " +
                             "result=$resultLabel " +
                             "completed=${outcome.completed} failed=${outcome.failed} " +
                             "pending=${outcome.pending} needsSourceAction=${outcome.needsSourceAction} " +
@@ -139,24 +185,31 @@ class DownloadWorker(
             // the work; nothing here may overwrite it.
             MiruLog.i(
                 "downloads",
-                "work-result bookId=$bookId attempt=${runAttemptCount + 1} result=cancelled",
+                "work-result bookId=$bookId attempt=$attempt result=cancelled",
             )
             throw e
         } catch (t: Throwable) {
-            if (DownloadRetryPolicy.shouldRetry(runAttemptCount + 1)) {
+            if (DownloadRetryPolicy.shouldRetry(attempt)) {
+                val scheduled = app.downloadScheduler.retryLater(
+                    bookId = bookId,
+                    attempt = attempt + 1,
+                    delayMs = DownloadRetryPolicy.backoffMillis(attempt),
+                    token = runToken,
+                )
                 MiruLog.w(
                     "downloads",
-                    "work-result bookId=$bookId attempt=${runAttemptCount + 1} " +
-                        "result=retry errorClass=${t::class.simpleName} " +
+                    "work-result bookId=$bookId attempt=$attempt " +
+                        "result=${if (scheduled) "retry" else "retry-skipped"} " +
+                        "errorClass=${t::class.simpleName} " +
                         "error=\"${safeWorkerMessage(t)}\"",
                 )
-                Result.retry()
+                Result.success()
             } else {
                 engine.failPending(bookId, RETRY_EXHAUSTED)
                 DownloadNotifications.failed(app, bookId, title, RETRY_EXHAUSTED)
                 MiruLog.w(
                     "downloads",
-                    "work-result bookId=$bookId attempt=${runAttemptCount + 1} " +
+                    "work-result bookId=$bookId attempt=$attempt " +
                         "result=failure errorClass=${t::class.simpleName} " +
                         "error=\"${safeWorkerMessage(t)}\"",
                 )
@@ -196,6 +249,8 @@ class DownloadWorker(
 
     companion object {
         const val KEY_BOOK_ID = "bookId"
+        const val KEY_ATTEMPT = "attempt"
+        const val KEY_RUN_TOKEN = "runToken"
         private const val WAKE_LOCK_TIMEOUT_MS = 60L * 60L * 1000L
         private const val RETRY_EXHAUSTED = "Retry attempts exhausted"
         private const val NETWORK_WAITING = "No network; retry when connected"

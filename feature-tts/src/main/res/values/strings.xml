@@ -78,6 +78,8 @@
     <string name="rd_tts_saved_delete_confirm">Delete</string>
     <string name="rd_tts_saved_detail_fmt">%1$.2f× · pitch %2$.2f</string>
     <string name="rd_tts_floating_player">Floating player</string>
+    <string name="rd_tts_image_signal">Image signal</string>
+    <string name="rd_tts_image_signal_desc">Play a short quiet sound when reading reaches an image while the screen is off or the app is in the background.</string>
     <string name="rd_tts_mini_player">Mini player</string>
     <string name="rd_tts_mini_player_desc">Keep the mini player in the reader menu even when TTS is stopped.</string>
     <string name="rd_tts_floating_open">Open floating TTS player</string>

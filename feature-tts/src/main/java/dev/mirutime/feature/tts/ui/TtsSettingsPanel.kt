@@ -73,6 +73,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -488,8 +489,8 @@ fun TtsSettingsPanel(
         // one chip row and one transport row (NoveLA's settings dialog).
         // Drag updates the draft only; the controller stops/re-queues the
         // current chunk once, on release.
-        var speedDraft by remember(settings.speed) { mutableStateOf(settings.speed) }
-        var pitchDraft by remember(settings.pitch) { mutableStateOf(settings.pitch) }
+        var speedDraft by remember(settings.speed) { mutableFloatStateOf(settings.speed) }
+        var pitchDraft by remember(settings.pitch) { mutableFloatStateOf(settings.pitch) }
         MiruLabeledSliderRow(
             label = stringResource(R.string.rd_tts_speed),
             valueText = stringResource(R.string.rd_tts_speed_value, speedDraft),
@@ -578,6 +579,14 @@ fun TtsSettingsPanel(
             )
         }
 
+        MiruRowDivider()
+        SettingsSwitchRow(
+            title = stringResource(R.string.rd_tts_image_signal),
+            subtitle = stringResource(R.string.rd_tts_image_signal_desc),
+            checked = settings.imageSignal,
+            onChange = { onSettingsChange(settings.copy(imageSignal = it)) },
+            horizontalPadding = 0.dp,
+        )
         MiruRowDivider()
         SettingsSwitchRow(
             title = stringResource(R.string.rd_tts_mini_player),

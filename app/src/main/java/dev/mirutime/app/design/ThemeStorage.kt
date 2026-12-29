@@ -8,6 +8,7 @@ import android.util.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -295,11 +296,11 @@ private fun dropCachedBitmaps(source: String) {
 // Drops the decoded copies of a source whose file was replaced on disk and
 // bumps the revision the composition keys read, so the active background
 // re-decodes instead of keeping the stale bitmap.
-internal val backgroundRevision = mutableStateOf(0)
+internal val backgroundRevision = mutableIntStateOf(0)
 
 internal fun invalidateBackgroundCaches(source: String) {
     dropCachedBitmaps(source)
-    backgroundRevision.value++
+    backgroundRevision.intValue++
 }
 
 private fun decodeBg(resolver: ContentResolver, source: String, maxSide: Int): ImageBitmap? {
@@ -347,7 +348,7 @@ private fun openBgStream(resolver: ContentResolver, source: String) = try {
 @Composable
 fun rememberBackgroundBitmap(source: String?, maxSide: Int = BG_STORE_SIDE): ImageBitmap? {
     val resolver = LocalContext.current.contentResolver
-    val revision = backgroundRevision.value
+    val revision = backgroundRevision.intValue
     val key = source?.let { bgCacheKey(it, maxSide) }
     var bitmap by remember(key, revision) {
         mutableStateOf(key?.let { synchronized(bgCache) { bgCache.get(it) } })

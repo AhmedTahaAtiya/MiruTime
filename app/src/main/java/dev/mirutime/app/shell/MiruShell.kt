@@ -84,6 +84,7 @@ import dev.mirutime.app.features.glossary.ui.HubTab
 import dev.mirutime.glossary.GlossaryScope
 import dev.mirutime.app.features.glossary.ui.GlossaryScreen
 import dev.mirutime.app.features.reader.data.EditTermSheetRequest
+import dev.mirutime.app.features.reader.data.glossaryTargetLanguage
 import dev.mirutime.app.features.reader.ui.EditTermSheet
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.navigation.navArgument
@@ -226,6 +227,10 @@ fun MiruShell(
     // App-update notification: open Settings -> Updates, not the dashboard list.
     openAppUpdate: Boolean = false,
     onOpenAppUpdateHandled: () -> Unit = {},
+    // TTS notification tap: open the reader at the spoken book/chapter.
+    openReaderBookUrl: String? = null,
+    openReaderChapterIndex: Int = 0,
+    onOpenReaderHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val readerGraph = remember(context) {
@@ -392,6 +397,31 @@ fun MiruShell(
         MiruLog.event("nav", "open-app-update")
         navController.navigate(SettingsRoutes.Updates)
         onOpenAppUpdateHandled()
+    }
+    LaunchedEffect(openReaderBookUrl, openReaderChapterIndex) {
+        val bookUrl = openReaderBookUrl?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        val entry = navController.currentBackStackEntry
+        if (entry?.destination?.route?.startsWith("reader/") == true &&
+            entry.arguments?.getString("bookUrl")?.let(Uri::decode) == bookUrl
+        ) {
+            MiruLog.event(
+                "nav",
+                "open-reader-skip",
+                "book" to MiruLog.idHash(bookUrl),
+                "chapter" to openReaderChapterIndex,
+            )
+            onOpenReaderHandled()
+            return@LaunchedEffect
+        }
+        MiruLog.event(
+            "nav",
+            "open-reader",
+            "book" to MiruLog.idHash(bookUrl),
+            "chapter" to openReaderChapterIndex,
+            "restore" to false,
+        )
+        navController.navigate("reader/${Uri.encode(bookUrl)}/$openReaderChapterIndex?restore=false")
+        onOpenReaderHandled()
     }
     var themeSheetOpen by rememberSaveable { mutableStateOf(false) }
     var extrasSheetOpen by rememberSaveable { mutableStateOf(false) }
@@ -793,6 +823,7 @@ fun MiruShell(
                     bgLibrary = bgLibrary,
                     onCustomBg = onCustomBg,
                     onRemoveBg = onRemoveBg,
+                    assets = readerGraph.assets,
                 )
             }
             composable(SettingsRoutes.Library) { LibrarySettingsScreen(contentPadding = padding) }
@@ -899,12 +930,10 @@ fun MiruShell(
                     scope = GlossaryScope.BOOK,
                     bookUrl = targetBookUrl,
                     contentPadding = padding,
-                    targetLanguage = mode?.target
-                        ?: dev.mirutime.app.features.settings.data.AppSettings
-                            .novelTranslationFor(targetBookUrl)?.target
-                        ?: dev.mirutime.app.features.settings.data.AppSettings
-                            .translationRecentPairs.firstOrNull()?.target
-                        ?: dev.mirutime.app.features.settings.data.AppSettings.globalTarget,
+                    targetLanguage = glossaryTargetLanguage(
+                        bookUrl = targetBookUrl,
+                        activeTarget = mode?.target,
+                    ),
                     sourceLanguage = mode?.source,
                     underline = underlineOn,
                     onUnderlineChange = { on ->
@@ -1050,9 +1079,8 @@ fun MiruShell(
                 val sourceId = entry.arguments?.getString("sourceId")?.let(Uri::decode).orEmpty()
                 // Read the current manager on navigation: a provider or key
                 // change rebuilds it and the next browser session picks it up.
-                val translationManager = (context.applicationContext as dev.mirutime.app.MiruApp)
-                    .translationGraph
-                    .manager
+                val app = context.applicationContext as dev.mirutime.app.MiruApp
+                val translationManager = app.translationGraph.manager
                 WebViewScreen(
                     url = startUrl,
                     contentPadding = padding,
@@ -1066,6 +1094,9 @@ fun MiruShell(
                     onBackAction = { webViewBackAction = it },
                     onUrlChange = { webViewCurrentUrl = it },
                     localStorageSync = localStorageSync,
+                    bookTitleResolver = { url ->
+                        app.readerGraph.logTitleResolver.resolveBookTitle(url)
+                    },
                 )
             }
             composable(
@@ -1221,16 +1252,17 @@ fun MiruShell(
                 ),
             ) { entry ->
                 val bookUrl = entry.arguments?.getString("bookUrl")?.let(Uri::decode).orEmpty()
-                // rememberSaveable survives process death: on re-entry the flag
-                // is already true, so the reader restores its saved anchor
-                // instead of the chapter the route was first opened on.
+                // rememberSaveable survives process death: flip to true only
+                // after this route actually loaded a document, so a failed
+                // initial open cannot hijack to a previously saved chapter on
+                // return from WebView/Regex.
                 var openedBefore by rememberSaveable { mutableStateOf(false) }
-                LaunchedEffect(Unit) { openedBefore = true }
                 ReaderScreen(
                     bookUrl = bookUrl,
                     startChapterIndex = entry.arguments?.getInt("chapterIndex") ?: 1,
                     restoreSaved = entry.arguments?.getBoolean("restore") ?: false,
                     reopened = openedBefore,
+                    onSessionEntered = { openedBefore = true },
                     onBack = { navController.popBackStack() },
                     onOpenRegex = { novelUrl ->
                         navController.navigate("${SettingsRoutes.Regex}?novel=${Uri.encode(novelUrl)}")
@@ -1280,6 +1312,9 @@ fun MiruShell(
                         libraryRepository = app.libraryRepository,
                         targetLanguageForBook = { url ->
                             readerGraph.translation.activeMode(url)?.target.orEmpty()
+                        },
+                        sourceLanguageForBook = { url ->
+                            readerGraph.translation.activeMode(url)?.source
                         },
                         onDismiss = { readerGraph.appGlossary?.dismissSheet() },
                     )

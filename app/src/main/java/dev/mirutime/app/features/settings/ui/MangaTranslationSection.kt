@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,7 +63,7 @@ fun MangaTranslationSection(showPerformance: Boolean = false) {
     val scope = rememberCoroutineScope()
     var ui by remember { mutableStateOf(MangaFeature.UiState(false, 0L, MangaFeature.knownSources())) }
     var downloading by remember { mutableStateOf(false) }
-    var percent by remember { mutableStateOf(0) }
+    var percent by remember { mutableIntStateOf(0) }
     var downloadName by remember { mutableStateOf("") }
     var downloadError by remember { mutableStateOf(false) }
     var confirmDownload by remember { mutableStateOf(false) }

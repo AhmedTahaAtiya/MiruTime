@@ -35,6 +35,10 @@ class HostOptionsRegistry {
     private val lock = Any()
     private val cfByHost = mutableMapOf<String, Entry<CfOptions>>()
     private val uaByHost = mutableMapOf<String, Entry<String>>()
+    // WebView UA that minted cf_clearance for a host: the clearance is bound
+    // to that fingerprint, so later HTTP requests must present it. Not owner-
+    // keyed: plugin dispose must not wipe a solved clearance's UA.
+    private val solvedUaByHost = mutableMapOf<String, String>()
     private val refererByHost = mutableMapOf<String, Entry<String>>()
     private val authByHost = mutableMapOf<String, Entry<String>>()
     private val imageOriginByHost = mutableMapOf<String, Entry<String>>()
@@ -51,8 +55,13 @@ class HostOptionsRegistry {
         uaByHost[host] = Entry(owner, userAgent)
     }
 
+    fun setSolvedUserAgent(host: String, userAgent: String): Unit = platformSynchronized(lock) {
+        if (userAgent.isNotBlank()) solvedUaByHost[host] = userAgent
+    }
+
+    // Solved UA wins over a plugin-registered override.
     fun userAgent(host: String): String? = platformSynchronized(lock) {
-        uaByHost[host]?.value
+        solvedUaByHost[host] ?: uaByHost[host]?.value
     }
 
     // Per-host Referer override from a plugin's `referer` global (NoveLA:

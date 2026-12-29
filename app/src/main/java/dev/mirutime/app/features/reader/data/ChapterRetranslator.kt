@@ -1,6 +1,7 @@
 package dev.mirutime.app.features.reader.data
 
 import dev.mirutime.app.features.reader.document.ReaderDocument
+import dev.mirutime.core.reader.sameBookKey
 import dev.mirutime.app.features.translation.data.ChapterTranslationConfig
 import dev.mirutime.app.features.translation.data.ChapterTranslationPlanner
 import dev.mirutime.app.features.translation.domain.TranslationRequest
@@ -31,7 +32,7 @@ internal class ChapterRetranslator(
         }
         try {
             val document = currentDocument(bookUrl, chapterIndex)
-                ?.takeIf { !it.translationOnly }
+                ?.takeIf { !it.translationOnly && sameBookKey(it.bookUrl, bookUrl) }
                 ?: return false
             val chapterConfig = config(bookUrl) ?: return false
             val request = ChapterTranslationPlanner.request(document, chapterConfig)

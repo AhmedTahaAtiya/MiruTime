@@ -32,7 +32,10 @@ import dev.mirutime.translator.internal.throttledTranslator
 import dev.mirutime.translator.internal.urlWithQuery
 import dev.mirutime.translator.internal.validateChunkLines
 import dev.mirutime.translator.internal.withProviderTimeout
+import dev.mirutime.translator.TranslationRequestMeta
 import dev.mirutime.translator.redactedMessage
+import dev.mirutime.translator.sanitizeLogTitle
+import dev.mirutime.translator.sanitizeLogTitles
 import dev.mirutime.translator.statusCode
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -80,7 +83,11 @@ internal class GoogleFreeProvider(
 
     override suspend fun translate(request: ProviderRequest): ProviderResult {
         val plan = splitToBudget(request.units, maxChars, id)
-        val chunks = chunkUnits(plan.units, maxChars, "\n")
+        // Isolate multiline units so embedded newlines cannot shift adjacent
+        // single-line titles/labels inside a newline-delimited chunk.
+        val chunks = chunkUnits(plan.units, maxChars, "\n") { unit ->
+            '\n' in unit.text || '\r' in unit.text
+        }
         val translate: suspend (TextChunk) -> String = throttledTranslator(concurrency, 1_000) { chunk ->
             translateChunk(chunk, request)
         }
@@ -139,7 +146,7 @@ internal class GoogleFreeProvider(
         logContext = ExecutionLogContext(request.meta, chunk.indices.size, chunk.text.length),
     )
 
-    override suspend fun detect(text: String): LanguageCode? {
+    override suspend fun detect(text: String, meta: TranslationRequestMeta?): LanguageCode? {
         if (text.isBlank()) return null
 
         val sample = text.take(200)
@@ -153,7 +160,7 @@ internal class GoogleFreeProvider(
                 listener.onEvent(
                     TranslationLogEvent(
                         requestId = idValue,
-                        sessionId = idValue,
+                        sessionId = meta?.sessionId ?: idValue,
                         kind = TranslationOperationKind.DETECT,
                         timestampMs = startedTs,
                         provider = id,
@@ -167,6 +174,13 @@ internal class GoogleFreeProvider(
                         outcome = outcome,
                         error = error,
                         isFinal = isFinal,
+                        bookTitle = sanitizeLogTitle(meta?.bookTitle),
+                        bookTitles = sanitizeLogTitles(meta?.bookTitles),
+                        bookCount = meta?.bookCount,
+                        chapterTitle = sanitizeLogTitle(meta?.chapterTitle),
+                        chapterIndex = meta?.chapterIndex,
+                        pageIndex = meta?.pageIndex,
+                        pageIndexes = meta?.pageIndexes.orEmpty(),
                     ),
                 )
             }

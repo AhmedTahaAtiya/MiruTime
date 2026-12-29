@@ -17,6 +17,8 @@ object MangaFeature {
         pageUrlsFor: suspend (bookUrl: String, chapterIndex: Int) -> List<String>,
         targetFor: (bookUrl: String) -> MangaTranslationTarget?,
         manager: () -> TranslationManager?,
+        contextFor: suspend (bookUrl: String, chapterIndex: Int) -> MangaChapterContext? =
+            { _, _ -> null },
     ): MangaArtifacts = error("plain build has no manga impl")
 
     fun compiledIn(): Boolean = false

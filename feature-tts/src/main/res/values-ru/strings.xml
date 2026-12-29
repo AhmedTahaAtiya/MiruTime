@@ -78,6 +78,8 @@
     <string name="rd_tts_saved_delete_confirm">Удалить</string>
     <string name="rd_tts_saved_detail_fmt">%1$.2f× · тон %2$.2f</string>
     <string name="rd_tts_floating_player">Плавающий плеер</string>
+    <string name="rd_tts_image_signal">Сигнал о картинках</string>
+    <string name="rd_tts_image_signal_desc">Тихо сообщать звуком о картинке, когда экран выключен или приложение не на переднем плане.</string>
     <string name="rd_tts_mini_player">Мини-плеер</string>
     <string name="rd_tts_mini_player_desc">Оставлять мини-плеер в меню ридера, даже когда озвучка выключена.</string>
     <string name="rd_tts_floating_open">Открыть плавающий TTS-плеер</string>

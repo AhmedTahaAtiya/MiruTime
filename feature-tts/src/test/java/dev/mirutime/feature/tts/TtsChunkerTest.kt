@@ -37,6 +37,25 @@ class TtsChunkerTest {
     }
 
     @Test
+    fun `image with alt is never spoken`() {
+        val doc = document(
+            paragraph(0, "One."),
+            ReaderBlock(
+                BlockId("local://book#chapter=1", 1),
+                BlockKind.Image,
+                "alt text is never spoken",
+                imageRef = "cover.jpg",
+            ),
+            paragraph(2, "Two."),
+        )
+
+        val chunks = TtsChunker.chunks(doc)
+
+        assertEquals(listOf("One.", "Two."), chunks.map { it.text })
+        assertEquals(listOf(0, 2), chunks.map { it.blockId.index })
+    }
+
+    @Test
     fun `ready translation wins over original`() {
         val doc = document(paragraph(0, "Hello world."))
 

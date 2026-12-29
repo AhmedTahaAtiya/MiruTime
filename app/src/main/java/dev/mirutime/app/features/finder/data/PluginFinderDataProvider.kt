@@ -1328,9 +1328,30 @@ internal fun mapCatalogPage(
             genres = emptyList(),
             ongoing = false,
             coverUrl = resolveCoverUrl(item.coverUrl, baseUrl),
+            topRightBadge = catalogBadgeText(item.topRightBadge),
+            bottomRightBadge = catalogBadgeText(item.bottomRightBadge),
+            bottomLeftBadge = catalogBadgeText(item.bottomLeftBadge),
         )
     }
     return books
+}
+
+internal const val MAX_CATALOG_BADGE_CHARS = 40
+private val CATALOG_BADGE_WHITESPACE = Regex("[\\s\\u00A0\\u2007\\u202F\\u3000]+")
+
+internal fun catalogBadgeText(raw: String?): String? {
+    val normalized = raw
+        ?.replace(CATALOG_BADGE_WHITESPACE, " ")
+        ?.trim()
+        .orEmpty()
+    if (normalized.isEmpty()) return null
+    val end = when {
+        normalized.length <= MAX_CATALOG_BADGE_CHARS -> normalized.length
+        // Never cut a UTF-16 surrogate pair in half.
+        normalized[MAX_CATALOG_BADGE_CHARS - 1].isHighSurrogate() -> MAX_CATALOG_BADGE_CHARS - 1
+        else -> MAX_CATALOG_BADGE_CHARS
+    }
+    return normalized.substring(0, end).trimEnd()
 }
 
 // The one classification of a feed's links: on a publication feed they are

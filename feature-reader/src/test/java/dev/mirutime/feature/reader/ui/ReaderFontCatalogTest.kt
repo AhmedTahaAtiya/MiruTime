@@ -1,5 +1,8 @@
 package dev.mirutime.feature.reader.ui
 
+import androidx.compose.ui.text.font.FontFamily
+import java.nio.file.Files
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -91,5 +94,65 @@ class ReaderFontCatalogTest {
     fun createsHumanReadableNames() {
         assertEquals("Sans Serif Condensed Light", ReaderFontCatalog.displayName("sans-serif-condensed-light"))
         assertEquals("Noto Sans CJK SC", ReaderFontCatalog.displayName("Noto Sans CJK SC"))
+    }
+
+    @Test
+    fun resolveFontPrefersGenericKeysAndKeepsFallback() {
+        assertEquals(
+            ResolvedFont(FontFamily.Serif, customLoaded = false),
+            ReaderFontCatalog.resolveFont("serif", fallback = FontFamily.Monospace),
+        )
+        assertEquals(
+            ResolvedFont(FontFamily.SansSerif, customLoaded = false),
+            ReaderFontCatalog.resolveFont("sans", fallback = FontFamily.Monospace),
+        )
+        assertEquals(
+            ResolvedFont(FontFamily.Monospace, customLoaded = false),
+            ReaderFontCatalog.resolveFont("mono", fallback = FontFamily.Serif),
+        )
+        assertEquals(
+            ResolvedFont(FontFamily.Monospace, customLoaded = false),
+            ReaderFontCatalog.resolveFont("unknown", fallback = FontFamily.Monospace),
+        )
+        assertEquals(
+            ResolvedFont(FontFamily.Serif, customLoaded = false),
+            ReaderFontCatalog.resolveFont(
+                key = "unknown",
+                customFontPath = "/nonexistent/missing-font.ttf",
+            ),
+        )
+        assertEquals(FontFamily.Serif, ReaderFontCatalog.fontFamily("serif"))
+    }
+
+    @Test
+    fun `preload caches a missing custom font and resolveFont falls back`() = runTest {
+        val missing = "/nonexistent/mirutime/missing-font.ttf"
+
+        assertNull(ReaderFontCatalog.preloadCustomFont(null))
+        assertNull(ReaderFontCatalog.preloadCustomFont(missing))
+        assertEquals(
+            ResolvedFont(FontFamily.Monospace, customLoaded = false),
+            ReaderFontCatalog.resolveFont(
+                key = "unknown",
+                customFontPath = missing,
+                fallback = FontFamily.Monospace,
+            ),
+        )
+    }
+
+    @Test
+    fun `unreadable custom font file preloads to null and resolveFont falls back`() = runTest {
+        val file = Files.createTempFile("mirutime-font", ".ttf").toFile()
+        try {
+            file.writeBytes(byteArrayOf(0, 1, 2, 3))
+
+            assertNull(ReaderFontCatalog.preloadCustomFont(file.absolutePath))
+            assertEquals(
+                ResolvedFont(FontFamily.Serif, customLoaded = false),
+                ReaderFontCatalog.resolveFont("serif", customFontPath = file.absolutePath),
+            )
+        } finally {
+            file.delete()
+        }
     }
 }

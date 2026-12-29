@@ -11,6 +11,7 @@ import java.io.PrintStream
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,6 +27,8 @@ class SettingsStoreTest {
         assertEquals(defaultPromptPresets, loaded.promptPresets)
         assertEquals(180, loaded.timeoutSeconds)
         assertEquals(1440, loaded.backupIntervalMinutes)
+        assertEquals(250, loaded.downloadPageDelayMs)
+        assertEquals(2000, loaded.downloadDelayMs)
         assertTrue(loaded.novelPrompts.isEmpty())
         assertTrue(loaded.pluginTranslation.isEmpty())
         assertTrue(loaded.novelTranslation.isEmpty())
@@ -217,6 +220,7 @@ class SettingsStoreTest {
             catalogCoverBackfill = false,
             massAddDelayMs = 1500,
             downloadDelayMs = 2500,
+            downloadPageDelayMs = 300,
             autoBackup = true,
             backupDirectory = "content://tree/backups",
             backupMaxCount = 9,
@@ -580,6 +584,105 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun translationLogSettingsDefaultsClampAndRoundTrip() {
+        val values = InMemoryKeyValueStore()
+        val defaults = SettingsStore(values).load()
+        assertEquals(defaultTranslationLogProviders, defaults.translationLogEnabledProviders)
+        assertEquals(DefaultTranslationLogMaxEntries, defaults.translationLogMaxEntries)
+
+        val settings = PersistedSettings(
+            translationLogEnabledProviders = listOf(
+                "DEEPL",
+                "not-a-provider",
+                "GEMINI",
+                "DEEPL",
+            ),
+            translationLogMaxEntries = 50,
+        )
+        SettingsStore(values).save(settings)
+
+        val loaded = SettingsStore(values).load()
+        assertEquals(listOf("GEMINI", "DEEPL"), loaded.translationLogEnabledProviders)
+        assertEquals(100, loaded.translationLogMaxEntries)
+    }
+
+    @Test
+    fun translationLogSettingsDistinguishMissingFromExplicitEmpty() {
+        val explicitEmpty = InMemoryKeyValueStore()
+        SettingsStore(explicitEmpty).save(
+            PersistedSettings(translationLogEnabledProviders = emptyList()),
+        )
+        assertTrue(SettingsStore(explicitEmpty).load().translationLogEnabledProviders.isEmpty())
+
+        val missing = InMemoryKeyValueStore()
+        assertEquals(
+            defaultTranslationLogProviders,
+            SettingsStore(missing).load().translationLogEnabledProviders,
+        )
+
+        val clampedHigh = InMemoryKeyValueStore()
+        SettingsStore(clampedHigh).save(PersistedSettings(translationLogMaxEntries = 99_999))
+        assertEquals(
+            MaxTranslationLogMaxEntries,
+            SettingsStore(clampedHigh).load().translationLogMaxEntries,
+        )
+
+        val corrupt = InMemoryKeyValueStore()
+        corrupt.put(mapOf("TRANSLATION_LOG_ENABLED_PROVIDERS" to "2;1;4:GEM"))
+        assertEquals(
+            defaultTranslationLogProviders,
+            SettingsStore(corrupt).load().translationLogEnabledProviders,
+        )
+    }
+
+    @Test
+    fun translationLogSettingsSurviveApplyAndSnapshot() {
+        val previous = AppSettings.persistedSnapshot()
+        try {
+            assertTrue(
+                AppSettings.translationLogEnabledProviders.containsAll(
+                    defaultTranslationLogProviders,
+                ),
+            )
+            assertEquals(DefaultTranslationLogMaxEntries, AppSettings.translationLogMaxEntries)
+
+            AppSettings.applyPersisted(
+                PersistedSettings(
+                    translationLogEnabledProviders = listOf("GOOGLE_FREE"),
+                    translationLogMaxEntries = 500,
+                ),
+            )
+            assertEquals(setOf("GOOGLE_FREE"), AppSettings.translationLogEnabledProviders)
+            assertEquals(500, AppSettings.translationLogMaxEntries)
+            val snapshot = AppSettings.persistedSnapshot()
+            assertEquals(listOf("GOOGLE_FREE"), snapshot.translationLogEnabledProviders)
+            assertEquals(500, snapshot.translationLogMaxEntries)
+
+            AppSettings.applyPersisted(
+                PersistedSettings(
+                    translationLogEnabledProviders = emptyList(),
+                    translationLogMaxEntries = 999_999,
+                ),
+            )
+            assertEquals(emptySet<String>(), AppSettings.translationLogEnabledProviders)
+            assertEquals(MaxTranslationLogMaxEntries, AppSettings.translationLogMaxEntries)
+        } finally {
+            AppSettings.applyPersisted(previous)
+        }
+    }
+
+    @Test
+    fun legacyBackupJsonWithoutTranslationLogSettingsUsesDefaults() {
+        val json = Json { ignoreUnknownKeys = true }
+        val decoded = json.decodeFromString(
+            PersistedSettings.serializer(),
+            """{"provider":"GEMINI","geminiModel":"gemini-3.5-flash-lite"}""",
+        )
+        assertEquals(defaultTranslationLogProviders, decoded.translationLogEnabledProviders)
+        assertEquals(DefaultTranslationLogMaxEntries, decoded.translationLogMaxEntries)
+    }
+
+    @Test
     fun `ui scale is clamped on restore`() {
         val previous = AppSettings.persistedSnapshot()
         try {
@@ -649,6 +752,276 @@ class SettingsStoreTest {
         assertFalse(text.contains("SECRET_BODY_VALUE"))
         assertTrue(text.contains("compatibleFormat=off"))
         assertTrue(text.contains("promptRawMode=true"))
+    }
+
+    @Test
+    fun `app font settings default, round trip, clear and apply`() {
+        val defaults = SettingsStore(InMemoryKeyValueStore()).load()
+        assertEquals(AppFontDefault, defaults.appFontFamily)
+        assertNull(defaults.appCustomFontFile)
+        assertNull(defaults.appCustomFontName)
+
+        val values = InMemoryKeyValueStore()
+        val settings = PersistedSettings(
+            appFontFamily = "serif",
+            appCustomFontFile = "font-abc123.ttf",
+            appCustomFontName = "My Display Font",
+        )
+        SettingsStore(values).save(settings)
+        val loaded = SettingsStore(values).load()
+        assertEquals(settings, loaded)
+        assertEquals("serif", loaded.appFontFamily)
+        assertEquals("font-abc123.ttf", loaded.appCustomFontFile)
+        assertEquals("My Display Font", loaded.appCustomFontName)
+        assertFalse(loaded.toString().contains("font-abc123.ttf"))
+        assertFalse(loaded.toString().contains("My Display Font"))
+
+        val cleared = InMemoryKeyValueStore()
+        cleared.put(
+            mapOf(
+                "APP_FONT_CUSTOM_FILE" to "",
+                "APP_FONT_CUSTOM_NAME" to "",
+                "APP_FONT_FAMILY" to "",
+            ),
+        )
+        val clearedLoaded = SettingsStore(cleared).load()
+        assertNull(clearedLoaded.appCustomFontFile)
+        assertNull(clearedLoaded.appCustomFontName)
+        assertEquals(AppFontDefault, clearedLoaded.appFontFamily)
+
+        val previous = AppSettings.persistedSnapshot()
+        try {
+            AppSettings.applyPersisted(settings)
+            assertEquals("serif", AppSettings.appFontFamily)
+            assertEquals("font-abc123.ttf", AppSettings.appCustomFontFile)
+            assertEquals("My Display Font", AppSettings.appCustomFontName)
+            val snapshot = AppSettings.persistedSnapshot()
+            assertEquals("serif", snapshot.appFontFamily)
+            assertEquals("font-abc123.ttf", snapshot.appCustomFontFile)
+            assertEquals("My Display Font", snapshot.appCustomFontName)
+
+            AppSettings.applyPersisted(PersistedSettings())
+            assertEquals(AppFontDefault, AppSettings.appFontFamily)
+            assertNull(AppSettings.appCustomFontFile)
+            assertNull(AppSettings.appCustomFontName)
+            assertNull(AppSettings.persistedSnapshot().appCustomFontFile)
+
+            AppSettings.applyPersisted(
+                PersistedSettings(
+                    appFontFamily = "",
+                    appCustomFontFile = null,
+                    appCustomFontName = "Orphan name",
+                ),
+            )
+            assertEquals(AppFontDefault, AppSettings.appFontFamily)
+            assertNull(AppSettings.appCustomFontFile)
+            assertNull(AppSettings.appCustomFontName)
+        } finally {
+            AppSettings.applyPersisted(previous)
+        }
+    }
+
+    @Test
+    fun `plugin delays default to empty`() {
+        val loaded = SettingsStore(InMemoryKeyValueStore()).load()
+
+        assertTrue(loaded.downloadDelayBySource.isEmpty())
+        assertTrue(loaded.chapterOpenDelayBySource.isEmpty())
+    }
+
+    @Test
+    fun `plugin delays round trip including an explicit zero`() {
+        val values = InMemoryKeyValueStore()
+        val settings = PersistedSettings(
+            downloadDelayBySource = mapOf("wtr-lab" to 0, "other:source" to 4_000),
+            chapterOpenDelayBySource = mapOf("wtr-lab" to 1_500),
+        )
+
+        SettingsStore(values).save(settings)
+        val loaded = SettingsStore(values).load()
+
+        assertEquals(settings, loaded)
+        assertEquals(0, loaded.downloadDelayBySource["wtr-lab"])
+        assertEquals(4_000, loaded.downloadDelayBySource["other:source"])
+        assertEquals(1_500, loaded.chapterOpenDelayBySource["wtr-lab"])
+    }
+
+    @Test
+    fun `plugin delays clamp on load and drop blank or malformed entries`() {
+        val values = InMemoryKeyValueStore()
+        values.put(
+            mapOf(
+                "DOWNLOAD_DELAY_BY_SOURCE" to SettingsStore.encodeRecords(
+                    listOf(
+                        listOf("a", "-100"),
+                        listOf("b", "99999"),
+                        listOf("", "500"),
+                        listOf("c", "not-a-number"),
+                    ),
+                ),
+                "CHAPTER_OPEN_DELAY_BY_SOURCE" to SettingsStore.encodeRecords(
+                    listOf(listOf("a", "25000")),
+                ),
+            ),
+        )
+
+        val loaded = SettingsStore(values).load()
+
+        assertEquals(mapOf("a" to 0, "b" to MaxPluginDelayMs), loaded.downloadDelayBySource)
+        assertEquals(mapOf("a" to MaxPluginDelayMs), loaded.chapterOpenDelayBySource)
+    }
+
+    @Test
+    fun `per plugin delay helpers clamp and clear overrides`() {
+        val previous = AppSettings.persistedSnapshot()
+        try {
+            AppSettings.applyPersisted(PersistedSettings())
+            AppSettings.setDownloadDelayOverrideMs("wtr", 0)
+            assertEquals(0, AppSettings.downloadDelayOverrideMs("wtr"))
+            AppSettings.setDownloadDelayOverrideMs("wtr", 99_999)
+            assertEquals(MaxPluginDelayMs, AppSettings.downloadDelayOverrideMs("wtr"))
+            AppSettings.setDownloadDelayOverrideMs("wtr", -1)
+            assertEquals(0, AppSettings.downloadDelayOverrideMs("wtr"))
+            AppSettings.clearDownloadDelayOverride("wtr")
+            assertNull(AppSettings.downloadDelayOverrideMs("wtr"))
+
+            AppSettings.setChapterOpenDelayMs("wtr", 0)
+            assertTrue(AppSettings.chapterOpenDelayBySource.isEmpty())
+            AppSettings.setChapterOpenDelayMs("wtr", 2_000)
+            assertEquals(2_000, AppSettings.chapterOpenDelayMs("wtr"))
+            AppSettings.setChapterOpenDelayMs("wtr", 50_000)
+            assertEquals(MaxPluginDelayMs, AppSettings.chapterOpenDelayMs("wtr"))
+            assertEquals(0, AppSettings.chapterOpenDelayMs("unknown"))
+
+            AppSettings.applyPersisted(
+                PersistedSettings(
+                    downloadDelayBySource = mapOf("wtr" to -5, "x" to 50_000),
+                    chapterOpenDelayBySource = mapOf("wtr" to 50_000),
+                ),
+            )
+            assertEquals(
+                mapOf("wtr" to 0, "x" to MaxPluginDelayMs),
+                AppSettings.downloadDelayBySource.toMap(),
+            )
+            assertEquals(
+                mapOf("wtr" to MaxPluginDelayMs),
+                AppSettings.chapterOpenDelayBySource.toMap(),
+            )
+            assertEquals(
+                AppSettings.downloadDelayBySource.toMap(),
+                AppSettings.persistedSnapshot().downloadDelayBySource,
+            )
+        } finally {
+            AppSettings.applyPersisted(previous)
+        }
+    }
+
+    @Test
+    fun `jitter defaults to 25 percent and round trips including explicit zero`() {
+        val defaults = SettingsStore(InMemoryKeyValueStore()).load()
+        assertEquals(DefaultDelayJitterPercent, defaults.delayJitterPercent)
+        assertTrue(defaults.downloadJitterBySource.isEmpty())
+
+        val values = InMemoryKeyValueStore()
+        val settings = PersistedSettings(
+            delayJitterPercent = 40,
+            downloadJitterBySource = mapOf("wtr-lab" to 0, "other:source" to 50),
+        )
+        SettingsStore(values).save(settings)
+        val loaded = SettingsStore(values).load()
+
+        assertEquals(settings, loaded)
+        assertEquals(40, loaded.delayJitterPercent)
+        assertEquals(0, loaded.downloadJitterBySource["wtr-lab"])
+        assertEquals(50, loaded.downloadJitterBySource["other:source"])
+    }
+
+    @Test
+    fun `jitter settings clamp on load and drop blank or malformed entries`() {
+        val values = InMemoryKeyValueStore()
+        values.put(
+            mapOf(
+                "DELAY_JITTER_PERCENT" to 999,
+                "DOWNLOAD_JITTER_BY_SOURCE" to SettingsStore.encodeRecords(
+                    listOf(
+                        listOf("a", "-5"),
+                        listOf("b", "999"),
+                        listOf("", "10"),
+                        listOf("c", "not-a-number"),
+                    ),
+                ),
+            ),
+        )
+
+        val loaded = SettingsStore(values).load()
+
+        assertEquals(MaxDelayJitterPercent, loaded.delayJitterPercent)
+        assertEquals(mapOf("a" to 0, "b" to MaxDelayJitterPercent), loaded.downloadJitterBySource)
+    }
+
+    @Test
+    fun `per plugin jitter helpers clamp, inherit and clear overrides`() {
+        val previous = AppSettings.persistedSnapshot()
+        try {
+            AppSettings.applyPersisted(PersistedSettings())
+            assertEquals(DefaultDelayJitterPercent, AppSettings.delayJitterPercent)
+            assertEquals(
+                DefaultDelayJitterPercent,
+                AppSettings.downloadJitterPercentFor("wtr"),
+            )
+
+            AppSettings.setDownloadJitterOverridePercent("wtr", 0)
+            assertEquals(0, AppSettings.downloadJitterOverridePercent("wtr"))
+            assertEquals(0, AppSettings.downloadJitterPercentFor("wtr"))
+            AppSettings.setDownloadJitterOverridePercent("wtr", 999)
+            assertEquals(MaxDelayJitterPercent, AppSettings.downloadJitterOverridePercent("wtr"))
+            AppSettings.setDownloadJitterOverridePercent("wtr", -1)
+            assertEquals(0, AppSettings.downloadJitterOverridePercent("wtr"))
+            AppSettings.clearDownloadJitterOverride("wtr")
+            assertNull(AppSettings.downloadJitterOverridePercent("wtr"))
+            assertEquals(
+                DefaultDelayJitterPercent,
+                AppSettings.downloadJitterPercentFor("wtr"),
+            )
+
+            AppSettings.applyPersisted(
+                PersistedSettings(
+                    delayJitterPercent = 999,
+                    downloadJitterBySource = mapOf("x" to 0, "y" to -5, "z" to 80),
+                ),
+            )
+            assertEquals(MaxDelayJitterPercent, AppSettings.delayJitterPercent)
+            assertEquals(
+                mapOf("x" to 0, "y" to 0, "z" to MaxDelayJitterPercent),
+                AppSettings.downloadJitterBySource.toMap(),
+            )
+            assertEquals(
+                AppSettings.downloadJitterBySource.toMap(),
+                AppSettings.persistedSnapshot().downloadJitterBySource,
+            )
+        } finally {
+            AppSettings.applyPersisted(previous)
+        }
+    }
+
+    @Test
+    fun `applyPersisted drops zero chapter open delays but keeps explicit zero download overrides`() {
+        val previous = AppSettings.persistedSnapshot()
+        try {
+            AppSettings.applyPersisted(
+                PersistedSettings(
+                    downloadDelayBySource = mapOf("x" to 0),
+                    chapterOpenDelayBySource = mapOf("x" to 0, "y" to 700),
+                ),
+            )
+
+            assertEquals(mapOf("x" to 0), AppSettings.downloadDelayBySource.toMap())
+            assertEquals(mapOf("y" to 700), AppSettings.chapterOpenDelayBySource.toMap())
+            assertFalse("x" in AppSettings.persistedSnapshot().chapterOpenDelayBySource)
+            assertEquals(0, AppSettings.persistedSnapshot().downloadDelayBySource["x"])
+        } finally {
+            AppSettings.applyPersisted(previous)
+        }
     }
 
     private class InMemoryKeyValueStore(

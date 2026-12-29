@@ -8,7 +8,6 @@
     <string name="book_sel_action_mark_unread">Tandai belum dibaca</string>
     <string name="book_sel_action_delete_translations">Hapus terjemahan</string>
     <string name="book_sel_action_delete_downloads">Hapus unduhan</string>
-    <string name="book_ch_size_cd">Ukuran bab: %1$s</string>
     <plurals name="book_sel_delete_translations_desc_plural">
         <item quantity="other">Hapus terjemahan tersimpan untuk %1$d bab yang dipilih?</item>
     </plurals>

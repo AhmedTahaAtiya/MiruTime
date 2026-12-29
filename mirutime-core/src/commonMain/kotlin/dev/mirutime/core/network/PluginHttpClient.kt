@@ -498,6 +498,13 @@ class PluginHttpClient(
                             gate.enterCooldown(host, success = false)
                             throw challengeError()
                         }
+                        // Pin the WebView UA that minted cf_clearance: every
+                        // later request to this host must keep presenting it.
+                        val solvedUa = solution.userAgent?.takeIf { it.isNotBlank() }
+                        if (solvedUa != null && hostOptions != null) {
+                            hostOptions.setSolvedUserAgent(host, solvedUa)
+                            logger.d("net", "event=cf-solved-ua host=$host")
+                        }
                         if (solution.cookies.isNotEmpty()) {
                             // The solver reports name=value only; a clearance is
                             // host-wide, so pin Path=/ (Secure on https) instead

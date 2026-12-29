@@ -6,6 +6,5 @@
     <string name="loading_translating">جارٍ الترجمة…</string>
     <string name="loading_installing">جارٍ التثبيت…</string>
     <string name="loading_adding_folder">جارٍ إضافة مجلد…</string>
-    <string name="loading_pinning">جارٍ تحديث التثبيت…</string>
     <string name="loading_adding_to_queue">جارٍ الإضافة إلى قائمة الانتظار…</string>
 </resources>

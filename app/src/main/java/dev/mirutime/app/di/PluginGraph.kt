@@ -292,6 +292,9 @@ class PluginGraph(
                 ssrfGuard = cfSsrfGuard,
                 cfGate = cfGate,
                 manualCapture = { url, options -> cfSolver.capture(url, options, id) },
+                onSolvedUserAgent = { host, userAgent ->
+                    hostOptions.setSolvedUserAgent(host, userAgent)
+                },
             )
         }
 

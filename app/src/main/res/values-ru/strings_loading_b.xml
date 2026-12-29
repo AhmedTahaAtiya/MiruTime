@@ -6,6 +6,5 @@
     <string name="loading_translating">Переводим…</string>
     <string name="loading_installing">Устанавливаем…</string>
     <string name="loading_adding_folder">Добавляем папку…</string>
-    <string name="loading_pinning">Обновляем закрепление…</string>
     <string name="loading_adding_to_queue">Добавляем в очередь…</string>
 </resources>

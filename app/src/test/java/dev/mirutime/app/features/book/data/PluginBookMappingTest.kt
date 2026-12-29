@@ -76,6 +76,26 @@ class PluginBookMappingTest {
     }
 
     @Test
+    fun `rating accepts Rating prefix and comma decimal separator`() {
+        assertEquals(4.35f, parsePluginRating("Rating: 8.7/10"), 0.0001f)
+        assertEquals(4.35f, parsePluginRating("rating: 8.7/10"), 0.0001f)
+        assertEquals(4.35f, parsePluginRating("Rating:\u00A08.7/10"), 0.0001f)
+        assertEquals(4.3f, parsePluginRating("Rating: 4.3"), 0.0001f)
+        assertEquals(4.6f, parsePluginRating("4,6"), 0.0001f)
+        assertEquals(4.75f, parsePluginRating("Rating: 9,5/10"), 0.0001f)
+        assertEquals(4.35f, parsePluginRating("8,7\u00A0/10"), 0.0001f)
+    }
+
+    @Test
+    fun `rank is not a rating`() {
+        assertEquals(0f, parsePluginRating("Rank: 3"), 0.0001f)
+        assertEquals(0f, parsePluginRating("rank #12"), 0.0001f)
+        // Distinguishing cases: without the rank guard these parse as numbers.
+        assertEquals(0f, parsePluginRating("5/10 Rank 3"), 0.0001f)
+        assertEquals(0f, parsePluginRating("Rating: 9.5/10 (RANK 3)"), 0.0001f)
+    }
+
+    @Test
     fun `status maps to ongoing`() {
         assertTrue(pluginStatusOngoing("Ongoing"))
         assertTrue(pluginStatusOngoing("Releasing (ongoing)"))

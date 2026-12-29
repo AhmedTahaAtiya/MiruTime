@@ -3,6 +3,7 @@ package dev.mirutime.app.features.book.ui
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -88,6 +89,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -366,6 +368,16 @@ internal fun bookToolCount(
     else -> 4
 }
 
+private data class BookMetadataJobInput(
+    val bookUrl: String,
+    val title: String,
+    val description: String,
+    val chapters: List<Pair<Int, String>>,
+    val includeChapterTitles: Boolean,
+    val status: String?,
+    val genres: List<String>,
+)
+
 @Composable
 internal fun BookScreen(
     bookUrl: String,
@@ -522,7 +534,7 @@ internal fun BookScreen(
     }
     var videoSourceProbing by remember(bookUrl) { mutableIntStateOf(0) }
     var videoSourceHandledRefresh by remember(bookUrl) { mutableIntStateOf(0) }
-    var videoSourceRefresh by remember(bookUrl) { mutableStateOf(0) }
+    var videoSourceRefresh by remember(bookUrl) { mutableIntStateOf(0) }
     // No "download + translate" switch: a download translates when the book
     // already has an active translation pair/config, otherwise it stays a
     // plain download. The choice follows `translationConfigured` below.
@@ -707,9 +719,9 @@ internal fun BookScreen(
     } else {
         novelTranslationStates
     }
-    val translationMode = activeTranslationMode(bookUrl)
-    val translationPresentation = translationPresentationFor(bookUrl)
-    val translationConfigured = ChapterTranslationPlanner.config(bookUrl, translationMode) != null
+    val translationMode = activeTranslationMode(book?.bookUrl ?: bookUrl)
+    val translationPresentation = translationPresentationFor(book?.bookUrl ?: bookUrl)
+    val translationConfigured = ChapterTranslationPlanner.config(book?.bookUrl ?: bookUrl, translationMode) != null
     val bulkTranslator = remember(provider, readerGraph) {
         ChapterBulkTranslator(
             provider = provider,
@@ -721,7 +733,7 @@ internal fun BookScreen(
     // Selection cleanup for the browser is only run once the confirmed
     // delete actually succeeds; cancel and failure leave the selection.
     var pendingTranslationDeleteDone by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var seenReadyTranslations by remember(bookUrl) { mutableStateOf(0) }
+    var seenReadyTranslations by remember(bookUrl) { mutableIntStateOf(0) }
 
     // The export reports progress in a notification; ask once, never block the
     // export on the answer (the tiles show the same progress in-app).
@@ -1663,28 +1675,50 @@ internal fun BookScreen(
     // FULL scope: title, synopsis and chapter titles arrive from the shared
     // metadata controller; the page itself keeps the originals.
     val metadata by readerGraph.metadataTranslations.state.collectAsState()
-    val metadataConfig = metadataConfigFor(bookUrl)
-    // Wait for the chapter list: submitting an empty list here would stick
-    // until an unrelated metadata change, so chapter titles stay untranslated.
-    LaunchedEffect(current, metadataConfig, chaptersLoading, translationPresentation.chapterTitles) {
-        if (chaptersLoading) return@LaunchedEffect
-        val loaded = current ?: return@LaunchedEffect
-        val config = metadataConfig ?: return@LaunchedEffect
-        readerGraph.metadataTranslations.hydrate(loaded.bookUrl, config)
-        readerGraph.metadataTranslations.submitBook(
-            BookMetadataJob(
+    val metadataKey = current?.bookUrl ?: bookUrl
+    val metadataConfig = metadataConfigFor(metadataKey)
+    val metadataInput = remember(
+        current?.bookUrl,
+        current?.title,
+        current?.description,
+        current?.status,
+        current?.genres,
+        current?.chapters,
+        translationPresentation.chapterTitles,
+    ) {
+        current?.let { loaded ->
+            BookMetadataJobInput(
                 bookUrl = loaded.bookUrl,
                 title = loaded.title,
                 description = loaded.description,
                 chapters = loaded.chapters.map { it.index to it.title },
-                config = config,
                 includeChapterTitles = translationPresentation.chapterTitles,
                 status = loaded.status,
                 genres = loaded.genres,
+            )
+        }
+    }
+    // Wait for the chapter list: submitting an empty list here would stick
+    // until an unrelated metadata change, so chapter titles stay untranslated.
+    LaunchedEffect(metadataInput, metadataConfig, chaptersLoading) {
+        if (chaptersLoading) return@LaunchedEffect
+        val input = metadataInput ?: return@LaunchedEffect
+        val config = metadataConfig ?: return@LaunchedEffect
+        readerGraph.metadataTranslations.hydrate(input.bookUrl, config)
+        readerGraph.metadataTranslations.submitBook(
+            BookMetadataJob(
+                bookUrl = input.bookUrl,
+                title = input.title,
+                description = input.description,
+                chapters = input.chapters,
+                config = config,
+                includeChapterTitles = input.includeChapterTitles,
+                status = input.status,
+                genres = input.genres,
             ),
         )
     }
-    val metadataEntry = metadata[bookUrl]?.takeIf { it.config == metadataConfig }
+    val metadataEntry = metadata[metadataKey]?.takeIf { it.config == metadataConfig }
     val glossaryOn = AppSettings.glossaryEnabled
     var glossaryTermCount by remember(bookUrl, glossaryOn) { mutableStateOf<Int?>(null) }
     var glossaryBookAvailable by remember(bookUrl, glossaryOn) { mutableStateOf<Boolean?>(null) }
@@ -4420,6 +4454,7 @@ private fun ChapterBrowser(
     // Long-press starts manual range selection; the Select toolbar button is a
     // separate range sheet for marking a from-to span read/unread.
     val selectionActive = selectionState.active
+    BackHandler(enabled = selectionActive) { selectionState = selectionState.close() }
     LaunchedEffect(book.chapters) {
         selectionState = selectionState.prune(
             validKeys = book.chapters.map { it.index }.toSet(),
@@ -4500,7 +4535,7 @@ private fun ChapterBrowser(
     // squeezes the usable strip exactly like the nav bar does.
     val imeBottomPx = with(density) { LocalImeBottom.current.toPx() }
     val windowHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
-    var selectionBarBottomPx by remember { mutableStateOf(0f) }
+    var selectionBarBottomPx by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(selectionActive) {
         if (!selectionActive) {
             // Stale bounds must not short-circuit the next transition.
@@ -4670,7 +4705,7 @@ private fun ChapterBrowser(
         // The selection bar floats over the window's bottom edge, so its
         // measured height is what the list reserves below the last chapter.
         // Measuring beats a constant: the bar grows with the font scale.
-        var selectionBarHeightPx by remember { mutableStateOf(0) }
+        var selectionBarHeightPx by remember { mutableIntStateOf(0) }
         val selectionBarInset = if (selectionActive) {
             with(LocalDensity.current) { selectionBarHeightPx.toDp() } + MiruSpace.S
         } else {

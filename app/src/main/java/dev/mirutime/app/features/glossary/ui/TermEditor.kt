@@ -55,6 +55,8 @@ internal class TermEditorState(
     initialTranslation: String? = null,
     /** The candidate's other spellings; a creating editor starts with them. */
     initialVariants: List<String> = emptyList(),
+    /** Source language used if a new term creates the book glossary on save. */
+    private val createSourceLanguage: String? = null,
     private val onClose: () -> Unit,
 ) {
     val isCreating: Boolean = termUid == null
@@ -88,7 +90,8 @@ internal class TermEditorState(
         get() = !busy &&
             targetLang.isNotBlank() &&
             sanitizeTermText(source).isNotEmpty() &&
-            sanitizeTermText(translation).isNotEmpty()
+            sanitizeTermText(translation).isNotEmpty() &&
+            (!isCreating || createGlossaryId != null || bookId != null)
 
     /** The spellings the reader already knows, preferred one included. */
     val variants: List<String>
@@ -268,6 +271,7 @@ internal class TermEditorState(
     /** Where a save lands: the shared term, or this book's copy of it. */
     private suspend fun GlossaryRepository.targetGlossaryId(): Long? = when {
         isCreating -> createGlossaryId
+            ?: bookId?.let { ensureBookGlossary(it, createSourceLanguage).glossaryId }
         record == null -> null
         onlyThisBook && bookId != null -> ensureBookGlossary(bookId).glossaryId
         else -> record?.glossary?.glossaryId

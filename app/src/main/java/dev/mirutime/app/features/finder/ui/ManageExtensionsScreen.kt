@@ -3,6 +3,7 @@
 package dev.mirutime.app.features.finder.ui
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -184,6 +185,7 @@ fun ManageExtensionsScreen(
     var selection by remember { mutableStateOf(RangeSelection<String>()) }
     val selected = selection.selected
     val selectionMode = selection.active
+    BackHandler(enabled = selectionMode) { selection = selection.close() }
     var confirmBulk by remember { mutableStateOf(false) }
     var repoText by remember { mutableStateOf(provider.repoUrl()) }
     var repoSheetOpen by remember { mutableStateOf(false) }
@@ -348,7 +350,7 @@ fun ManageExtensionsScreen(
     val selectionBarBottom = contentPadding.calculateBottomPadding() + MiruSpace.S
     // Measured, never a constant: the plate grows with the font scale, and the
     // list must still scroll its last row clear of it.
-    var selectionBarHeightPx by remember { mutableStateOf(0) }
+    var selectionBarHeightPx by remember { mutableIntStateOf(0) }
     val selectionBarInset = if (selectionMode) {
         selectionBarBottom + with(LocalDensity.current) { selectionBarHeightPx.toDp() } + MiruSpace.S
     } else {
@@ -840,6 +842,7 @@ fun ManageExtensionsScreen(
         // A new plugin must never inherit the previous one's sheet state.
         key(plugin.id) {
             PluginSettingsSheet(
+                pluginId = plugin.id,
                 name = plugin.name,
                 description = stringResource(
                     R.string.finder_source_meta_fmt,

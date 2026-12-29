@@ -8,9 +8,12 @@ import dev.mirutime.translator.MetadataTranslationRequest
 import dev.mirutime.translator.PromptSpec
 import dev.mirutime.translator.ProviderId
 import dev.mirutime.translator.TranslationManager
+import dev.mirutime.translator.TranslationOperationKind
+import dev.mirutime.translator.TranslationRequestMeta
 import dev.mirutime.translator.TranslationRevision
 import dev.mirutime.translator.TranslationScope
 import dev.mirutime.translator.TranslationUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /** One chapter translation job, independent of the translator library types. */
 data class TranslationRequest(
@@ -27,6 +30,10 @@ data class TranslationRequest(
     val scope: TranslationScope = TranslationScope.STANDARD,
     // Canonical Room bookId when known (e.g. download queue); falls back to URL lookup.
     val canonicalBookId: Long? = null,
+    // Diagnostic context only: never part of the cache identity.
+    val bookTitle: String? = null,
+    val chapterTitle: String? = null,
+    val chapterIndex: Int? = null,
 )
 
 data class ChapterTranslationResult(
@@ -64,12 +71,19 @@ data class MetadataRequest(
     val target: LanguageCode,
     val provider: ProviderId,
     val prompt: PromptSpec?,
+    val kind: TranslationOperationKind = TranslationOperationKind.METADATA,
+    val bookTitle: String? = null,
+    val bookTitles: List<String> = emptyList(),
+    val bookCount: Int? = null,
+    // Shared with TranslationLogStore enrichment; null means the engine generates one.
+    val logSessionId: String? = null,
 )
 
 data class MetadataTranslationResult(
     val translations: Map<Int, String>,
     val provider: ProviderId,
     val model: String?,
+    val logSessionId: String? = null,
 )
 
 interface TranslationEngine {
@@ -100,6 +114,13 @@ class ManagerTranslationEngine(
                     prompt = request.prompt,
                     scope = request.scope,
                     revision = request.revision,
+                    meta = TranslationRequestMeta(
+                        sessionId = nextTranslationSessionId("chapter"),
+                        kind = TranslationOperationKind.CHAPTER,
+                        bookTitle = request.bookTitle,
+                        chapterTitle = request.chapterTitle,
+                        chapterIndex = request.chapterIndex,
+                    ),
                 ),
             )
         ) {
@@ -116,8 +137,9 @@ class ManagerTranslationEngine(
 
     override suspend fun translateMetadata(
         request: MetadataRequest,
-    ): Outcome<MetadataTranslationResult> =
-        when (
+    ): Outcome<MetadataTranslationResult> {
+        val sessionId = request.logSessionId ?: nextTranslationSessionId("metadata")
+        return when (
             val result = manager.translateMetadata(
                 MetadataTranslationRequest(
                     bookId = request.bookId,
@@ -127,6 +149,13 @@ class ManagerTranslationEngine(
                     target = request.target,
                     provider = request.provider,
                     prompt = request.prompt,
+                    meta = TranslationRequestMeta(
+                        sessionId = sessionId,
+                        kind = request.kind,
+                        bookTitle = request.bookTitle,
+                        bookTitles = request.bookTitles,
+                        bookCount = request.bookCount,
+                    ),
                 ),
             )
         ) {
@@ -135,11 +164,18 @@ class ManagerTranslationEngine(
                     translations = result.value.translations.toIndexTranslations(),
                     provider = result.value.provider,
                     model = result.value.model,
+                    logSessionId = sessionId,
                 ),
             )
             is Outcome.Err -> result
         }
+    }
 }
+
+private val translationSessionCounter = AtomicLong(0L)
+
+private fun nextTranslationSessionId(prefix: String): String =
+    "$prefix-${System.currentTimeMillis()}-${translationSessionCounter.incrementAndGet()}"
 
 private fun Map<String, String>.toIndexTranslations(): Map<Int, String> =
     mapNotNull { (id, text) -> id.toIntOrNull()?.let { index -> index to text } }.toMap()

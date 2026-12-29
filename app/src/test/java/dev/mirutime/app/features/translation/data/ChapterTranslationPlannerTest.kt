@@ -172,6 +172,43 @@ class ChapterTranslationPlannerTest {
     }
 
     @Test
+    fun `diagnostic book and chapter context rides along without changing cache identity`() {
+        val config = ChapterTranslationConfig(mode = mode(), prompt = null)
+        val base = ChapterTranslationPlanner.request(
+            document(BlockKind.Heading to "Heading", BlockKind.Paragraph to "Body"),
+            config,
+        )
+        val withContext = ChapterTranslationPlanner.request(
+            document(BlockKind.Heading to "Heading", BlockKind.Paragraph to "Body").copy(
+                bookTitle = "My Novel",
+                title = "Chapter 5",
+            ),
+            config,
+        )
+        val fromHtml = ChapterTranslationPlanner.requestFromHtml(
+            bookUrl = bookUrl,
+            chapterUrl = chapterUrl,
+            html = "<h2>Heading</h2><p>Body</p>",
+            config = config,
+            bookTitle = "My Novel",
+            chapterTitle = "Chapter 5",
+            chapterIndex = 5,
+        )
+
+        assertEquals("My Novel", withContext?.bookTitle)
+        assertEquals("Chapter 5", withContext?.chapterTitle)
+        assertEquals(2, withContext?.chapterIndex)
+        assertEquals(base?.let(::translationConfigKey), withContext?.let(::translationConfigKey))
+        assertEquals(
+            withContext?.let(::translationConfigKey),
+            fromHtml?.let(::translationConfigKey),
+        )
+        assertEquals(5, fromHtml?.chapterIndex)
+        assertEquals("My Novel", fromHtml?.bookTitle)
+        assertEquals("Chapter 5", fromHtml?.chapterTitle)
+    }
+
+    @Test
     fun `html request uses the same cleaned blocks as the reader`() {
         AppSettings.novelRegexRules[bookUrl] = listOf(
             RegexRule(

@@ -8,7 +8,6 @@
     <string name="book_sel_action_mark_unread">Okunmadı işaretle</string>
     <string name="book_sel_action_delete_translations">Çevirileri sil</string>
     <string name="book_sel_action_delete_downloads">İndirmeleri sil</string>
-    <string name="book_ch_size_cd">Bölüm boyutu: %1$s</string>
     <plurals name="book_sel_delete_translations_desc_plural">
         <item quantity="one">Seçilen %1$d bölümün kayıtlı çevirisi kaldırılsın mı?</item>
         <item quantity="other">Seçilen %1$d bölümün kayıtlı çevirileri kaldırılsın mı?</item>

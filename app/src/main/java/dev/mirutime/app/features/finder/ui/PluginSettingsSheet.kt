@@ -30,6 +30,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import dev.mirutime.app.R
+import dev.mirutime.app.features.settings.data.AppSettings
+import dev.mirutime.app.features.settings.data.MaxDelayJitterPercent
+import dev.mirutime.app.features.settings.data.MaxPluginDelayMs
 import dev.mirutime.uikit.LocalMiruExtraColors
 import dev.mirutime.uikit.MiruPickerHeader
 import dev.mirutime.uikit.MiruSize
@@ -39,6 +42,9 @@ import dev.mirutime.uikit.ChoiceOption
 import dev.mirutime.uikit.ChoiceSheet
 import dev.mirutime.uikit.MiruChipFlow
 import dev.mirutime.uikit.MiruFilterChip
+import dev.mirutime.uikit.SettingsHint
+import dev.mirutime.uikit.SettingsRadioRow
+import dev.mirutime.uikit.SettingsSliderRow
 import dev.mirutime.uikit.SettingsValueRow
 import dev.mirutime.uikit.SheetSection
 import dev.mirutime.app.features.finder.domain.PluginSetting
@@ -46,8 +52,8 @@ import dev.mirutime.app.features.finder.domain.PluginSettingChipLabelMax
 import dev.mirutime.app.features.finder.domain.fitsChipRow
 import dev.mirutime.uikit.MiruTextField
 
-// Per-plugin settings sheet. Only two groups now:
-// 1) the app-owned base URL;
+// Per-plugin settings sheet. Three app-owned groups plus the plugin's own:
+// 1) the app-owned base URL and per-plugin delays;
 // 2) the plugin's own settings, rendered only when the plugin declared them
 //    (`settings` from FinderDataProvider.settingsSchema,
 //    `getSettingsSchema` / `lua_preferences`). Every setting is its own
@@ -61,6 +67,7 @@ import dev.mirutime.uikit.MiruTextField
 // Translation and uninstall live in the actions sheet, not here.
 @Composable
 fun PluginSettingsSheet(
+    pluginId: String,
     name: String,
     description: String,
     baseUrl: String,
@@ -76,6 +83,16 @@ fun PluginSettingsSheet(
 ) {
     val context = LocalContext.current
     var url by remember { mutableStateOf(baseUrl) }
+    var delayEdited by remember { mutableStateOf(false) }
+    val globalDelayMs = AppSettings.downloadDelayMs
+    val downloadOverride = AppSettings.downloadDelayBySource[pluginId]
+    val effectiveDownloadMs = (downloadOverride ?: globalDelayMs)
+        .coerceIn(0, MaxPluginDelayMs)
+    val globalJitterPercent = AppSettings.delayJitterPercent
+    val jitterOverride = AppSettings.downloadJitterBySource[pluginId]
+    val effectiveJitterPercent = (jitterOverride ?: globalJitterPercent)
+        .coerceIn(0, MaxDelayJitterPercent)
+    val openDelayMs = AppSettings.chapterOpenDelayBySource[pluginId] ?: 0
 
     AppBottomSheet(
         title = name,
@@ -84,9 +101,10 @@ fun PluginSettingsSheet(
         doneLabel = stringResource(R.string.finder_save),
         onDone = {
             onSave(url)
-            // Only confirm a save the sheet actually represents. The base URL
+            // Only confirm a save the sheet actually represents: the base URL
             // is app-owned, but an empty schema has no plugin settings to save.
-            if (settings.isNotEmpty()) {
+            // A delay change is app-owned and saved live, so it also counts.
+            if (settings.isNotEmpty() || delayEdited) {
                 Toast.makeText(context, R.string.finder_plugin_saved, Toast.LENGTH_SHORT).show()
             }
             onClose()
@@ -102,6 +120,102 @@ fun PluginSettingsSheet(
                 modifier = Modifier.fillMaxWidth(),
                 plate = false,
             )
+        }
+        val sameAsGlobalLabel = stringResource(
+            R.string.finder_plugin_delay_same_as_global_fmt,
+            stringResource(R.string.st_ms_fmt, globalDelayMs),
+        )
+        SheetSection(
+            title = stringResource(R.string.finder_plugin_download_delay),
+            summary = if (downloadOverride == null) {
+                sameAsGlobalLabel
+            } else {
+                stringResource(R.string.st_ms_fmt, downloadOverride)
+            },
+        ) {
+            SettingsRadioRow(
+                title = sameAsGlobalLabel,
+                selected = downloadOverride == null,
+                onClick = {
+                    if (AppSettings.downloadDelayOverrideMs(pluginId) != null) {
+                        AppSettings.clearDownloadDelayOverride(pluginId)
+                        delayEdited = true
+                    }
+                },
+            )
+            SettingsSliderRow(
+                title = stringResource(R.string.finder_plugin_download_delay_custom),
+                valueText = stringResource(R.string.st_ms_fmt, effectiveDownloadMs),
+                value = effectiveDownloadMs.toFloat(),
+                range = 0f..MaxPluginDelayMs.toFloat(),
+                steps = 39,
+                onChange = {
+                    val value = it.toInt()
+                    if (AppSettings.downloadDelayOverrideMs(pluginId) != value) {
+                        AppSettings.setDownloadDelayOverrideMs(pluginId, value)
+                        delayEdited = true
+                    }
+                },
+            )
+            SettingsHint(text = stringResource(R.string.finder_plugin_download_delay_hint))
+        }
+        val sameAsGlobalJitterLabel = stringResource(
+            R.string.finder_plugin_jitter_same_as_global_fmt,
+            stringResource(R.string.st_percent_fmt, globalJitterPercent),
+        )
+        SheetSection(
+            title = stringResource(R.string.finder_plugin_jitter),
+            summary = if (jitterOverride == null) {
+                sameAsGlobalJitterLabel
+            } else {
+                stringResource(R.string.st_percent_fmt, jitterOverride)
+            },
+        ) {
+            SettingsRadioRow(
+                title = sameAsGlobalJitterLabel,
+                selected = jitterOverride == null,
+                onClick = {
+                    if (AppSettings.downloadJitterOverridePercent(pluginId) != null) {
+                        AppSettings.clearDownloadJitterOverride(pluginId)
+                        delayEdited = true
+                    }
+                },
+            )
+            SettingsSliderRow(
+                title = stringResource(R.string.finder_plugin_jitter_custom),
+                valueText = stringResource(R.string.st_percent_fmt, effectiveJitterPercent),
+                value = effectiveJitterPercent.toFloat(),
+                range = 0f..MaxDelayJitterPercent.toFloat(),
+                steps = MaxDelayJitterPercent - 1,
+                onChange = {
+                    val value = it.toInt()
+                    if (AppSettings.downloadJitterPercentFor(pluginId) != value) {
+                        AppSettings.setDownloadJitterOverridePercent(pluginId, value)
+                        delayEdited = true
+                    }
+                },
+            )
+            SettingsHint(text = stringResource(R.string.finder_plugin_jitter_hint))
+        }
+        SheetSection(
+            title = stringResource(R.string.finder_plugin_chapter_open_delay),
+            summary = stringResource(R.string.st_ms_fmt, openDelayMs),
+        ) {
+            SettingsSliderRow(
+                title = stringResource(R.string.finder_plugin_chapter_open_delay_slider),
+                valueText = stringResource(R.string.st_ms_fmt, openDelayMs),
+                value = openDelayMs.toFloat(),
+                range = 0f..MaxPluginDelayMs.toFloat(),
+                steps = 39,
+                onChange = {
+                    val value = it.toInt()
+                    if (AppSettings.chapterOpenDelayMs(pluginId) != value) {
+                        AppSettings.setChapterOpenDelayMs(pluginId, value)
+                        delayEdited = true
+                    }
+                },
+            )
+            SettingsHint(text = stringResource(R.string.finder_plugin_chapter_open_delay_hint))
         }
         when {
             // A retry is running: the failed row is replaced by progress, so a

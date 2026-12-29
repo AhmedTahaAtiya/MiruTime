@@ -28,20 +28,15 @@
     <string name="book_ch_read_badge">✓ ПРОЧИТАНО</string>
 
     <!-- Extra screens sheet -->
-    <string name="more_managers_title">Менеджеры</string>
-    <string name="more_managers_stub">Менеджеры загрузок и плагинов будут жить здесь.</string>
     <string name="extra_regex">Регулярные выражения</string>
     <string name="extra_extensions">Управление расширениями</string>
 
     <!-- Download manager -->
-    <string name="dl_in_progress_fmt">В процессе (%1$d)</string>
-    <string name="dl_completed_fmt">Завершено (%1$d)</string>
     <string name="dl_empty_active">Сейчас ничего не скачивается.</string>
     <string name="dl_empty_done">Пока ничего не скачано.</string>
     <string name="dl_status_queued">В очереди</string>
     <string name="dl_status_downloading_fmt">Скачивание: %1$d%%</string>
     <string name="dl_cancel_cd">Отменить загрузку</string>
-    <string name="dl_delete_cd">Удалить из списка</string>
     <string name="dl_tab_downloaded">Скачано</string>
     <string name="dl_tab_queue">Очередь</string>
     <string name="dl_storage_title">Хранилище устройства</string>
@@ -50,11 +45,12 @@
     <string name="dl_storage_manga_translations">Переводы манги</string>
     <string name="dl_storage_images">Картинки</string>
     <string name="dl_storage_texts">Тексты (оригинал)</string>
-    <string name="dl_storage_translations">Переводы</string>
     <string name="dl_storage_video">Видео</string>
     <string name="dl_settings">Настройки загрузок</string>
-    <string name="dl_settings_sub">Кеш страниц и очистка</string>
-    <string name="dl_settings_desc">Кеш страниц манги и очистка</string>
+    <string name="dl_settings_sub">Задержки, кеш страниц и очистка</string>
+    <string name="dl_settings_desc">Задержки, кеш и очистка</string>
+    <string name="dl_page_delay">Задержка между страницами и картинками</string>
+    <string name="dl_page_delay_desc">Между страницами манги и картинками в тексте главы, чтобы избежать блокировки</string>
     <string name="dl_cleanup_section">Очистка</string>
     <string name="dl_cleanup_cache">Только кеш манги</string>
     <string name="dl_cleanup_cache_sub">Кеш страниц; скачанные главы остаются</string>
@@ -69,32 +65,22 @@
     <string name="dl_cleanup_toast_fmt">Освобождено: %1$s</string>
     <string name="dl_confirm_delete_desc">Удалить скачанные главы с устройства?</string>
     <string name="dl_confirm_cleanup_desc">Отменить это нельзя. Будет освобождено: %1$s.</string>
-    <string name="dl_source_summary_fmt">Скачано глав: %1$d из %2$d</string>
     <string name="dl_work_chapters_fmt">%1$d из %2$d глав</string>
     <string name="dl_translation_pending_fmt">Ожидают перевода: %1$d</string>
     <string name="dl_translation_failed_fmt">Ошибок перевода: %1$d</string>
     <string name="dl_translation_queue_fmt">Переводы: ожидают %1$d · ошибок %2$d</string>
-    <string name="dl_work_translations_fmt">Переводов: %1$d</string>
     <string name="dl_more_cd">Ещё действия</string>
     <string name="dl_action_delete">Удалить</string>
     <string name="dl_action_delete_sub">Удалить скачанные главы с устройства</string>
     <string name="dl_action_download_all">Скачать все</string>
     <string name="dl_action_download_all_sub">Поставить в очередь оставшиеся главы</string>
-    <string name="dl_action_download_translated">Скачать все с переводом</string>
-    <string name="dl_action_download_translated_sub">Поставить в очередь главы с активным переводом</string>
-    <string name="dl_action_translate_all">Перевести все</string>
-    <string name="dl_action_translate_all_sub">Перевести скачанные главы</string>
     <string name="dl_action_more_chapters">+100 глав</string>
     <string name="dl_action_more_chapters_sub">Скачать ещё 100 глав</string>
     <string name="dl_toast_queued">Добавлено в очередь</string>
-    <string name="dl_toast_translated">Перевод добавлен в очередь</string>
     <string name="dl_toast_more_chapters">Скачано ещё 100 глав</string>
     <string name="dl_toast_deleted">Удалено из загрузок</string>
-    <string name="dl_queue_paused">Пауза</string>
     <string name="dl_queue_pause_cd">Приостановить загрузку</string>
     <string name="dl_queue_resume_cd">Возобновить загрузку</string>
-    <string name="dl_job_chapters_fmt">Главы %1$d–%2$d</string>
-    <string name="dl_job_with_translation">с переводом</string>
     <string name="dl_channel_name">Загрузки</string>
     <string name="dl_channel_desc">Прогресс скачивания глав и страниц</string>
     <string name="dl_notification_downloading">Скачивание</string>
@@ -125,23 +111,13 @@
     <string name="dl_status_waiting_network">Ожидание сети</string>
     <string name="dl_status_waiting_network_fmt">Ожидание сети: %1$s</string>
     <string name="dl_book_progress_fmt">В очереди глав: %1$d из %2$d · %3$d%%</string>
-    <string name="dl_error_fmt">Последняя ошибка: %1$s</string>
 
     <!-- Settings -->
-    <string name="settings_appearance">Внешний вид</string>
     <string name="settings_appearance_desc">Как приложение выглядит во время чтения</string>
-    <string name="settings_data">Чтение и данные</string>
-    <string name="settings_data_desc">Настройки читалки, перевода, загрузок и бэкапа появятся здесь</string>
-    <string name="settings_nothing">Пока пусто.</string>
 
     <!-- Finder -->
-    <string name="finder_import_title">Импорт локального файла</string>
-    <string name="finder_import_desc">EPUB, FB2, TXT или PDF с вашего устройства.</string>
-    <string name="finder_import_button">Импортировать локальные книги</string>
-    <string name="finder_imported_fmt">«%1$s» импортировано — ищите на полке «Читаю»</string>
 
     <!-- Book screen -->
-    <string name="tool_translator_started">Перевод запущен (заглушка)</string>
     <string name="tool_epub_translation_hint">Включаются только главы, уже переведённые в читалке. Во время экспорта ничего нового не переводится.</string>
     <string name="tool_epub_success_fmt">EPUB сохранён: глав — %1$d</string>
     <string name="tool_epub_failed_fmt">Не удалось сохранить EPUB: %1$s</string>
@@ -164,7 +140,6 @@
     <string name="book_review_translate_stub">Перевод выполняется переводчиком (заглушка)</string>
     <string name="book_plugin">плагин</string>
     <string name="book_by_author_fmt">автор: %1$s</string>
-    <string name="book_came_from_search">Глобальный поиск появится на экране поиска</string>
     <string name="book_title_copied">Название скопировано</string>
     <string name="book_title_show_full">Показать полностью</string>
     <string name="book_title_collapse">Свернуть</string>
@@ -172,8 +147,6 @@
     <string name="book_move_shelf_empty">Полки недоступны.</string>
     <string name="book_move_shelf_desc">Книга на полке «%1$s». Выберите другую — изменение сохранится до конца сеанса.</string>
     <string name="book_moved_fmt">Перемещено в «%1$s»</string>
-    <string name="book_stat_ongoing">Выходит</string>
-    <string name="book_stat_completed">Завершено</string>
     <string name="book_stat_none">—</string>
     <string name="book_stat_read_fmt">прочитано %1$s</string>
     <string name="book_stat_tts_value_fmt">TTS %1$s</string>
@@ -229,7 +202,6 @@
     <string name="book_dl_waiting_network_desc">Нет рабочего соединения. Очередь повторит попытку с задержкой.</string>
     <string name="book_dl_paused_desc">Очередь на паузе; скачанные главы остаются на устройстве.</string>
     <string name="book_dl_failed_desc">Некоторые главы не скачались. Повторите только их.</string>
-    <string name="tool_translator_note">Глобальный режим перевода остаётся в основных настройках.</string>
     <string name="book_continue_fmt">Продолжить · гл. %1$d</string>
     <string name="book_start">Начать · глава 1</string>
     <string name="book_read_again_fmt">Перечитать · гл. %1$d</string>
@@ -240,19 +212,11 @@
     <string name="book_library_update_failed">Не удалось обновить библиотеку. Попробуйте ещё раз.</string>
     <string name="book_library_cleanup_failed">Удалено из библиотеки, но часть скачанных файлов удалить не удалось.</string>
     <string name="book_library_pending">Обновление библиотеки…</string>
-    <string name="book_cd_download_all">Скачать все</string>
-    <string name="book_download_needs_library">Сначала добавьте книгу в библиотеку — загрузки хранятся там</string>
     <string name="book_read_more">Читать далее</string>
     <string name="book_read_less">Свернуть</string>
     <string name="book_section_tools">Инструменты книги</string>
     <string name="tool_translator">Переводчик для книги</string>
     <string name="tool_translator_desc">Переводите новеллу, не меняя глобальный режим</string>
-    <string name="tool_translator_mode">Режим</string>
-    <string name="tool_translator_std">Стандартный</string>
-    <string name="tool_translator_std_hint">Сначала оригинал, под ним перевод</string>
-    <string name="tool_translator_full">Полный</string>
-    <string name="tool_translator_full_hint">Заменяет каждый абзац переводом</string>
-    <string name="tool_run">Запустить</string>
     <string name="tool_epub">Экспорт в EPUB</string>
     <string name="tool_epub_desc">Сохранить книгу как файл EPUB</string>
     <string name="tool_epub_include_translation">Включить переведённые главы</string>
@@ -265,7 +229,6 @@
     <string name="book_chapters_header_fmt">Главы (%1$d)</string>
     <string name="book_ch_search_hint">Поиск глав (номер или название)…</string>
     <string name="book_ch_empty_no_match">Ничего не найдено</string>
-    <string name="book_cd_ch_search">Поиск глав</string>
     <string name="book_cd_ch_scrollbar">Прокрутка списка глав</string>
     <string name="book_select_chapters">Выбрать главы</string>
     <string name="book_select_title">Выбрать главы</string>
@@ -278,16 +241,7 @@
     <string name="book_select_apply">Применить</string>
     <string name="book_select_empty_range">Укажите существующий диапазон глав</string>
     <string name="book_sel_clear">Сбросить</string>
-    <string name="book_sel_translate_cd">Перевести выбранное</string>
-    <string name="book_sel_translate_unconfigured_cd">Перевести выбранное (перевод не настроен)</string>
-    <string name="book_sel_read_cd">Отметить выбранное прочитанным</string>
-    <string name="book_sel_unread_cd">Отметить выбранное непрочитанным</string>
-    <string name="book_sel_delete_translations_cd">Удалить переводы выбранного</string>
-    <string name="book_sel_download_cd">Скачать выбранные главы</string>
-    <string name="book_sel_delete_downloads_cd">Удалить выбранные загрузки</string>
-    <string name="book_sel_download_unavailable_cd">Загрузка пока недоступна</string>
     <string name="book_sel_delete_translations_title">Удалить переводы?</string>
-    <string name="book_sel_delete_translations_desc">Удалить сохранённые переводы для выбранных глав: %1$d?</string>
     <string name="book_sel_delete_translations_confirm">Удалить</string>
     <string name="book_sel_cancel">Отмена</string>
     <string name="book_sel_no_translations_selected">Среди выбранных глав нет переводов</string>
@@ -309,11 +263,8 @@
     <string name="book_review_translate_cd">Перевести отзыв</string>
     <string name="book_review_translated">Переведено</string>
     <string name="book_review_rating_cd_fmt">Оценка %1$s из 5</string>
-    <string name="book_toast_hint_caps">Долгое нажатие на название копирует его</string>
     <string name="book_ch_cd_downloaded">Скачано</string>
     <string name="book_ch_cd_translated">Переведено</string>
-    <string name="book_genres_more_fmt">+%1$d</string>
-    <string name="book_genres_less">Свернуть</string>
 
     <!-- Library -->
     <string name="lib_search_hint">Название, автор, источник…</string>
@@ -379,16 +330,12 @@
     <string name="lib_tap_flip">Нажмите ещё раз, чтобы сменить направление</string>
     <string name="lib_columns_fmt">Колонки: %1$d</string>
     <string name="lib_list_note">В режиме списка всегда горизонтальная карточка.</string>
-    <string name="lib_card_a">A · Название на обложке</string>
-    <string name="lib_card_b">B · Название под обложкой</string>
-    <string name="lib_card_d">D · Название + статистика</string>
     <string name="lib_source_title">Источник</string>
     <string name="lib_source_desc">Показывать книги выбранных источников или все сразу.</string>
     <string name="lib_genres_title">Жанры и теги</string>
     <string name="lib_genres_desc">Показывать книги с любым из них, сразу в обоих местах.</string>
     <string name="lib_sort_title">Порядок сортировки</string>
     <string name="lib_sort_desc">Как упорядочена полка. Нажмите на выбранное ещё раз, чтобы сменить направление.</string>
-    <string name="lib_apply">Применить</string>
     <string name="lib_done">Готово</string>
     <string name="lib_cancel">Отмена</string>
 
@@ -412,23 +359,12 @@
     <string name="type_manga">Манга</string>
     <string name="type_video">Видео</string>
     <string name="type_audio">Аудио</string>
-    <string name="badge_novel">НОВЕЛЛА</string>
-    <string name="badge_manga">МАНГА</string>
-    <string name="badge_video">ВИДЕО</string>
 
     <!-- Card progress wording -->
-    <string name="card_ch_of_fmt">Гл. %1$d из %2$d</string>
-    <string name="card_left_fmt">ост. %1$d</string>
     <string name="card_slash_fmt">%1$d / %2$d гл.</string>
     <string name="card_ratio_fmt">%1$d/%2$d</string>
     <string name="card_next_ch_fmt">Гл. %1$d</string>
     <string name="card_more_fmt">ещё %1$d гл.</string>
-    <string name="card_stat_total">всего</string>
-    <string name="card_stat_read">прочитано</string>
-    <string name="card_stat_left">осталось</string>
-    <string name="card_stat_total_short">всего</string>
-    <string name="card_stat_read_short">прочит.</string>
-    <string name="card_stat_left_short">остал.</string>
 
     <!-- Shelves -->
     <string name="shelf_title">Полки</string>
@@ -469,10 +405,8 @@
     <string name="import_from_storage">Из хранилища</string>
     <string name="import_choose">Выберите файлы EPUB, FB2, TXT или PDF</string>
     <string name="import_multi">Один или несколько файлов · остаются на устройстве</string>
-    <string name="import_samples">Примеры файлов</string>
 
     <!-- Library toasts -->
-    <string name="toast_imported_fmt">«%1$s» импортировано на «Читаю»</string>
     <string name="toast_imported_one">1 локальная книга добавлена в библиотеку</string>
     <string name="toast_import_failed">Не удалось импортировать выбранные файлы</string>
     <string name="import_err_too_large_fmt">Файл слишком большой: %1$d МБ (лимит %2$d МБ).</string>
@@ -485,18 +419,14 @@
 
     <!-- Dashboard -->
     <string name="dash_today">Сегодня</string>
-    <string name="dash_today_desc">Время, которое вы читали и слушали</string>
     <string name="dash_stat_read">прочитано</string>
     <string name="dash_stat_listened">прослушано</string>
-    <string name="dash_stat_today_total">Всего сегодня</string>
     <string name="dash_stat_vs_yesterday_fmt">%1$s к вчерашнему дню</string>
     <string name="dash_week_title">Последние 7 дней</string>
     <string name="dash_week_avg_fmt">в среднем %1$s в день</string>
     <string name="dash_updates">Обновления</string>
-    <string name="dash_updates_desc">Новые главы книг, за которыми следите</string>
     <string name="dash_updates_history">Все обновления</string>
     <string name="dash_history">История</string>
-    <string name="dash_history_desc">Что вы читали недавно</string>
     <string name="dash_history_empty">Пока пусто. Здесь появятся книги, которые вы откроете.</string>
     <string name="dash_history_clear_all">Удалить всё</string>
     <string name="dash_history_delete_title">Удалить запись истории?</string>
@@ -504,7 +434,6 @@
     <string name="dash_history_clear_title">Очистить всю историю?</string>
     <string name="dash_history_clear_desc">Будут удалены все записи истории. Книги, прогресс чтения и загрузки останутся.</string>
     <string name="dash_show_history">Вся история</string>
-    <string name="dash_new">NEW</string>
     <string name="dash_up_to_date">Всё актуально.</string>
     <string name="dash_open">Открыть</string>
     <string name="dash_unit_h">ч</string>
@@ -577,7 +506,6 @@
         <item quantity="many">%1$d книг отмечены непрочитанными</item>
         <item quantity="other">%1$d книг отмечены непрочитанными</item>
     </plurals>
-    <string name="finder_sources_title">Источники</string>
     <string name="finder_sources_desc">Выберите каталог. Закреплённые — сверху.</string>
     <string name="finder_filter_all">Все</string>
     <string name="finder_type_novel">Новеллы</string>
@@ -585,22 +513,13 @@
     <string name="finder_type_video">Видео</string>
     <string name="finder_type_audio">Аудио</string>
     <string name="finder_source_meta_fmt">%1$s · %2$s · v%3$s</string>
-    <string name="finder_pin_cd">Закрепить источник</string>
     <string name="finder_unpin_cd">Открепить источник</string>
     <string name="finder_sources_empty">Нет источников под эти фильтры.</string>
-    <string name="finder_add_title">Добавить книгу</string>
-    <string name="finder_add_desc">Из файла на устройстве или по ссылке.</string>
-    <string name="finder_add_link">Добавить по ссылке</string>
-    <string name="finder_add_link_sub">Вставьте адрес книги из установленного источника</string>
-    <string name="finder_add_link_stub">Добавление по ссылке появится позже (пока фикстуры)</string>
     <string name="finder_catalog_desc">Каталог</string>
     <string name="finder_search_hint">Поиск и фильтры</string>
     <string name="finder_cd_filters">Фильтры</string>
-    <string name="finder_caption_in_library_fmt">%1$s · В библиотеке</string>
     <string name="finder_badge_in_library">В библиотеке</string>
     <string name="finder_chapters_short_fmt">%1$d гл.</string>
-    <string name="finder_added_fmt">Добавлено в библиотеку: %1$s</string>
-    <string name="finder_removed_fmt">Убрано из библиотеки: %1$s</string>
     <string name="finder_no_results">Ничего не найдено</string>
     <string name="finder_no_more">Это всё</string>
     <string name="finder_reset_filters">Сбросить фильтры</string>
@@ -609,7 +528,6 @@
     <string name="finder_error_copy">Копировать ошибку</string>
     <string name="finder_error_copied">Ошибка скопирована</string>
     <string name="finder_sheet_title">Поиск и фильтры</string>
-    <string name="finder_sheet_desc">Один запрос: текст и фильтры. Если у плагина нет API фильтров, они применяются только к загруженной странице.</string>
     <string name="finder_sheet_desc_local">Поиск по каталогу папок с фильтром по формату файла.</string>
     <string name="finder_sheet_desc_plugin">Фильтры, объявленные источником. Выберите фильтры и нажмите Apply.</string>
     <string name="finder_filters_search_hint">Некоторые фильтры могут не применяться к поиску в этом источнике.</string>
@@ -627,9 +545,7 @@
     <string name="finder_sort_title_option">Название</string>
     <string name="finder_sort_asc_cd">По возрастанию</string>
     <string name="finder_sort_desc_cd">По убыванию</string>
-    <string name="finder_genres_title">Жанры</string>
     <string name="finder_status_title">Статус</string>
-    <string name="finder_ongoing_only">Только выходящие</string>
     <string name="finder_filter_loading">Загрузка фильтров…</string>
     <string name="finder_filter_empty">Этот источник не объявляет фильтров.</string>
     <string name="finder_filter_error">Не удалось загрузить фильтры</string>
@@ -638,10 +554,8 @@
     <string name="finder_tag_add_fmt">Добавить: %1$s</string>
     <string name="finder_plugin_translation">Перевод</string>
     <string name="finder_plugin_from_plugin">От плагина</string>
-    <string name="finder_plugin_danger">Опасная зона</string>
     <string name="finder_plugin_uninstall">Удалить плагин</string>
     <string name="finder_presets_title">Пресеты</string>
-    <string name="finder_preset_summary_fmt">Фильтров: %1$d</string>
     <string name="finder_preset_delete_cd">Удалить пресет</string>
     <string name="finder_preset_name_hint">Название пресета</string>
     <string name="finder_preset_limit_fmt">До %1$d пресетов на источник. Удалите один, чтобы сохранить новый.</string>
@@ -696,23 +610,12 @@
     <string name="finder_source_readonly">Только чтение: чтобы изменить скрипт, установите файл или сбросьте его из репозитория.</string>
     <string name="finder_repo_refresh">Обновить список</string>
     <string name="finder_repo_refreshing">Обновление репозитория…</string>
-    <string name="finder_lua_title">Импорт Lua-скрипта</string>
-    <string name="finder_lua_sub">Добавить плагин из файла .lua</string>
-    <string name="finder_installed_title_fmt">Установлено (%1$d)</string>
-    <string name="finder_updates_available_fmt">Доступно обновлений: %1$d</string>
-    <string name="finder_all_up_to_date">Всё актуально</string>
     <string name="finder_update_all">Обновить все</string>
-    <string name="finder_loading">Загрузка…</string>
     <string name="finder_installed_empty">Плагинов пока нет.</string>
-    <string name="finder_available_title_fmt">Доступно (%1$d)</string>
-    <string name="finder_available_desc">Плагины из репозитория</string>
     <string name="finder_available_empty">Всё из репозитория уже установлено.</string>
     <string name="finder_version_update_fmt">v%1$s → v%2$s</string>
     <string name="finder_update">Обновить</string>
     <string name="finder_install">Установить</string>
-    <string name="finder_tab_browse">Обзор</string>
-    <string name="finder_tab_extensions">Расширения</string>
-    <string name="finder_tab_extensions_updates_fmt">Расширения · %1$d</string>
     <string name="finder_gs_entry">Поиск по всем источникам</string>
     <string name="finder_gs_title">Поиск</string>
     <string name="finder_gs_desc">Сразу по всем установленным источникам</string>
@@ -748,7 +651,6 @@
     <string name="finder_action_restart_sub">Отбросить загруженную копию и запустить заново</string>
     <string name="finder_action_uninstall_sub">Удалить с этого устройства</string>
     <string name="finder_add_extension">Добавить расширение</string>
-    <string name="finder_add_extension_sub">Добавить плагин локально, файлом</string>
     <string name="finder_big_add_url">Добавить по ссылке</string>
     <string name="finder_big_import">Импорт локальных книг</string>
     <string name="finder_btn_language">Язык</string>
@@ -759,7 +661,6 @@
     <string name="finder_bulk_title_fmt">Удалить плагинов: %1$d?</string>
     <string name="finder_cd_cancel_selection">Отменить выбор</string>
     <string name="finder_cd_more">Ещё действия</string>
-    <string name="finder_cd_source_settings">Настройки источника</string>
     <string name="finder_cd_plugin_translation">Перевод плагина</string>
     <string name="finder_ext_no_match">Нет расширений под эти фильтры.</string>
     <string name="finder_ext_query_hint">Поиск расширений</string>
@@ -769,9 +670,6 @@
     <string name="finder_ext_status_disabled">Выключено</string>
     <string name="finder_ext_status_enabled">Включено</string>
     <string name="finder_ext_status_updates">Есть обновления</string>
-    <string name="finder_extensions_desc">Lua-плагины приносят каталоги источников в Finder. Встроенные источники остаются отдельно.</string>
-    <string name="finder_info_fmt">Установлено: %1$d</string>
-    <string name="finder_info_updates_fmt">Установлено: %1$d · обновлений: %2$d</string>
     <string name="finder_installed_label">Установлено</string>
     <string name="finder_local_add_folder">Добавить папку</string>
     <string name="finder_local_books_title">Локальные книги</string>
@@ -789,11 +687,8 @@
     <string name="finder_local_not_imported">Нет в библиотеке</string>
     <string name="finder_local_importing">Импорт…</string>
     <string name="finder_local_import_failed">Не удалось импортировать файл</string>
-    <string name="finder_local_import_failed_fmt">Не удалось импортировать: %1$s</string>
     <string name="finder_local_import_failed_count_fmt">Ошибок: %1$d</string>
     <string name="finder_local_import_done_fmt">Импортировано: %1$d</string>
-    <string name="finder_local_import_open">Открыть файл</string>
-    <string name="finder_local_open">Открыть</string>
     <string name="finder_local_pages_short_fmt">%1$d стр.</string>
     <string name="finder_local_catalog_empty">Нет локальных файлов</string>
     <string name="finder_local_catalog_empty_desc">Добавьте папку с файлами EPUB, FB2, TXT или CBZ или проверьте доступ к папкам.</string>
@@ -810,6 +705,20 @@
     <string name="finder_pin_failed">Не удалось сохранить закрепление. Попробуйте снова.</string>
     <string name="finder_plugin_base_url">Базовый URL</string>
     <string name="finder_plugin_base_url_hint">Меняйте, когда сайт переехал на новый адрес. Адрес API следует за ним, если плагин не задаёт свой.</string>
+    <string name="finder_plugin_download_delay">Задержка скачивания</string>
+    <string name="finder_plugin_download_delay_custom">Своя задержка</string>
+    <string name="finder_plugin_delay_same_as_global_fmt">Как глобально — %1$s</string>
+    <string name="st_percent_fmt">%1$d%%</string>
+    <string name="st_network_jitter">Разброс задержки (jitter)</string>
+    <string name="st_network_jitter_desc" formatted="false">Случайная добавка до 50% к задержкам скачивания и страниц. 0% выключает разброс.</string>
+    <string name="finder_plugin_jitter">Разброс задержки скачивания</string>
+    <string name="finder_plugin_jitter_custom">Свой разброс</string>
+    <string name="finder_plugin_jitter_same_as_global_fmt">Как глобально — %1$s</string>
+    <string name="finder_plugin_jitter_hint">Применяется только к задержке скачивания этого плагина. Задержка открытия главы всегда точная.</string>
+    <string name="finder_plugin_download_delay_hint">Действует между главами при скачивании. Страницы манги и картинки по-прежнему используют глобальную задержку страниц. Эта пауза складывается с собственной задержкой плагина (например, wtrlab_chapter_delay у WTR-Lab).</string>
+    <string name="finder_plugin_chapter_open_delay">Задержка открытия главы</string>
+    <string name="finder_plugin_chapter_open_delay_slider">Пауза перед запросом</string>
+    <string name="finder_plugin_chapter_open_delay_hint">Пауза перед сетевым запросом главы. Кэшированные и скачанные главы не ждут.</string>
     <string name="finder_action_failed_fmt">Не удалось выполнить: %1$s</string>
     <string name="finder_plugin_restarted_fmt">Перезапущено: %1$s</string>
     <string name="finder_plugin_saved">Настройки плагина сохранены</string>
@@ -828,7 +737,6 @@
     <string name="finder_sheet_sort_title">Сортировка</string>
     <string name="finder_sheet_type_desc">Показывать только эти типы контента. Ничего не выбрано — все.</string>
     <string name="finder_sheet_type_title">Тип контента</string>
-    <string name="finder_source_management">Управление источниками</string>
     <string name="finder_source_row_fmt">%1$s · в библиотеке: %2$d · %3$s</string>
     <string name="finder_source_sort_language">Язык</string>
     <string name="finder_source_sort_library">Тайтлов в библиотеке</string>
@@ -882,25 +790,6 @@
     <string name="st_reader">Читалка</string>
     <string name="st_reader_header_desc">Типографика, вёрстка и тема</string>
     <string name="st_reader_summary_fmt">%1$d sp · %2$d%%</string>
-    <string name="st_reader_typography">Типографика</string>
-    <string name="st_reader_font">Шрифт</string>
-    <string name="st_reader_font_serif">С засечками</string>
-    <string name="st_reader_font_sans">Без засечек</string>
-    <string name="st_reader_font_system">Системный</string>
-    <string name="st_reader_font_size">Размер шрифта</string>
-    <string name="st_reader_line_height">Межстрочный интервал</string>
-    <string name="st_reader_paragraph_spacing">Отступ между абзацами</string>
-    <string name="st_reader_layout">Вёрстка</string>
-    <string name="st_reader_margins">Поля страницы</string>
-    <string name="st_reader_align">Выравнивание текста</string>
-    <string name="st_reader_align_left">По левому краю</string>
-    <string name="st_reader_align_justify">По ширине</string>
-    <string name="st_reader_theme">Тема читалки</string>
-    <string name="st_reader_theme_section">Тема</string>
-    <string name="st_reader_theme_system">Системная</string>
-    <string name="st_reader_theme_light">Светлая</string>
-    <string name="st_reader_theme_sepia">Сепия</string>
-    <string name="st_reader_theme_dark">Тёмная</string>
     <string name="st_translation">Глобальный перевод</string>
     <string name="st_translation_enable">Включить перевод</string>
     <string name="st_translation_header_desc">Сервисы, промпты и языковые пары</string>
@@ -910,7 +799,7 @@
     <string name="st_regex_header_desc">Замена терминов и очистка текста глав</string>
     <string name="st_regex_summary_fmt">Включено правил: %1$d из %2$d</string>
     <string name="st_network">Сеть</string>
-    <string name="st_network_header_desc">Запросы, задержки и фоновая работа</string>
+    <string name="st_network_header_desc">Запросы и фоновая работа</string>
     <string name="st_network_summary_on">Обход Cloudflare включён</string>
     <string name="st_network_summary_off">Обход Cloudflare выключен</string>
     <string name="db_error_title">База данных несовместима</string>
@@ -930,20 +819,36 @@
     <string name="st_save">Сохранить</string>
     <string name="st_apply">Применить</string>
     <string name="st_delete">Удалить</string>
-    <string name="st_clear">Очистить</string>
     <string name="st_copied">Скопировано в буфер обмена</string>
     <string name="st_on">Вкл.</string>
     <string name="st_off">Выкл.</string>
     <string name="st_status_ok">Ок</string>
     <string name="st_status_fix">Исправить</string>
     <string name="st_status_unavailable">Н/Д</string>
-    <string name="st_seconds_fmt">%1$.1f с</string>
     <string name="st_ms_fmt">%1$d мс</string>
     <string name="st_language">Язык</string>
     <string name="st_language_desc">Язык интерфейса приложения</string>
     <string name="st_language_app">Язык приложения</string>
     <string name="st_language_sheet_desc">Выберите язык или следуйте языку системы.</string>
     <string name="st_language_system">Как в системе</string>
+    <string name="st_app_font">Шрифт приложения</string>
+    <string name="st_app_font_desc">Шрифт интерфейса приложения и видеоплеера. Применяется сразу.</string>
+    <string name="st_app_font_default">По умолчанию (Noto Sans)</string>
+    <string name="st_app_font_custom_unavailable">Файл недоступен</string>
+    <string name="st_app_font_family">Шрифт</string>
+    <string name="st_app_font_serif">С засечками</string>
+    <string name="st_app_font_sans">Без засечек</string>
+    <string name="st_app_font_mono">Моноширинный</string>
+    <string name="st_app_font_custom">Свой шрифт</string>
+    <string name="st_app_font_custom_active">Используется вместо встроенного шрифта</string>
+    <string name="st_app_font_custom_remove">Убрать свой шрифт</string>
+    <string name="st_app_font_custom_none">Не выбран</string>
+    <string name="st_app_font_import_failed">Не удалось импортировать шрифт. Выберите файл TTF, OTF или ZIP</string>
+    <string name="st_app_font_search">Поиск шрифтов</string>
+    <string name="st_app_font_search_empty">Шрифты не найдены</string>
+    <string name="st_app_font_archive_title">Выберите шрифт из архива</string>
+    <string name="st_app_font_archive_desc">В архиве несколько шрифтов. Выберите нужный.</string>
+    <string name="st_app_font_archive_cancel">Отмена</string>
     <string name="st_theme">Тема</string>
     <string name="st_scale">Масштаб</string>
     <string name="st_scale_desc" formatted="false">Размер текста и интерфейса от 50% до 150% с шагом 5%. 100% — системный размер.</string>
@@ -958,8 +863,6 @@
     <string name="st_library_layout_desc">Книги сеткой обложек или списком.</string>
     <string name="st_library_columns">Колонок в сетке</string>
     <string name="st_library_columns_desc">От 2 до 6</string>
-    <string name="st_library_strip">Стиль карточки</string>
-    <string name="st_library_strip_desc">Как карточка показывает название, источник и статистику</string>
     <string name="st_library_chapters">Главы</string>
     <string name="st_library_chapters_desc">Порядок списка глав по умолчанию</string>
     <string name="st_library_chapter_order">Порядок глав</string>
@@ -1022,8 +925,6 @@
     <string name="st_interval_24h">1 день</string>
     <string name="st_interval_72h">3 дня</string>
     <string name="st_interval_week">1 неделя</string>
-    <string name="st_tr_mode">Режим перевода</string>
-    <string name="st_tr_mode_desc">Одна пара для всех новелл или своя для каждой</string>
     <string name="st_tr_global_title">Глобальный перевод</string>
     <string name="st_tr_global_desc">Используется для всех новелл, пока не переопределено для новеллы (страница книги) или для плагина (настройки плагина).</string>
     <string name="st_tr_global_switch">Включить перевод</string>
@@ -1033,8 +934,6 @@
     <string name="st_tr_source">Язык оригинала</string>
     <string name="st_tr_target">Язык перевода</string>
     <string name="st_tr_not_set">Не задан</string>
-    <string name="st_tr_pair_desc">Выберите язык.</string>
-    <string name="st_tr_levels_hint">Перевод включается, если его просит новелла, её плагин или глобальный переключатель. Пара берётся сначала у новеллы, затем у плагина, затем отсюда.</string>
     <string name="st_tr_provider">Сервис перевода</string>
     <string name="st_tr_service_header_desc">Ключи, модели, промпты и лимиты</string>
     <string name="st_tr_provider_choose">Выбор сервиса</string>
@@ -1160,12 +1059,9 @@
     <string name="st_tr_display_desc">Показывать перевод рядом с оригиналом и выбрать, какой текст идёт первым</string>
     <string name="st_glossary">Глоссарий</string>
     <string name="st_glossary_desc2">Имена и термины между главами</string>
-    <string name="st_tr_parallel">Показывать перевод и оригинал вместе</string>
     <string name="st_tr_parallel_desc">Каждый абзац показывается дважды, один под другим</string>
     <string name="st_tr_parallel_title">Параллельный перевод</string>
     <string name="st_tr_parallel_hint">Для всех книг · применяется сразу</string>
-    <string name="st_tr_parallel_order">Какой текст идёт первым</string>
-    <string name="st_tr_parallel_order_desc">В параллельном режиме каждый абзац показывается дважды; это задаёт, какой текст идёт первым.</string>
     <string name="st_tr_order_translation">Сначала перевод</string>
     <string name="st_tr_order_original">Сначала оригинал</string>
     <string name="st_tr_plugins">Перевод по плагинам</string>
@@ -1191,12 +1087,10 @@
     <string name="st_pt_summary_fmt">%1$s → %2$s · %3$s</string>
     <string name="st_pt_sheet_desc">Настройки перевода этого источника.</string>
     <string name="st_pt_enable">Переводить этот источник</string>
-    <string name="st_tr_novel_enable">Переводить эту книгу</string>
     <string name="st_tr_novel_sheet_desc">Настройки перевода этой книги.</string>
     <string name="st_pt_inherit_fmt">Как в глобальных — %1$s</string>
     <string name="st_pt_pair">Языковая пара</string>
     <string name="st_pt_pair_fmt">%1$s → %2$s</string>
-    <string name="st_pt_swap">Поменять языки</string>
     <string name="st_pt_pair_same">Язык оригинала и язык перевода должны отличаться</string>
     <string name="st_pt_global_pair_fmt">Текущая пара: %1$s → %2$s</string>
     <string name="st_pt_scope">Охват</string>
@@ -1275,9 +1169,8 @@
     <string name="st_net_local_network_denied">Доступ запрещён. Репозитории в локальной сети, перевод и видео не работают, пока вы его не разрешите.</string>
     <string name="st_net_local_network_repo_required">Для адреса этого репозитория нужен доступ к локальной сети. Разрешите его в «Настройки → Сеть».</string>
     <string name="st_network_delays">Задержки</string>
-    <string name="st_network_delays_desc">Бережно относитесь к источникам, чтобы не словить блокировку</string>
-    <string name="st_network_download_delay">Задержка между загрузками</string>
-    <string name="st_network_download_delay_desc">Между загрузкой глав, чтобы избежать блокировки</string>
+    <string name="st_network_download_delay">Задержка между главами</string>
+    <string name="st_network_download_delay_desc">Между запросами глав, чтобы избежать блокировки</string>
     <string name="st_network_background">Фоновая работа</string>
     <string name="st_network_battery">Отключить оптимизацию батареи</string>
     <string name="st_network_battery_desc">Нужно для загрузки глав при выключенном экране. На некоторых телефонах (MIUI/HyperOS) система блокирует сеть в фоне.</string>
@@ -1336,7 +1229,6 @@
     <string name="backup_channel_desc">Ход создания копий и объединения с библиотекой</string>
     <string name="backup_notification_backup_title">Создание резервной копии</string>
     <string name="backup_notification_restore_title">Объединение с копией</string>
-    <string name="backup_notification_starting">Запуск…</string>
     <string name="backup_notification_result_fmt">Книг: %1$d (в библиотеке: %2$d), файлов: %3$d, плагинов: %4$d</string>
     <string name="backup_notification_result_same_fmt">Книг: %1$d, файлов: %2$d, плагинов: %3$d</string>
     <string name="backup_notification_auto_done_fmt">Автобекап создан; удалено старых копий: %1$d</string>
@@ -1410,106 +1302,13 @@
     <string name="st_support_logs_failed">Не удалось экспортировать логи</string>
 
     <!-- Reader -->
-    <string name="rd_chapter_fmt">Глава %1$d / %2$d</string>
-    <string name="rd_gap_next_fmt">Далее: %1$s</string>
-    <string name="rd_gap_loading">Загрузка следующей главы…</string>
-    <string name="rd_all_read">Книга прочитана</string>
-    <string name="rd_start_over">В начало</string>
-    <string name="rd_tts">Озвучка</string>
-    <string name="rd_mode">Режим чтения</string>
-    <string name="rd_mode_feed">Лента</string>
-    <string name="rd_mode_paged">Страницы</string>
-    <string name="rd_menu_opens_with">Меню открывается</string>
-    <string name="rd_tap_one">1 касание</string>
-    <string name="rd_tap_two">2 касания</string>
-    <string name="rd_percent_fmt">%1$d%%</string>
-    <string name="rd_manga_page_fmt">Стр. %1$d / %2$d</string>
-    <string name="rd_manga_settings">Настройки манги</string>
-    <string name="rd_manga">Манга</string>
-    <string name="rd_manga_settings_desc">Режим чтения, направление и показ изображений</string>
-    <string name="rd_manga_last_chapter">Последняя глава</string>
-    <string name="rd_manga_end_of_chapter">Конец главы</string>
-    <string name="rd_manga_next_chapter">Следующая глава</string>
-    <string name="rd_manga_prev_chapter">Предыдущая глава</string>
-    <string name="rd_style">Стиль</string>
     <string name="rd_translation">Перевод</string>
-    <string name="rd_prev_chapter">Предыдущая глава</string>
-    <string name="rd_next_chapter">Следующая глава</string>
-    <string name="rd_open_web">Открыть главу в браузере</string>
-    <string name="rd_keep_screen_on">Не гасить экран</string>
-    <string name="rd_fullscreen">Полный экран</string>
-    <string name="rd_selectable_text">Выделяемый текст</string>
-    <string name="rd_single_tap">Одиночный тап</string>
-    <string name="rd_autoscroll">Автоскролл</string>
-    <string name="rd_autoscroll_speed">Скорость автоскролла</string>
-    <string name="rd_autoscroll_speed_value">%1$d dp/с</string>
-    <string name="rd_autoscroll_feed_only">Доступно в режиме ленты</string>
-    <string name="rd_autoscroll_end">Автоскролл остановлен в конце</string>
-    <string name="rd_reading">Чтение</string>
-    <string name="rd_fullscreen_desc">Скрывает системные панели, пока меню закрыто</string>
-    <string name="rd_selectable_text_desc">Долгое нажатие выделяет и копирует текст</string>
-    <string name="rd_loading">Загрузка…</string>
-    <string name="rd_chapter_error">Не удалось загрузить главу</string>
-    <string name="rd_retry">Повторить</string>
-    <string name="rd_reset_style">Сбросить стиль</string>
-    <string name="rd_reset_confirm_title">Сбросить стиль?</string>
-    <string name="rd_reset_confirm_desc">Все настройки читалки вернутся к значениям по умолчанию.</string>
-    <string name="rd_manual_highlight">Ручная подсветка</string>
-    <string name="rd_highlight_color">Цвет подсветки</string>
-    <string name="rd_tts_later">Появится вместе с озвучиванием</string>
-    <string name="rd_tts_settings">Настройки озвучивания</string>
-    <string name="rd_tts_settings_desc">Голос, движок, скорость и тон. Изменения применятся к следующей фразе.</string>
-    <string name="rd_tts_voice">Голос</string>
-    <string name="rd_tts_end_of_book">Конец книги.</string>
-    <string name="tts_notifications_off">Уведомления выключены: озвучивание продолжится в приложении, но элементы управления скрыты.</string>
     <string name="rd_translation_level_fmt">Уровень перевода: %1$s</string>
-    <string name="rd_translation_on">Перевод включён</string>
-    <string name="rd_translation_loading">Перевод…</string>
-    <string name="rd_translation_failed">Ошибка перевода</string>
     <string name="rd_level_novel">Эта новелла</string>
     <string name="rd_level_plugin">Плагин</string>
     <string name="rd_level_global">Глобальный</string>
     <string name="rd_level_none">Выключен</string>
-    <string name="rd_text_color">Цвет текста</string>
-    <string name="rd_background">Фон</string>
-    <string name="rd_custom_background">Свой фон</string>
-    <string name="rd_custom_background_active">Заменяет выбранный фон</string>
-    <string name="rd_custom_background_remove">Убрать свой фон</string>
-    <string name="rd_background_import_failed">Не удалось импортировать изображение</string>
-    <string name="rd_color_auto">Авто</string>
-    <string name="rd_letter_spacing">Межбуквенный интервал</string>
-    <string name="rd_paragraph_indent">Отступ первой строки</string>
-    <string name="rd_first_letter">Буквица</string>
-    <string name="rd_split_sentences">Разбивать на предложения</string>
-    <string name="rd_bold">Полужирный</string>
-    <string name="rd_italic">Курсив</string>
-    <string name="rd_underline">Подчёркивание</string>
-    <string name="rd_shadow">Тень</string>
-    <string name="rd_justify">По ширине</string>
-    <string name="rd_hyphenation">Переносы</string>
-    <string name="rd_font_serif">С засечками</string>
-    <string name="rd_font_sans">Без засечек</string>
-    <string name="rd_font_mono">Моноширинный</string>
-    <string name="rd_margin_start">Поле слева</string>
-    <string name="rd_margin_end">Поле справа</string>
-    <string name="rd_margin_top">Поле сверху</string>
-    <string name="rd_margin_bottom">Поле снизу</string>
-    <string name="rd_font">Шрифт</string>
-    <string name="rd_custom_font">Свой шрифт</string>
-    <string name="rd_custom_font_active">Используется вместо встроенного шрифта</string>
-    <string name="rd_custom_font_remove">Убрать свой шрифт</string>
-    <string name="rd_font_import_failed">Не удалось импортировать шрифт. Выберите файл TTF или OTF</string>
-    <string name="rd_custom_asset_none">Не выбран</string>
-    <string name="rd_font_size">Размер шрифта</string>
-    <string name="rd_line_spacing">Межстрочный интервал</string>
-    <string name="rd_paragraph_spacing">Отступ между абзацами</string>
-    <string name="rd_typography">Типографика</string>
-    <string name="rd_layout">Вёрстка</string>
-    <string name="rd_colors">Цвета</string>
-    <string name="rd_style_desc">Шрифт, интервалы, поля и цвета текста</string>
-    <string name="rd_more_desc">Режим чтения, управление, подсветка и инструменты</string>
     <string name="rd_translation_desc">Перевод текущей новеллы</string>
-    <string name="rd_selection_search">Искать в интернете</string>
 
     <string name="finder_local_manage">Управление локальными папками</string>
     <!-- WebView -->
@@ -1586,15 +1385,11 @@
     <string name="migration_sheet_title">Миграция в другой источник</string>
     <string name="migration_sheet_desc">Найдите книгу в новом источнике, проверьте совпадение глав и запустите перенос. Ничего не удаляется без вашего выбора.</string>
     <string name="migration_old_book_fmt">Исходная книга: %1$s</string>
-    <string name="migration_unknown_source_fmt">Неизвестный источник (%1$s)</string>
-    <string name="migration_source_line_fmt">Источник: %1$s</string>
     <string name="migration_not_in_library">Этой книги нет в библиотеке</string>
     <string name="migration_unknown_error">Неизвестная ошибка</string>
     <string name="migration_loading">Загрузка…</string>
     <string name="migration_loading_sources">Загрузка целевых источников…</string>
     <string name="migration_loading_target">Загрузка глав нового источника…</string>
-    <string name="migration_target_sources">Целевые источники</string>
-    <string name="migration_all_sources">Все источники</string>
     <string name="migration_search_query">Название книги в новом источнике</string>
     <string name="migration_search_action">Искать</string>
     <string name="migration_search_progress_fmt">%1$d/%2$d</string>
@@ -1626,7 +1421,6 @@
     <string name="migration_tab_single">Одна</string>
     <string name="migration_tab_mass">Пачка</string>
     <string name="migration_tab_history">История</string>
-    <string name="migration_pick_book">Выберите книгу из библиотеки</string>
     <string name="migration_change_target">Выбрать другой результат</string>
     <string name="migration_change_book">Другая книга</string>
     <string name="migration_filter_books">Фильтр книг библиотеки</string>
@@ -1635,7 +1429,6 @@
     <string name="migration_no_sources">Нет установленных целевых источников. Сначала добавьте расширение в «Поиске».</string>
     <string name="migration_select_books">Книги для переноса</string>
     <string name="migration_results_title">Результаты поиска</string>
-    <string name="migration_mass_match_fmt">%1$s · %2$s · глав: %3$d из %4$d</string>
     <string name="migration_mass_not_found">Целевая книга не найдена</string>
     <plurals name="migration_bulk_action">
         <item quantity="one">Перенести %1$d книгу</item>
@@ -1657,10 +1450,6 @@
     <string name="migration_status_failed">Ошибка</string>
     <string name="migration_status_cancelled">Отменено</string>
     <string name="migration_status_unknown">Неизвестно</string>
-    <string name="migration_source_book_title">Исходная книга</string>
-    <string name="migration_source_book_desc">Копия из библиотеки, которую вы переносите.</string>
-    <string name="migration_pick_book_desc">Найдите книгу в библиотеке и нажмите на неё.</string>
-    <string name="migration_target_sources_desc">Поиск идёт только по включённым источникам.</string>
     <string name="migration_source_meta_fmt">%1$s · книг в библиотеке: %2$d</string>
     <string name="migration_filter_action_fmt">Источники · %1$d/%2$d</string>
     <string name="migration_filter_title">Параметры миграции</string>
@@ -1694,9 +1483,7 @@
     <string name="migration_selected_short_fmt">Выбрано: %1$d</string>
     <string name="migration_select_all">Выбрать все</string>
     <string name="migration_clear_all">Снять выбор</string>
-    <string name="migration_source_meta_unknown_fmt">%1$s · Глав: —</string>
     <string name="migration_meta_join_fmt">%1$s · %2$s</string>
-    <string name="migration_library_title">В библиотеке</string>
     <plurals name="migration_library_count">
         <item quantity="one">%1$d книга</item>
         <item quantity="few">%1$d книги</item>
@@ -1709,9 +1496,7 @@
     <string name="migration_history_title">История переносов</string>
     <string name="migration_history_empty_desc">Запусти перенос — он появится здесь.</string>
     <string name="migration_unmatched_title">Без пары</string>
-    <string name="migration_results_desc">Проверьте совпадение глав перед запуском.</string>
     <string name="migration_target_desc">Копия, которая заменит старую книгу.</string>
-    <string name="migration_options_desc">Выберите, что переносится вместе с книгой.</string>
     <string name="migration_option_progress_desc">Место, где вы остановились.</string>
     <string name="migration_option_body_desc">Скачанный текст глав.</string>
     <string name="migration_option_translations_desc">Сохранённые переводы глав.</string>
@@ -1742,14 +1527,7 @@
     <string name="video_variant_checking">Проверяем…</string>
     <string name="video_variant_fallback">Вариант %1$d</string>
     <string name="video_subtitle_track">Дорожка субтитров</string>
-    <string name="video_episodes">Эпизоды</string>
-    <string name="video_episodes_desc_fmt">%1$s · %2$d эпизодов</string>
-    <string name="video_episode_fmt">Серия %1$d</string>
-    <string name="video_episode_current">Текущий</string>
-    <string name="video_episode_watched">Просмотрен</string>
-    <string name="video_playback">Воспроизведение</string>
     <string name="video_speed">Скорость</string>
-    <string name="video_current_fmt">Текущий: %1$s</string>
     <string name="video_quality">Качество</string>
     <string name="video_voiceover">Озвучка</string>
     <string name="video_audio">Аудиодорожка</string>
@@ -1757,12 +1535,10 @@
     <string name="video_subtitles">Субтитры</string>
     <string name="video_subtitles_off">Выкл.</string>
     <string name="video_subtitles_none">Для этого потока нет субтитров.</string>
-    <string name="video_screen">Экран</string>
     <string name="video_keep_screen">Не гасить экран во время просмотра</string>
     <string name="video_keep_screen_desc">Только пока видео воспроизводится</string>
     <string name="video_auto_next">Автовоспроизведение следующего эпизода</string>
     <string name="video_auto_next_desc">Продолжать, когда эпизод заканчивается</string>
-    <string name="video_gestures">Жесты</string>
     <string name="video_gesture_double_tap">Двойной тап — перемотка</string>
     <string name="video_gesture_vertical_swipe">Свайп — яркость и громкость</string>
     <string name="video_gesture_long_press">Удержание — скорость 2x</string>
@@ -1775,7 +1551,6 @@
     <string name="video_seconds_value">%1$s с</string>
     <string name="video_gesture_sensitivity">Чувствительность свайпа</string>
     <string name="video_gesture_sensitivity_desc">Меньше — перемотка начинается раньше</string>
-    <string name="video_quality_choose">Выберите качество</string>
     <string name="video_quality_choose_desc">Для всех эпизодов этой книги. Потом можно сменить в настройках плеера.</string>
     <string name="video_source_fmt">Источник %1$d</string>
     <string name="video_track_fmt">Дорожка %1$d</string>
@@ -1825,7 +1600,6 @@
     <string name="book_source_open_page">Открыть страницу источника</string>
     <string name="book_source_login_webview">Войти (WebView)</string>
     <string name="book_source_login_desc">VIP-главы и cookies</string>
-    <string name="book_source_page_desc">Открыть страницу источника во встроенном браузере</string>
     <string name="book_download_panel_desc">Следующие главы от текущей позиции</string>
     <string name="book_download_next_desc">От текущей позиции</string>
     <string name="book_download_all_unread_desc">Все непрочитанные главы</string>
@@ -1833,8 +1607,6 @@
     <string name="book_tool_source">Источник</string>
     <string name="book_tools_scope">Только для этого тайтла</string>
     <string name="book_tool_epub_no_chapters">Нет скачанных глав</string>
-    <string name="rd_book_not_found">Книга не найдена</string>
-    <string name="rd_no_chapters">Нет глав</string>
     <string name="updates_remaining_hm_fmt">%1$d ч %2$d мин</string>
     <string name="updates_remaining_m_fmt">%1$d мин</string>
     <string name="dash_load_error">Не удалось загрузить данные главной</string>
@@ -1891,8 +1663,6 @@
     <string name="st_manga_ahead_desc">Сколько страниц после текущей готовится заранее</string>
     <string name="st_manga_ahead_safe">На 4 ГБ держите 2–5 страниц; на 8 ГБ — до 10.</string>
     <string name="st_manga_not_supported">Для перевода манги нужно устройство с ОЗУ не менее 4 ГБ</string>
-    <string name="st_manga_clear">Очистить переводы манги</string>
-    <string name="st_manga_clear_value">%1$d МБ</string>
 
     <string name="tool_translator_manga">Переводчик манги</string>
     <string name="tool_translator_desc_manga">Язык, провайдер и леттеринг для этого тайтла</string>
@@ -1905,7 +1675,6 @@
     <string name="st_manga_models_progress">%1$d%%</string>
     <string name="st_manga_models_failed">Не удалось скачать. Проверьте соединение и повторите.</string>
     <string name="st_manga_models_confirm">Движку на устройстве нужно около 70 МБ моделей (затирание текста). Они скачиваются один раз и остаются в памяти приложения. Скачать сейчас?</string>
-    <string name="st_manga_clear_confirm">Все переведённые страницы манги будут удалены. При следующем чтении они переведутся заново.</string>
     <string name="st_tr_pair_missing_toast">Перевод для этой книги включён, но пара языков не задана. Выберите оба языка в переводчике книги.</string>
     <string name="st_manga_engine_stopped">Движок перевода манги остановлен: %1$s</string>
     <string name="st_manga_engine_stage_unknown">стадия не записана</string>
@@ -1941,6 +1710,8 @@
     <string name="gl_toggle_underline_desc">Тап по подчёркнутому термину открывает карточку.</string>
     <string name="gl_show_original">Показывать оригинал</string>
     <string name="gl_show_original_desc">Добавляет оригинал в скобках после термина.</string>
+    <string name="gl_original_block">Абзац оригинала</string>
+    <string name="gl_candidates_hint">Выберите фразу оригинала из абзаца или введите вручную</string>
     <string name="gl_original_off">Никогда</string>
     <string name="gl_original_first">Первый раз в главе</string>
     <string name="gl_original_every">Каждый раз</string>
@@ -2177,6 +1948,29 @@
     <string name="st_tr_logs_no_matches_desc">Попробуйте изменить запрос или фильтр.</string>
     <string name="st_tr_logs_load_error_desc">Не удалось прочитать файл логов. Повторите попытку или очистите его.</string>
     <string name="st_tr_logs_payload_fmt">%1$d · %2$d симв.</string>
+    <string name="st_tr_logs_settings">Настройки логов</string>
+    <string name="st_tr_logs_settings_desc">Выберите сервисы, которые пишут логи, и сколько последних записей хранить.</string>
+    <string name="st_tr_logs_limit">Максимум записей</string>
+    <string name="st_tr_logs_limit_desc">Общий лимит для всех сервисов. Уменьшение сразу удаляет старые записи.</string>
+    <string name="st_tr_logs_providers_fmt">Сервисы (%1$d/%2$d)</string>
+    <string name="st_tr_logs_disable_all">Отключить все</string>
+    <string name="st_tr_logs_enable_all">Включить все</string>
+    <string name="st_tr_logs_disabled_title">Логирование выключено</string>
+    <string name="st_tr_logs_disabled_desc">Новые события не записываются. Включите сервисы в настройках логов.</string>
+    <string name="st_tr_logs_disabled_empty_title">Логирование выключено</string>
+    <string name="st_tr_logs_disabled_empty_desc">Включите хотя бы один сервис в настройках логов, чтобы записывать запросы.</string>
+    <string name="st_tr_logs_open_settings">Настройки логов</string>
+    <string name="st_tr_logs_book">Книга</string>
+    <string name="st_tr_logs_books">Книги</string>
+    <string name="st_tr_logs_chapter">Глава</string>
+    <string name="st_tr_logs_chapter_number">Номер главы</string>
+    <string name="st_tr_logs_page">Страница</string>
+    <string name="st_tr_logs_pages">Страницы</string>
+    <string name="st_tr_logs_translated_book">Переведённая книга</string>
+    <string name="st_tr_logs_translated_books">Переведённые книги</string>
+    <string name="st_tr_logs_translated_status">Переведённый статус</string>
+    <string name="st_tr_logs_translated_genres">Переведённые жанры</string>
+    <string name="st_tr_logs_translated_chapters">Переведённые главы</string>
     <string name="st_tr_dur_ms_fmt">%1$d мс</string>
     <string name="st_tr_dur_s_fmt">%1$s с</string>
     <string name="st_tr_log_kind_chapter">Глава</string>

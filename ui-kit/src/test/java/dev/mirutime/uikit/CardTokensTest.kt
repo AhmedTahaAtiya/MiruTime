@@ -25,10 +25,10 @@ class CardTokensTest {
 
     @Test
     fun `card type is smaller than the body scale`() {
-        assertEquals(13.5f, MiruCardType.Title.fontSize.value)
-        assertEquals(18f, MiruCardType.Title.lineHeight.value)
-        assertEquals(11f, MiruCardType.Meta.fontSize.value)
-        assertEquals(11f, MiruCardType.Rating.fontSize.value)
-        assertEquals(11f, MiruCardType.Num.fontSize.value)
+        assertEquals(13.5f, MiruCardTypeRaw.Title.fontSize.value)
+        assertEquals(18f, MiruCardTypeRaw.Title.lineHeight.value)
+        assertEquals(11f, MiruCardTypeRaw.Meta.fontSize.value)
+        assertEquals(11f, MiruCardTypeRaw.Rating.fontSize.value)
+        assertEquals(11f, MiruCardTypeRaw.Num.fontSize.value)
     }
 }

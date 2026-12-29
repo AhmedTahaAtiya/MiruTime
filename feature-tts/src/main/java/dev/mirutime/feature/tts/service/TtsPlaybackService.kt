@@ -50,6 +50,7 @@ import dev.mirutime.feature.tts.TtsStatus
 import dev.mirutime.feature.tts.TtsTransportAction
 import dev.mirutime.feature.tts.TtsTransportCommand
 import dev.mirutime.feature.tts.ttsNotificationInfo
+import dev.mirutime.feature.tts.ttsOpenTarget
 import dev.mirutime.feature.tts.ttsProgressPercent
 import dev.mirutime.feature.tts.ttsSleepTimerNotificationKey
 import dev.mirutime.feature.tts.ttsTransportCommand
@@ -86,6 +87,7 @@ class TtsPlaybackService : Service() {
     private var claimTrack: AudioTrack? = null
     private var mediaClaimed = false
     private var bookTitle = ""
+    private var bookUrl = ""
     private var chapterTitle = ""
     private var chapterNumber = 0
     private var chapterCount = 0
@@ -268,6 +270,8 @@ class TtsPlaybackService : Service() {
             null -> {
                 bookTitle = intent?.getStringExtra(TtsPlaybackIntent.ExtraBookTitle)
                     ?: bookTitle
+                bookUrl = intent?.getStringExtra(TtsPlaybackIntent.ExtraBookUrl)
+                    ?: bookUrl
                 chapterTitle = intent?.getStringExtra(TtsPlaybackIntent.ExtraChapterTitle)
                     ?: chapterTitle
                 coverUrl = intent?.getStringExtra(TtsPlaybackIntent.ExtraCoverUrl)
@@ -567,6 +571,7 @@ class TtsPlaybackService : Service() {
         val fallback = getString(R.string.tts_notification_title)
         val views = RemoteViews(packageName, layout)
         val progress = playbackSubtitle().orEmpty()
+        contentIntent()?.let { views.setOnClickPendingIntent(R.id.tts_notification_content, it) }
         views.setTextViewText(
             R.id.tts_notification_title,
             info.title.ifEmpty { fallback },
@@ -820,6 +825,10 @@ class TtsPlaybackService : Service() {
     private fun contentIntent(): PendingIntent? {
         val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return null
         intent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        ttsOpenTarget(bookUrl, chapterNumber)?.let { target ->
+            intent.putExtra(TtsPlaybackIntent.ExtraOpenBookUrl, target.bookUrl)
+            intent.putExtra(TtsPlaybackIntent.ExtraOpenChapterIndex, target.chapterIndex)
+        }
         return PendingIntent.getActivity(
             this,
             REQUEST_CONTENT,
@@ -965,6 +974,7 @@ class TtsPlaybackService : Service() {
             coverUrl: String? = null,
             chapterNumber: Int = 0,
             chapterCount: Int = 0,
+            bookUrl: String = "",
         ) {
             val intent = Intent(context, TtsPlaybackService::class.java)
                 .setAction(TtsPlaybackIntent.ActionStart)
@@ -973,6 +983,7 @@ class TtsPlaybackService : Service() {
                 .putExtra(TtsPlaybackIntent.ExtraCoverUrl, coverUrl)
                 .putExtra(TtsPlaybackIntent.ExtraChapterNumber, chapterNumber)
                 .putExtra(TtsPlaybackIntent.ExtraChapterCount, chapterCount)
+                .putExtra(TtsPlaybackIntent.ExtraBookUrl, bookUrl)
             context.startForegroundService(intent)
         }
 

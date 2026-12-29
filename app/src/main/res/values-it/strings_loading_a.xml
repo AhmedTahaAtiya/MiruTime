@@ -3,11 +3,8 @@
      touch the shared strings.xml. -->
 <resources>
     <string name="loading_value">…</string>
-    <string name="loading_updates">Caricamento aggiornamenti…</string>
-    <string name="loading_history">Caricamento cronologia…</string>
     <string name="loading_searching">Ricerca in corso…</string>
     <string name="loading_importing">Importazione file…</string>
-    <string name="loading_downloads">Caricamento download…</string>
     <string name="loading_deleting">Eliminazione…</string>
     <string name="loading_cleaning">Pulizia…</string>
     <string name="loading_queueing">Aggiunta alla coda…</string>

@@ -81,19 +81,23 @@ object FeedPlanner {
         documents: Map<Int, ReaderDocument>,
         statuses: Map<Int, ChapterLoadStatus>,
         anchor: ReadingAnchor?,
+        activeChapterIndex: Int? = null,
     ): FeedPlan {
         if (chapters.isEmpty()) return FeedPlan.Empty
         val loaded = documents.keys.sorted()
         if (loaded.isEmpty()) {
-            val first = chapters.first()
+            val target = activeChapterIndex
+                ?.let { idx -> chapters.firstOrNull { it.index == idx } }
+                ?: chapters.first()
             val gap = FeedEntry.Gap(
-                id = "gap:${first.index}",
-                chapterIndex = first.index,
-                title = first.title,
-                status = statuses[first.index] ?: ChapterLoadStatus.NotLoaded,
+                id = "gap:${target.index}",
+                chapterIndex = target.index,
+                title = target.title,
+                status = statuses[target.index] ?: ChapterLoadStatus.NotLoaded,
                 top = false,
             )
-            return FeedPlan(listOf(gap), null, emptyMap(), first.index)
+            // No chapter is loaded yet, so there is no loaded window tail.
+            return FeedPlan(listOf(gap), null, emptyMap(), lastChapterIndex = null)
         }
 
         val first = loaded.first()

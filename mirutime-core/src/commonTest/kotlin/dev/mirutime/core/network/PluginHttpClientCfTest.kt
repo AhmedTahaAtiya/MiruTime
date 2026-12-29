@@ -347,6 +347,47 @@ class PluginHttpClientCfTest {
         assertEquals("HostUA/3.3", retryUserAgent)
     }
 
+    // The solver's WebView UA minted cf_clearance; requests after the solve
+    // must keep presenting it instead of reverting to the plugin's preset UA.
+    @Test
+    fun solvedUserAgentPinnedPerHostForLaterRequests() = runTest {
+        val hostOptions = HostOptionsRegistry()
+        hostOptions.setUserAgent("example.com", "owner", "PluginPresetUA/1.0")
+        val seenUserAgents = mutableListOf<String?>()
+        var engineCalls = 0
+        val engine = MockEngine { request ->
+            engineCalls++
+            seenUserAgents += request.headers[HttpHeaders.UserAgent]
+            if (engineCalls == 1) {
+                respond(
+                    "<html>Just a moment...<div id=\"challenge-running\"></div></html>",
+                    HttpStatusCode.Forbidden,
+                )
+            } else {
+                respond("ok content")
+            }
+        }
+        val solvedUa = "NativeWebView/1.0 Mobile Chrome/158.0.0.0 wv"
+        val solver = FakeSolver(CfSolution(mapOf("cf_clearance" to "token-1"), solvedUa))
+        val client = PluginHttpClient(
+            metadata = metadata.copy(userAgentPreset = "PluginPresetUA/1.0"),
+            systemInfo = systemInfo,
+            cookieStore = cookieStore,
+            logger = logger,
+            engine = engine,
+            solver = solver,
+            hostOptions = hostOptions,
+        )
+
+        client.get("demo", "https://example.com/page")
+        val next = client.get("demo", "https://example.com/page-2")
+
+        assertEquals(200, next.status.value)
+        assertEquals(3, engineCalls)
+        assertEquals(solvedUa, seenUserAgents[1], "retry must send the solver UA")
+        assertEquals(solvedUa, seenUserAgents[2], "later request must keep the solved UA")
+    }
+
     @Test
     fun callerUserAgentHeaderIsTheBoundChallengeUserAgent() = runTest {
         val engine = MockEngine {

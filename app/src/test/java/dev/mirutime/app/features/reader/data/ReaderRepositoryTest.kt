@@ -3,6 +3,11 @@ package dev.mirutime.app.features.reader.data
 import dev.mirutime.app.features.book.data.BookDataProvider
 import dev.mirutime.app.features.book.data.FakeBookDataProvider
 import dev.mirutime.app.features.book.data.MembershipResult
+import dev.mirutime.app.features.book.data.PluginBookIndex
+import dev.mirutime.data.library.BookEntity
+import dev.mirutime.data.library.BookUrlRow
+import dev.mirutime.data.library.LibraryDao
+import dev.mirutime.data.library.LibraryRepository
 import dev.mirutime.app.features.book.domain.BookChapter
 import dev.mirutime.app.features.book.domain.BookDetails
 import dev.mirutime.app.features.library.domain.ContentType
@@ -253,6 +258,105 @@ class ReaderRepositoryTest {
             assertTrue(block.sentences.all { it.end <= block.original.length })
         } finally {
             AppSettings.novelRegexRules.remove(url)
+        }
+    }
+
+    @Test
+    fun `document resolves book title from library without asking the plugin for metadata`() = runBlocking {
+        val url = "https://library.example/book/title"
+        val provider = StubProvider(
+            content = ChapterContent(
+                bookUrl = url,
+                chapterIndex = 1,
+                title = "Chapter 1",
+                html = "<p>Text</p>",
+                chapterUrl = "$url/ch1",
+            ),
+        )
+        val library = LibraryRepository(
+            java.lang.reflect.Proxy.newProxyInstance(
+                LibraryDao::class.java.classLoader,
+                arrayOf(LibraryDao::class.java),
+            ) { _, method, _ ->
+                when (method.name) {
+                    "booksByUrl" -> listOf(BookUrlRow(bookId = 1L, url = url))
+                    "bookByUrl" -> BookEntity(
+                        bookId = 1L,
+                        installId = "src",
+                        url = url,
+                        title = "Library Novel",
+                        author = "",
+                        coverUrl = null,
+                        contentType = "Novel",
+                        rating = 0.0,
+                        shelfId = "reading",
+                        totalChapters = 1,
+                        inLibrary = true,
+                        addedAt = 1L,
+                        updatedAt = 1L,
+                        lastReadAt = null,
+                        lastChapterId = null,
+                        lastChapterIndex = null,
+                        chapterListHash = null,
+                        lastUpdateAt = null,
+                        genresJson = "[]",
+                    )
+                    "book" -> BookEntity(
+                        bookId = 1L,
+                        installId = "src",
+                        url = url,
+                        title = "Library Novel",
+                        author = "",
+                        coverUrl = null,
+                        contentType = "Novel",
+                        rating = 0.0,
+                        shelfId = "reading",
+                        totalChapters = 1,
+                        inLibrary = true,
+                        addedAt = 1L,
+                        updatedAt = 1L,
+                        lastReadAt = null,
+                        lastChapterId = null,
+                        lastChapterIndex = null,
+                        chapterListHash = null,
+                        lastUpdateAt = null,
+                        genresJson = "[]",
+                    )
+                    "hashCode" -> 0
+                    "toString" -> "FakeDao"
+                    "equals" -> false
+                    else -> error("Unexpected DAO call: ${method.name}")
+                }
+            } as LibraryDao,
+        )
+
+        val document = DefaultReaderRepository(provider, library = library).document(url, 1)!!
+
+        assertEquals("Library Novel", document.bookTitle)
+        assertFalse(provider.bookRequested)
+    }
+
+    @Test
+    fun `document falls back to plugin book index title without network metadata`() = runBlocking {
+        val url = "https://index.example/book/title"
+        val key = dev.mirutime.data.library.libraryBookKey("index", url)
+        val provider = StubProvider(
+            content = ChapterContent(
+                bookUrl = url,
+                chapterIndex = 1,
+                title = "Chapter 1",
+                html = "<p>Text</p>",
+                chapterUrl = "$url/ch1",
+            ),
+        )
+        PluginBookIndex.put(url, "index")
+        PluginBookIndex.putTitle(key, "Indexed Novel")
+        try {
+            val document = DefaultReaderRepository(provider).document(url, 1)!!
+            assertEquals("Indexed Novel", document.bookTitle)
+            assertFalse(provider.bookRequested)
+        } finally {
+            PluginBookIndex.clear()
         }
     }
 

@@ -188,6 +188,14 @@ internal fun SourceCatalogScreen(
     // The field follows the applied/restored query, so returning from a book
     // shows the typed query that produced the results, not just the route query.
     var input by rememberSaveable(sourceId, initialQuery) { mutableStateOf(filters.query) }
+    // Which filters this back-stack entry last showed: null on a fresh open,
+    // restored equal to [filters] on a return from a book. A different value
+    // means the user changed the list, so it starts from the top.
+    var visitedFilters by rememberSaveable(
+        sourceId,
+        initialQuery,
+        stateSaver = CatalogFiltersVisitSaver,
+    ) { mutableStateOf<CatalogFilters?>(null) }
     val debouncer = remember(sourceId, initialQuery) {
         CatalogQueryDebouncer(
             scope = scope,
@@ -217,6 +225,9 @@ internal fun SourceCatalogScreen(
     val gridState = rememberLazyGridState()
     var reloadTick by remember(sourceId) { mutableIntStateOf(0) }
     var scrollRestored by remember(sourceId, filters) { mutableStateOf(false) }
+    var lastFeedDepth by remember(sourceId, filters) {
+        mutableIntStateOf(pageState.feedDepth)
+    }
     var sheetOpen by remember(sourceId) { mutableStateOf(false) }
     var foldersOpen by remember(sourceId) { mutableStateOf(false) }
     var history by remember(sourceId) { mutableStateOf(AppSettings.searchHistoryFor(sourceId)) }
@@ -249,13 +260,18 @@ internal fun SourceCatalogScreen(
         0
     }
     val currentOpdsHeaderCount by rememberUpdatedState(opdsHeaderCount)
+    // Current grid anchor, saved before a list replacement, an OPDS feed step
+    // or leaving the screen, so the same book comes back into view.
+    val saveCurrentScroll: () -> Unit = {
+        val loaded = session.state.value.books
+        session.saveScroll(
+            loaded.getOrNull(bookIndexFromGridIndex(gridState.firstVisibleItemIndex, currentOpdsHeaderCount))?.bookUrl,
+            gridState.firstVisibleItemScrollOffset,
+        )
+    }
     DisposableEffect(session) {
         onDispose {
-            val loaded = session.state.value.books
-            session.saveScroll(
-                loaded.getOrNull(bookIndexFromGridIndex(gridState.firstVisibleItemIndex, currentOpdsHeaderCount))?.bookUrl,
-                gridState.firstVisibleItemScrollOffset,
-            )
+            saveCurrentScroll()
             session.deactivate()
         }
     }
@@ -271,14 +287,47 @@ internal fun SourceCatalogScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    // Restore the position that belonged to this session before a return.
-    LaunchedEffect(books.size, scrollRestored, opdsHeaderCount) {
-        if (!scrollRestored && books.isNotEmpty()) {
+    // Restore the position that belonged to this visit before a return, or
+    // start a fresh visit / changed list at the top. An OPDS push or back step
+    // restores the target layer's own saved anchor.
+    LaunchedEffect(
+        session,
+        books.size,
+        scrollRestored,
+        loading,
+        opdsHeaderCount,
+        pageState.feedDepth,
+        pageState.sectionsOnly,
+    ) {
+        if (!scrollRestored) {
+            if (visitedFilters != filters) {
+                session.clearScroll()
+                gridState.scrollToItem(0)
+                visitedFilters = filters
+                lastFeedDepth = pageState.feedDepth
+                scrollRestored = true
+            } else if (books.isNotEmpty() || !loading) {
+                val index = session.scrollIndex(books)
+                if (index > 0) {
+                    gridState.scrollToItem(
+                        gridIndexForBookIndex(index, opdsHeaderCount),
+                        session.scrollOffset(),
+                    )
+                }
+                lastFeedDepth = pageState.feedDepth
+                scrollRestored = true
+            }
+        } else if (isOpds && pageState.feedDepth != lastFeedDepth) {
             val index = session.scrollIndex(books)
             if (index > 0) {
-                gridState.scrollToItem(gridIndexForBookIndex(index, opdsHeaderCount), session.scrollOffset())
+                gridState.scrollToItem(
+                    gridIndexForBookIndex(index, opdsHeaderCount),
+                    session.scrollOffset(),
+                )
+            } else {
+                gridState.scrollToItem(0)
             }
-            scrollRestored = true
+            lastFeedDepth = pageState.feedDepth
         }
     }
 
@@ -379,6 +428,7 @@ internal fun SourceCatalogScreen(
             schemaTick++
             reloadTick++
             session.refresh(force = true)
+            session.clearScroll()
             // Page 1 replaces the list: the old offset would point into books
             // that no longer exist and clamp to the bottom of the new page.
             scope.launch { gridState.scrollToItem(0) }
@@ -600,6 +650,7 @@ internal fun SourceCatalogScreen(
 
     // OPDS navigation: every link the server sends is opened as the next feed.
     fun opdsGoBack() {
+        saveCurrentScroll()
         // Leaving a search layer also drops the text that produced it, so the
         // field never looks like an active filter on a plain feed.
         if (opdsSearchLayer) input = ""
@@ -622,6 +673,7 @@ internal fun SourceCatalogScreen(
             if (opdsSearchLayer) opdsGoBack()
             return
         }
+        saveCurrentScroll()
         opdsSession?.search(text)
         opdsSearchLayer = true
     }
@@ -645,16 +697,19 @@ internal fun SourceCatalogScreen(
     // warms the same metadata cache as the library instead of leaving every
     // card in the source language. Same batch-per-config contract.
     val metadata by readerGraph.metadataTranslations.state.collectAsState()
-    val metadataJobs by remember(books) {
+    val metadataJobs by remember(books, isLocal) {
         derivedStateOf {
+            if (isLocal) return@derivedStateOf emptyList()
             books.mapNotNull { book ->
-                if (!translationPresentationFor(book.bookUrl).showsTitle(TitleSurface.Catalog)) {
+                if (book.title.isBlank()) return@mapNotNull null
+                val key = book.libraryBookKey ?: book.bookKey
+                if (!translationPresentationFor(key).showsTitle(TitleSurface.Catalog)) {
                     return@mapNotNull null
                 }
-                metadataConfigFor(book.bookUrl)?.let { config ->
-                    TitleTranslationJob(book.bookUrl, book.title, config)
+                metadataConfigFor(key)?.let { config ->
+                    TitleTranslationJob(key, book.title, config)
                 }
-            }
+            }.distinctBy { it.bookKey }
         }
     }
     LaunchedEffect(metadataJobs) {
@@ -666,10 +721,11 @@ internal fun SourceCatalogScreen(
     }
     val translatedTitles = remember(books, metadata, metadataConfigs) {
         books.mapNotNull { book ->
-            metadata[book.bookUrl]
-                ?.takeIf { it.config == metadataConfigs[book.bookUrl] }
+            val key = book.libraryBookKey ?: book.bookKey
+            metadata[key]
+                ?.takeIf { it.config == metadataConfigs[key] }
                 ?.title
-                ?.let { book.bookUrl to it }
+                ?.let { key to it }
         }.toMap()
     }
     val fontScale = LocalDensity.current.fontScale
@@ -798,6 +854,7 @@ internal fun SourceCatalogScreen(
                             title = section.title,
                             subtitle = section.subtitle.orEmpty(),
                             onClick = {
+                                saveCurrentScroll()
                                 opdsSearchLayer = false
                                 opdsSession?.openSection(section.url)
                             },
@@ -831,6 +888,7 @@ internal fun SourceCatalogScreen(
                                     },
                                     selectedIds = group.options.filter { it.active }.map { it.href }.toSet(),
                                     onToggle = { href ->
+                                        saveCurrentScroll()
                                         opdsSearchLayer = false
                                         opdsSession?.openFacet(href)
                                     },
@@ -864,6 +922,7 @@ internal fun SourceCatalogScreen(
                                     .map { it.href }
                                     .toSet(),
                                 onToggle = { href ->
+                                    saveCurrentScroll()
                                     opdsSearchLayer = false
                                     opdsSession?.openSort(href)
                                 },
@@ -895,7 +954,7 @@ internal fun SourceCatalogScreen(
                 LibraryCard(
                     book = shown.toLibraryBook(
                         source = sourceId,
-                        translatedTitle = translatedTitles[book.bookUrl],
+                        translatedTitle = translatedTitles[book.libraryBookKey ?: book.bookKey],
                     ),
                     style = catalogStyle,
                     compactInfo = true,
@@ -905,6 +964,9 @@ internal fun SourceCatalogScreen(
                     // does exactly what a tap does.
                     onLongPress = { if (isOpds) openBook(book) else toggleMembership(book) },
                     membership = book.badge?.toMiruBadge(),
+                    topRightBadge = shown.topRightBadge,
+                    bottomRightBadge = shown.bottomRightBadge,
+                    bottomLeftBadge = shown.bottomLeftBadge,
                     onRetry = {
                         provider.refreshCatalogCover(sourceId, book.bookUrl)?.also { fresh ->
                             if (fresh.isEmpty()) {
@@ -930,7 +992,10 @@ internal fun SourceCatalogScreen(
                 )
             }
         }
-        item(key = "footer", span = { GridItemSpan(maxLineSpan) }) {
+        // Deliberately unkeyed: while the first page loads this is the only
+        // item, so a stable key would become the LazyGrid scroll anchor and
+        // pull the grid down to the footer once books are inserted above it.
+        item(span = { GridItemSpan(maxLineSpan) }) {
             val failure = pluginFailure
             val message = error
             when {

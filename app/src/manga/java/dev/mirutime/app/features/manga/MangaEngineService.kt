@@ -12,6 +12,7 @@ import dev.mirutime.manga.MangaPageTranslator
 import dev.mirutime.manga.MangaPipeline
 import dev.mirutime.manga.MangaTranslationStore
 import dev.mirutime.manga.MangaUnit
+import dev.mirutime.manga.MangaTranslateContext
 import dev.mirutime.manga.PageInput
 import java.io.File
 import java.util.UUID
@@ -95,6 +96,13 @@ class MangaEngineService : Service() {
                     File(req.pagePath),
                     req.bookUrl,
                     force = if (req.force) MangaForce.FULL else MangaForce.NONE,
+                    index = req.pageIndex ?: 0,
+                    context = MangaTranslateContext(
+                        bookTitle = req.bookTitle,
+                        chapterIndex = req.chapterIndex,
+                        chapterTitle = req.chapterTitle,
+                        pageIndex = req.pageIndex,
+                    ),
                 )
                 MangaPageResult(outcome.ordinal, null)
             }
@@ -119,12 +127,21 @@ class MangaEngineService : Service() {
                     MangaPageResult(MangaPageOutcome.Failed.ordinal, null, failed)
                 },
             ) { translator ->
-                val inputs = reqs.mapIndexed { idx, r -> PageInput(r.pageUrl, File(r.pagePath), idx) }
+                val inputs = reqs.mapIndexed { idx, r ->
+                    PageInput(r.pageUrl, File(r.pagePath), r.pageIndex ?: idx)
+                }
+                val pageIndexes = reqs.mapNotNull { it.pageIndex }.distinct()
                 val map = translator.processBatch(
                     pages = inputs,
                     bookUrl = head.bookUrl,
                     force = if (head.force) MangaForce.FULL else MangaForce.NONE,
                     maxBatchPages = reqs.size,
+                    context = MangaTranslateContext(
+                        bookTitle = head.bookTitle,
+                        chapterIndex = head.chapterIndex,
+                        chapterTitle = head.chapterTitle,
+                        pageIndexes = if (pageIndexes.size > 1) pageIndexes else emptyList(),
+                    ),
                 )
                 val ordinals = reqs.map { (map[it.pageUrl] ?: MangaPageOutcome.Failed).ordinal }
                 MangaPageResult(ordinals.first(), null, ordinals)
@@ -205,7 +222,9 @@ class MangaEngineService : Service() {
                         val translator = MangaPageTranslator(
                             pipelineProvider = { pipeline ?: error("manga models are not ready") },
                             store = store,
-                            translate = { units, bookUrl -> translateViaApp(cb, units, bookUrl) },
+                            translate = { units, bookUrl, context ->
+                                translateViaApp(cb, units, bookUrl, context)
+                            },
                             pipelineVersion = { pipelineVersion },
                         )
                         runWork(translator)
@@ -378,12 +397,22 @@ class MangaEngineService : Service() {
         callback: IMangaEngineCallback,
         units: List<MangaUnit>,
         bookUrl: String,
+        context: MangaTranslateContext,
     ): Map<String, String> {
         val id = UUID.randomUUID().toString()
         val deferred = CompletableDeferred<Map<String, String>>()
         pending[id] = deferred
         return try {
-            callback.onTranslate(id, units.map { MangaUnitParcel(it.id, it.text, it.maxChars) }, bookUrl)
+            callback.onTranslate(
+                id,
+                units.map { MangaUnitParcel(it.id, it.text, it.maxChars) },
+                bookUrl,
+                context.bookTitle,
+                context.chapterIndex ?: -1,
+                context.chapterTitle,
+                context.pageIndex ?: -1,
+                context.pageIndexes.toIntArray(),
+            )
             withTimeoutOrNull(TRANSLATE_TIMEOUT_MS) { deferred.await() } ?: emptyMap()
         } finally {
             pending.remove(id)

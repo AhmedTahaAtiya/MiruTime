@@ -27,6 +27,21 @@ class PrefsTtsSettingsStoreTest {
 
         assertTrue(loaded.autoNextChapter)
     }
+
+    @Test
+    fun `image signal persists as a string and defaults to on`() {
+        assertEquals(true, PrefsTtsSettingsStore(FakeSharedPreferences()).load().imageSignal)
+
+        val prefs = FakeSharedPreferences()
+        val store = PrefsTtsSettingsStore(prefs)
+        store.save(TtsSettings(imageSignal = false))
+        assertEquals("0", prefs.values[PrefsTtsSessionStore.KEY_IMAGE_SIGNAL])
+        assertFalse(store.load().imageSignal)
+
+        store.save(TtsSettings(imageSignal = true))
+        assertEquals("1", prefs.values[PrefsTtsSessionStore.KEY_IMAGE_SIGNAL])
+        assertTrue(store.load().imageSignal)
+    }
 }
 
 private class FakeSharedPreferences : SharedPreferences {

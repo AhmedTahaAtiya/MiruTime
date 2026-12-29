@@ -10,6 +10,7 @@ import dev.mirutime.manga.MangaForce
 import dev.mirutime.manga.MangaPageOutcome
 import dev.mirutime.manga.MangaPageTranslator
 import dev.mirutime.manga.MangaPipeline
+import dev.mirutime.manga.MangaTranslateContext
 import dev.mirutime.manga.MangaTranslatePort
 import dev.mirutime.manga.MangaTranslationQueue
 import dev.mirutime.manga.MangaTranslationStore
@@ -18,6 +19,8 @@ import dev.mirutime.manga.PageInput
 import dev.mirutime.manga.runCatchingCancellable
 import dev.mirutime.translator.BatchTranslationRequest
 import dev.mirutime.translator.TranslationManager
+import dev.mirutime.translator.TranslationOperationKind
+import dev.mirutime.translator.TranslationRequestMeta
 import dev.mirutime.translator.TranslationRevision
 import dev.mirutime.translator.TranslationUnit
 import java.io.File
@@ -49,6 +52,7 @@ object MangaFeature {
     private fun implForModels(context: Context): MangaArtifactsImpl =
         instance ?: modelsOnlyImpl ?: MangaArtifactsImpl(
             context.applicationContext, { null }, { _, _ -> emptyList() }, { null }, { null },
+            { _, _ -> null },
         ).also { modelsOnlyImpl = it }
 
     /** Never called from a composable: the impl touches filesDir in its constructor. */
@@ -59,6 +63,8 @@ object MangaFeature {
         pageUrlsFor: suspend (bookUrl: String, chapterIndex: Int) -> List<String>,
         targetFor: (bookUrl: String) -> MangaTranslationTarget?,
         manager: () -> TranslationManager?,
+        contextFor: suspend (bookUrl: String, chapterIndex: Int) -> MangaChapterContext? =
+            { _, _ -> null },
     ): MangaArtifacts {
         val existing = instance
         if (existing != null) return existing
@@ -68,6 +74,7 @@ object MangaFeature {
             pageUrlsFor,
             targetFor,
             manager,
+            contextFor,
         ).also { instance = it }
     }
 
@@ -239,6 +246,7 @@ private class MangaArtifactsImpl(
     private val pageUrlsFor: suspend (String, Int) -> List<String>,
     private val targetFor: (String) -> MangaTranslationTarget?,
     private val manager: () -> TranslationManager?,
+    private val contextFor: suspend (String, Int) -> MangaChapterContext? = { _, _ -> null },
 ) : MangaArtifacts {
 
     // Root coroutines must not reach the default uncaught handler: that kills the process.
@@ -328,13 +336,14 @@ private class MangaArtifactsImpl(
     /** Every launched chapter run, keyed by chapter: book-screen multi-select starts one per chapter. */
     private val chapterJobs = java.util.Collections.synchronizedMap(mutableMapOf<String, Job>())
     private val runSequence = java.util.concurrent.atomic.AtomicLong(0L)
+    private val translateSequence = java.util.concurrent.atomic.AtomicLong(0L)
     private val runIds = java.util.concurrent.ConcurrentHashMap<String, Long>()
     @Volatile private var activeBookUrl: String? = null
     @Volatile private var activeTargetKey: String = ""
     private val activeSessionUrls = LinkedHashSet<String>()
 
     /** Book URL is supplied per call: page and chapter jobs can run concurrently. */
-    private val port = MangaTranslatePort { units, bookUrl -> translate(units, bookUrl) }
+    private val port = MangaTranslatePort { units, bookUrl, context -> translate(units, bookUrl, context) }
 
     private val translator = MangaPageTranslator(
         pipelineProvider = { pipeline ?: error("manga models are not ready") },
@@ -343,8 +352,8 @@ private class MangaArtifactsImpl(
         pipelineVersion = { bookUrl -> pageKeyVersion(bookUrl) },
     )
 
-    private val engineClient = MangaEngineClient(context, scope) { units, bookUrl ->
-        translate(units, bookUrl)
+    private val engineClient = MangaEngineClient(context, scope) { units, bookUrl, context ->
+        translate(units, bookUrl, context)
     }
 
     /** The engine accepts one page at a time; two chapter runs (or a page window) must not race it. */
@@ -359,6 +368,7 @@ private class MangaArtifactsImpl(
         pages: List<PageInput>,
         bookUrl: String,
         force: MangaForce,
+        context: MangaTranslateContext = MangaTranslateContext(),
     ): Map<String, MangaPageOutcome> = pageCallLock.withLock {
         if (pages.isEmpty()) return@withLock emptyMap()
         val version = pageKeyVersion(bookUrl)
@@ -390,6 +400,10 @@ private class MangaArtifactsImpl(
                 force = force == MangaForce.FULL,
                 lowMemory = lowMemory,
                 balanced = balanced,
+                bookTitle = context.bookTitle,
+                chapterIndex = context.chapterIndex,
+                chapterTitle = context.chapterTitle,
+                pageIndex = p.index,
             )
         }
         val serviceOutcomes = if (engineClient.awaitReady()) {
@@ -417,7 +431,20 @@ private class MangaArtifactsImpl(
             jobMutex.withLock {
                 ensurePipeline(sourceLang)
                 outcomes.putAll(
-                    translator.processBatch(uncached, bookUrl, force = force, maxBatchPages = uncached.size),
+                    translator.processBatch(
+                        pages = uncached,
+                        bookUrl = bookUrl,
+                        force = force,
+                        maxBatchPages = uncached.size,
+                        context = context.copy(
+                            pageIndex = uncached.singleOrNull()?.index,
+                            pageIndexes = if (uncached.size > 1) {
+                                uncached.map { it.index }
+                            } else {
+                                emptyList()
+                            },
+                        ),
+                    ),
                 )
             }
         }
@@ -429,8 +456,14 @@ private class MangaArtifactsImpl(
         file: File,
         bookUrl: String,
         force: MangaForce,
-    ) -> MangaPageOutcome = { url, file, bookUrl, force ->
-        runPageBatch(listOf(PageInput(url, file)), bookUrl, force)[url] ?: MangaPageOutcome.Failed
+        context: MangaTranslateContext,
+    ) -> MangaPageOutcome = { url, file, bookUrl, force, context ->
+        runPageBatch(
+            listOf(PageInput(url, file, context.pageIndex ?: 0)),
+            bookUrl,
+            force,
+            context = context,
+        )[url] ?: MangaPageOutcome.Failed
     }
 
     private val queue = MangaTranslationQueue(pageRunner, scope, sourcePage)
@@ -624,7 +657,12 @@ private class MangaArtifactsImpl(
                         if (validInputs.isNotEmpty()) {
                             val forceFlag = if (force) MangaForce.FULL else MangaForce.NONE
                             val batchOutcomes = runCatchingCancellable {
-                                runPageBatch(validInputs, bookUrl, forceFlag)
+                                runPageBatch(
+                                    pages = validInputs,
+                                    bookUrl = bookUrl,
+                                    force = forceFlag,
+                                    context = currentChapterContext(bookUrl, chapterIndex),
+                                )
                             }.getOrDefault(emptyMap())
                             ensureActive()
                             for (input in validInputs) {
@@ -750,6 +788,8 @@ private class MangaArtifactsImpl(
             prefetchJob = null
             chapterPrefetched = ""
         }
+        pageWarmJob?.cancel()
+        pageWarmJob = null
         queue.stop()
         if (chapterJobs.isEmpty() && activeJob?.isActive != true && prefetchJob?.isActive != true) {
             engineClient.releaseWhenIdle(MangaIdleReleaseTimer.READER_CLOSE_GRACE_MS)
@@ -940,7 +980,13 @@ private class MangaArtifactsImpl(
                 }
                 // The engine service owns the pipeline: building a second one here only doubled
                 // memory and delayed the first page by the whole detector+OCR load.
-                queue.request(pageUrls, index, ahead, bookUrl)
+                queue.request(
+                    pageUrls,
+                    index,
+                    ahead,
+                    bookUrl,
+                    context = currentChapterContext(bookUrl, chapterIndex),
+                )
             }
         }
     }
@@ -1078,7 +1124,11 @@ private class MangaArtifactsImpl(
         }
     }
 
-    private suspend fun translate(units: List<MangaUnit>, bookUrl: String): Map<String, String> {
+    private suspend fun translate(
+        units: List<MangaUnit>,
+        bookUrl: String,
+        context: MangaTranslateContext = MangaTranslateContext(),
+    ): Map<String, String> {
         val target = targetFor(bookUrl) ?: run {
             MiruLog.event(TAG, "translate-skip", "reason" to "no-target")
             return emptyMap()
@@ -1107,6 +1157,15 @@ private class MangaArtifactsImpl(
             provider = target.provider,
             prompt = target.prompt,
             revision = TranslationRevision(pipelineVersion = pageKeyVersion(bookUrl)),
+            meta = TranslationRequestMeta(
+                sessionId = "manga-${System.currentTimeMillis()}-${translateSequence.incrementAndGet()}",
+                kind = TranslationOperationKind.MANGA,
+                bookTitle = context.bookTitle,
+                chapterTitle = context.chapterTitle,
+                chapterIndex = context.chapterIndex,
+                pageIndex = context.pageIndex,
+                pageIndexes = context.pageIndexes,
+            ),
         )
         return when (val result = translations.translateBatch(request)) {
             is Outcome.Ok -> result.value.translations.mapValues { (id, text) ->
@@ -1127,6 +1186,25 @@ private class MangaArtifactsImpl(
                 emptyMap()
             }
         }
+    }
+
+    private suspend fun currentChapterContext(
+        bookUrl: String,
+        chapterIndex: Int,
+    ): MangaTranslateContext {
+        val resolved = runCatchingCancellable { contextFor(bookUrl, chapterIndex) }
+            .onFailure { error ->
+                MiruLog.w(
+                    TAG,
+                    "event=manga-context-failed error=${error::class.simpleName ?: "error"}",
+                )
+            }
+            .getOrNull()
+        return MangaTranslateContext(
+            bookTitle = resolved?.bookTitle?.takeIf { it.isNotBlank() },
+            chapterIndex = chapterIndex,
+            chapterTitle = resolved?.chapterTitle?.takeIf { it.isNotBlank() },
+        )
     }
 
     private companion object {

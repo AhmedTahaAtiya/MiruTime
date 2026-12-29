@@ -8,7 +8,6 @@
     <string name="book_sel_action_mark_unread">Mark unread</string>
     <string name="book_sel_action_delete_translations">Delete translations</string>
     <string name="book_sel_action_delete_downloads">Delete downloads</string>
-    <string name="book_ch_size_cd">Chapter size: %1$s</string>
     <plurals name="book_sel_delete_translations_desc_plural">
         <item quantity="one">Remove the saved translation for %1$d selected chapter?</item>
         <item quantity="other">Remove saved translations for %1$d selected chapters?</item>

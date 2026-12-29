@@ -39,6 +39,10 @@ data class MangaPageRequest(
     val lowMemory: Boolean,
     /** 4 GB with little free RAM: AOT 640 instead of boxfill/768. */
     val balanced: Boolean = false,
+    val bookTitle: String? = null,
+    val chapterIndex: Int? = null,
+    val chapterTitle: String? = null,
+    val pageIndex: Int? = null,
 ) : Parcelable {
     override fun writeToParcel(dest: Parcel, flags: Int) {
         dest.writeString(pageUrl)
@@ -49,6 +53,10 @@ data class MangaPageRequest(
         dest.writeInt(if (force) 1 else 0)
         dest.writeInt(if (lowMemory) 1 else 0)
         dest.writeInt(if (balanced) 1 else 0)
+        dest.writeString(bookTitle)
+        dest.writeInt(chapterIndex ?: -1)
+        dest.writeString(chapterTitle)
+        dest.writeInt(pageIndex ?: -1)
     }
 
     override fun describeContents(): Int = 0
@@ -63,6 +71,10 @@ data class MangaPageRequest(
             force = parcel.readInt() != 0,
             lowMemory = parcel.readInt() != 0,
             balanced = parcel.readInt() != 0,
+            bookTitle = parcel.readString(),
+            chapterIndex = parcel.readInt().takeIf { it >= 0 },
+            chapterTitle = parcel.readString(),
+            pageIndex = parcel.readInt().takeIf { it >= 0 },
         )
 
         override fun newArray(size: Int): Array<MangaPageRequest?> = arrayOfNulls(size)

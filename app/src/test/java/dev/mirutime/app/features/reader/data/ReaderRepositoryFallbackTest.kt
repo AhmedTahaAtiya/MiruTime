@@ -208,20 +208,22 @@ class ReaderRepositoryFallbackTest {
     }
 
     @Test
-    fun `document records history and the other entry points do not`() = runTest {
+    fun `onActiveChapter records history and document entry points do not`() = runTest {
         var touches = 0
         val repo = DefaultReaderRepository(
             provider = FakeProvider { null },
             translationOnlyDocument = { _, _ -> fallback() },
-            onDocumentLoaded = { _, _ -> touches++ },
+            recordHistory = { _, _ -> touches++ },
         )
 
         repo.document(BOOK, 1)
-        assertEquals(1, touches)
-
         repo.documentForTranslation(BOOK, 1)
         repo.documentForPrefetch(BOOK, 1)
+        repo.documentForRetry(BOOK, 1)
         repo.documentForRulesReload(BOOK, 1)
+        assertEquals(0, touches)
+
+        repo.onActiveChapter(BOOK, 1)
         assertEquals(1, touches)
     }
 

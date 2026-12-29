@@ -8,7 +8,6 @@
     <string name="book_sel_action_mark_unread">Đánh dấu chưa đọc</string>
     <string name="book_sel_action_delete_translations">Xóa bản dịch</string>
     <string name="book_sel_action_delete_downloads">Xóa mục tải xuống</string>
-    <string name="book_ch_size_cd">Cỡ chương: %1$s</string>
     <plurals name="book_sel_delete_translations_desc_plural">
         <item quantity="other">Xóa bản dịch đã lưu của %1$d chương đã chọn?</item>
     </plurals>

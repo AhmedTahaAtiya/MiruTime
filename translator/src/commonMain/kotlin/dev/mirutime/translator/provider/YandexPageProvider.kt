@@ -6,6 +6,7 @@ import dev.mirutime.translator.TranslationEventListener
 import dev.mirutime.translator.TranslationHttpClient
 import dev.mirutime.translator.TranslationProviderConfig
 import dev.mirutime.translator.TranslationUnit
+import dev.mirutime.translator.internal.BudgetPlan
 import dev.mirutime.translator.internal.ExecutionLogContext
 import dev.mirutime.translator.internal.KeyRotator
 import dev.mirutime.translator.internal.KeyedHttpExecutor
@@ -16,6 +17,8 @@ import dev.mirutime.translator.internal.boundedMap
 import dev.mirutime.translator.internal.cappedMaxChars
 import dev.mirutime.translator.internal.chunkUnitGroups
 import dev.mirutime.translator.internal.extractHost
+import dev.mirutime.translator.internal.htmlEscape
+import dev.mirutime.translator.internal.htmlUnescape
 import dev.mirutime.translator.internal.parseYandexTrTexts
 import dev.mirutime.translator.internal.randomHex
 import dev.mirutime.translator.internal.splitToBudget
@@ -69,8 +72,13 @@ internal class YandexPageProvider(
     private var counter = 0
 
     override suspend fun translate(request: ProviderRequest): ProviderResult {
-        val plan = splitToBudget(request.units, maxChars, id)
-        val groups = chunkUnitGroups(plan.units, maxChars)
+        val plan = splitToEscapedBudget(request.units)
+        // The endpoint limit counts the escaped text, so groups are budgeted on it.
+        val escapedUnits = plan.units.map { unit ->
+            val escaped = htmlEscape(unit.text)
+            if (escaped === unit.text) unit else unit.copy(text = escaped)
+        }
+        val groups = chunkUnitGroups(escapedUnits, maxChars)
         val translatedGroups = boundedMap(groups, concurrency) { group ->
             translateGroup(group, request)
         }
@@ -79,12 +87,31 @@ internal class YandexPageProvider(
         groups.forEachIndexed { index, group ->
             val texts = translatedGroups[index]
             group.forEachIndexed { unitIndex, unit ->
-                translations[unit.id] = texts[unitIndex]
+                translations[unit.id] = htmlUnescape(texts[unitIndex])
             }
         }
 
         return ProviderResult(plan.restore(translations), model = null)
     }
+
+    /**
+     * Splits on the original text (so entities are never torn) but keeps every
+     * part within [maxChars] once escaped: the 48-char headroom under the
+     * request limit is smaller than the expansion of a few `&`, `<` or `>`.
+     */
+    private fun splitToEscapedBudget(units: List<TranslationUnit>): BudgetPlan {
+        var budget = maxChars
+        repeat(MAX_SPLIT_PASSES) {
+            val plan = splitToBudget(units, budget, id)
+            val excess = (plan.units.maxOfOrNull { htmlEscape(it.text).length } ?: 0) - maxChars
+            if (excess <= 0) return plan
+            budget = (budget - excess).coerceAtLeast(worstCaseBudget())
+        }
+        return splitToBudget(units, worstCaseBudget(), id)
+    }
+
+    // `&` is the widest escape (5 chars), so this budget always fits once escaped.
+    private fun worstCaseBudget(): Int = (maxChars / MAX_ESCAPE_EXPANSION).coerceAtLeast(1)
 
     private suspend fun translateGroup(
         group: List<TranslationUnit>,
@@ -139,5 +166,7 @@ internal class YandexPageProvider(
         // Safety margin under the endpoint's hard 2048-character request limit.
         const val MAX_CHARS = 2_000
         const val REQUEST_LIMIT = 2_048
+        const val MAX_ESCAPE_EXPANSION = 5
+        const val MAX_SPLIT_PASSES = 4
     }
 }

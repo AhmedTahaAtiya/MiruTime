@@ -8,6 +8,7 @@ import android.os.Message
 import android.os.SystemClock
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import android.webkit.WebChromeClient
@@ -16,6 +17,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import dev.mirutime.app.di.host.AppCookieStore
 import dev.mirutime.app.di.host.MiruCoreLogger
 import dev.mirutime.app.di.host.parseCookieHeader
 import dev.mirutime.core.host.WebviewClickSelector
@@ -77,6 +79,9 @@ internal class AndroidWebviewFetcher(
     // Visible capture (manual=true) on the existing CF screen; null in hosts
     // without it, where `manual` falls back to the hidden lane.
     private val manualCapture: (suspend (String, WebviewCaptureOptions) -> WebviewCaptureResult?)? = null,
+    // Native WebView UA that solved a CF challenge: the host HTTP lane must
+    // present the same fingerprint or cf_clearance is rejected.
+    private val onSolvedUserAgent: (host: String, userAgent: String) -> Unit = { _, _ -> },
 ) : WebviewFetcher {
 
     private val context = context.applicationContext
@@ -370,8 +375,19 @@ internal class AndroidWebviewFetcher(
         // Written from the WebView's interceptor/UI callbacks, read on Main.
         @Volatile
         private var blocked = false
+        // Renderer crash: every wait loop exits promptly; close() stays
+        // idempotent and the dead WebView is never reloaded.
+        @Volatile
+        private var failed = false
         private var challenged = false
+        private var cfChallengeHeaders = false
+        private var cfReloads = 0
+        private var solvedUaReported = false
         private var lastHtml: String? = null
+        // Platform WebView default UA, captured before the plugin preset
+        // override. Turnstile only passes with it, and cf_clearance is bound
+        // to that fingerprint.
+        private var engineUserAgent = ""
 
         // Shared with popup windows: every WebView of one capture uses the
         // same SSRF policy and writes into one request queue.
@@ -382,8 +398,11 @@ internal class AndroidWebviewFetcher(
             ): Boolean {
                 // Main thread: scheme only. DNS belongs to
                 // shouldInterceptRequest, which runs on a background thread.
+                val url = request?.url
+                // Turnstile renders its widget iframe under about:blank/about:srcdoc.
+                if (url != null && isTurnstileFrame(url)) return false
                 val block = webviewRequestDecision(
-                    request?.url?.scheme,
+                    url?.scheme,
                     resolvedVerdict = null,
                     isMainFrame = true,
                 ) == WebviewRequestDecision.Block
@@ -401,6 +420,9 @@ internal class AndroidWebviewFetcher(
                 request: WebResourceRequest?,
             ): WebResourceResponse? {
                 val target = request?.url ?: return null
+                // Turnstile's widget iframe is a local about document: never
+                // replace it with the blocked empty response.
+                if (isTurnstileFrame(target)) return null
                 val scheme = target.scheme
                 val verdict = if (scheme.equals("https", ignoreCase = true)) {
                     addressVerdict(target)
@@ -421,6 +443,35 @@ internal class AndroidWebviewFetcher(
                 )
             }
 
+            // Per-WebView callback: remove/destroy only the affected WebView.
+            // A dead main WebView fails the session; a popup crash does not.
+            override fun onRenderProcessGone(
+                view: WebView?,
+                detail: RenderProcessGoneDetail?,
+            ): Boolean {
+                if (view === web) {
+                    failed = true
+                    MiruCoreLogger.w(
+                        TAG,
+                        "event=render-process-gone role=main host=${hostOf(startUrl)} " +
+                            "crashed=${detail?.didCrash()}",
+                    )
+                    close()
+                } else {
+                    val tracked = if (view != null) popups.remove(view) else false
+                    MiruCoreLogger.w(
+                        TAG,
+                        "event=render-process-gone role=popup host=${hostOf(startUrl)} " +
+                            "tracked=$tracked crashed=${detail?.didCrash()}",
+                    )
+                    if (view != null) {
+                        runCatching { (view.parent as? ViewGroup)?.removeView(view) }
+                        runCatching { view.destroy() }
+                    }
+                }
+                return true
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 // A popup finishing is not the captured document finishing.
                 if (view === web) pageFinished = true
@@ -431,6 +482,7 @@ internal class AndroidWebviewFetcher(
             // onPageCommitVisible repeats after commit if the first attempt
             // landed in the previous document. The script is idempotent.
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                if (view === web) cfChallengeHeaders = false
                 if (captureOptions?.probe == true) {
                     view?.evaluateJavascript(WebviewScripts.PROBE, null)
                 }
@@ -454,7 +506,7 @@ internal class AndroidWebviewFetcher(
                 val server = headers.entries
                     .firstOrNull { it.key.equals("server", ignoreCase = true) }?.value
                 if (CloudflareDetector.isChallengeByHeaders(errorResponse.statusCode, server, cfMitigated)) {
-                    challenged = true
+                    if (view === web) cfChallengeHeaders = true else challenged = true
                 }
             }
         }
@@ -497,6 +549,11 @@ internal class AndroidWebviewFetcher(
         }
 
         private fun applySettings(target: WebView) {
+            // Capture the platform default UA before the plugin preset
+            // override; popups share the value captured from the main WebView.
+            if (engineUserAgent.isEmpty()) {
+                engineUserAgent = target.settings.userAgentString.orEmpty()
+            }
             target.settings.apply {
                 javaScriptEnabled = true
                 // Turnstile needs JS, not DOM storage: keep the shared profile
@@ -526,6 +583,61 @@ internal class AndroidWebviewFetcher(
                 // is fingerprint-bound and must match the next http_get.
                 userAgentString = PluginUserAgentRegistry.resolve(sourceId, hostOf(startUrl))
             }
+        }
+
+        // CF interstitial recovery: clear only cf_clearance, present the native
+        // WebView UA (Turnstile rejects spoofed UA metadata) and reload, bounded
+        // by MAX_CF_RELOADS. Returns false when blocked or still challenged.
+        private suspend fun settleChallenge(deadline: Long, html: String? = null): Boolean {
+            var candidate = html
+            while (true) {
+                if (blocked || challenged || failed) return false
+                if (candidate == null && !cfChallengeHeaders) {
+                    candidate = evaluate(WebviewScripts.HTML)
+                }
+                val isChallenge = cfChallengeHeaders ||
+                    (candidate != null && isCfChallenge(candidate))
+                if (!isChallenge) {
+                    if (candidate != null) reportSolvedUa()
+                    return true
+                }
+                if (cfReloads >= MAX_CF_RELOADS || SystemClock.uptimeMillis() >= deadline) {
+                    challenged = true
+                    return false
+                }
+                cfReloads++
+                val host = normalizeHostKey(hostOf(startUrl))
+                try {
+                    withContext(Dispatchers.IO) {
+                        AppCookieStore.get().clearCookies(host, listOf("cf_clearance"))
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    MiruCoreLogger.w(
+                        TAG,
+                        "event=cf stage=clear-failed host=$host reason=${e::class.simpleName}",
+                    )
+                }
+                if (failed) return false
+                web.settings.userAgentString = engineUserAgent
+                MiruCoreLogger.d(
+                    TAG,
+                    "event=cf stage=native-ua-reload host=$host attempt=$cfReloads",
+                )
+                pageFinished = false
+                cfChallengeHeaders = false
+                lastHtml = null
+                web.reload()
+                awaitDocument(deadline)
+                candidate = null
+            }
+        }
+
+        private fun reportSolvedUa() {
+            if (cfReloads <= 0 || solvedUaReported || engineUserAgent.isEmpty()) return
+            solvedUaReported = true
+            onSolvedUserAgent(normalizeHostKey(hostOf(startUrl)), engineUserAgent)
         }
 
         private fun start() {
@@ -584,7 +696,8 @@ internal class AndroidWebviewFetcher(
         suspend fun run(timeoutMs: Long): String? {
             val deadline = SystemClock.uptimeMillis() + timeoutMs
             awaitDocument(deadline)
-            if (blocked || challenged) return null
+            if (failed) return null
+            if (!settleChallenge(deadline)) return null
 
             clickSelector?.let { selector ->
                 // The click navigates: the document on screen is pre-click, so
@@ -592,18 +705,20 @@ internal class AndroidWebviewFetcher(
                 pageFinished = false
                 evaluate(WebviewScripts.click(selector))
                 awaitDocument(deadline)
-                if (blocked || challenged) return null
+                if (!settleChallenge(deadline)) return null
             }
 
-            while (SystemClock.uptimeMillis() < deadline) {
+            while (!failed && SystemClock.uptimeMillis() < deadline) {
                 if (blocked || challenged) return null
                 val html = evaluate(WebviewScripts.HTML)
                 if (html != null) {
-                    // A CF interstitial is not a document: no second screen.
+                    // A CF interstitial is not a document: recover with the
+                    // native UA while the reload budget remains.
                     if (isCfChallenge(html)) {
-                        challenged = true
-                        return null
+                        if (!settleChallenge(deadline, html)) return null
+                        continue
                     }
+                    reportSolvedUa()
                     lastHtml = html
                     // `expect` is the post-click marker: only a document that
                     // contains it can satisfy the call.
@@ -611,6 +726,7 @@ internal class AndroidWebviewFetcher(
                 }
                 delay(POLL_MS)
             }
+            if (failed) return null
             // Non-blank expect never matched: null, never the pre-click/last
             // document. A blank expect accepts the last non-CF document.
             return if (expect.isNullOrBlank()) lastHtml else null
@@ -623,11 +739,13 @@ internal class AndroidWebviewFetcher(
             val options = captureOptions ?: return null
             val deadline = SystemClock.uptimeMillis() + timeoutMs
             awaitDocument(deadline)
-            if (blocked || challenged) return null
+            if (failed) return null
+            if (!settleChallenge(deadline)) return null
 
             // A selector wait/click that never resolves must not eat the whole
             // budget: the intercepted requests are already the answer.
             options.waitForSelector?.let { awaitSelector(it, boundedDeadline(deadline, SELECTOR_WAIT_MS)) }
+            if (failed) return null
 
             val steps = ArrayList<CaptureStep>()
             if (options.clickSelectors.isNotEmpty()) {
@@ -639,7 +757,7 @@ internal class AndroidWebviewFetcher(
                     // Inline players start without a navigation: a full 8 s
                     // wait per click would eat the whole embed budget.
                     awaitDocument(boundedDeadline(deadline, MULTI_CLICK_NAVIGATION_MS))
-                    if (blocked || challenged) return null
+                    if (!settleChallenge(deadline)) return null
                     settleWithin(options.settleMs, deadline)
                     val delta = recorder?.snapshotFrom(from).orEmpty()
                     steps += CaptureStep(requests = delta, media = MediaSniffer.sniff(delta))
@@ -650,22 +768,25 @@ internal class AndroidWebviewFetcher(
                 // The click usually starts the player inline, so no new
                 // document arrives; wait a bounded while, then settle.
                 awaitDocument(boundedDeadline(deadline, CLICK_NAVIGATION_MS))
-                if (blocked || challenged) return null
+                if (!settleChallenge(deadline)) return null
                 settleWithin(options.settleMs, deadline)
             } else {
                 settleWithin(options.settleMs, deadline)
             }
+            if (failed) return null
 
             var html: String? = null
             val expectMarker = options.expect
-            while (SystemClock.uptimeMillis() < deadline) {
+            while (!failed && SystemClock.uptimeMillis() < deadline) {
                 if (blocked || challenged) return null
                 html = evaluate(WebviewScripts.HTML)
                 if (html != null) {
                     if (isCfChallenge(html)) {
-                        challenged = true
-                        return null
+                        if (!settleChallenge(deadline, html)) return null
+                        html = null
+                        continue
                     }
+                    reportSolvedUa()
                     lastHtml = html
                     val finalUrl = web.url
                     if (expectMarker.isNullOrBlank() ||
@@ -679,6 +800,7 @@ internal class AndroidWebviewFetcher(
             }
             // A null HTML here means only the DOM read timed out; the capture is
             // still the requests/media the page actually loaded.
+            if (failed) return null
             val requests = recorder?.snapshot().orEmpty()
             if (requests.isEmpty() && html == null) return null
 
@@ -698,7 +820,7 @@ internal class AndroidWebviewFetcher(
 
         private suspend fun awaitSelector(selector: String, deadline: Long) {
             val script = WebviewScripts.selectorPresent(selector)
-            while (SystemClock.uptimeMillis() < deadline && !blocked && !challenged) {
+            while (SystemClock.uptimeMillis() < deadline && !blocked && !challenged && !failed) {
                 if (evaluate(script) == "1") return
                 delay(POLL_MS)
             }
@@ -717,7 +839,9 @@ internal class AndroidWebviewFetcher(
         // shouldInterceptRequest runs on a WebView background thread; the queue
         // is the only cross-thread state besides the volatile flags.
         private suspend fun awaitDocument(deadline: Long) {
-            while (!pageFinished && !blocked && !challenged && SystemClock.uptimeMillis() < deadline) {
+            while (!pageFinished && !blocked && !challenged && !failed &&
+                SystemClock.uptimeMillis() < deadline
+            ) {
                 delay(POLL_MS)
             }
         }
@@ -732,21 +856,25 @@ internal class AndroidWebviewFetcher(
             }
             popups.toList().forEach { runCatching { it.destroy() } }
             popups.clear()
-            runCatching { web.stopLoading() }
-            runCatching { web.loadUrl("about:blank") }
-            runCatching { web.clearHistory() }
+            if (!failed) {
+                runCatching { web.stopLoading() }
+                runCatching { web.loadUrl("about:blank") }
+                runCatching { web.clearHistory() }
+            }
             runCatching { (web.parent as? ViewGroup)?.removeView(web) }
             runCatching { web.destroy() }
         }
 
-        private suspend fun evaluate(script: String): String? =
-            withTimeoutOrNull(EVAL_TIMEOUT_MS) {
+        private suspend fun evaluate(script: String): String? {
+            if (failed) return null
+            return withTimeoutOrNull(EVAL_TIMEOUT_MS) {
                 suspendCancellableCoroutine<String?> { cont ->
                     web.evaluateJavascript(script) { value ->
                         if (cont.isActive) cont.resume(WebviewCaptureRecorder.decodeJsString(value))
                     }
                 }
             }
+        }
     }
 
     private data class CachedVerdict(val verdict: SsrfVerdict, val at: Long)
@@ -768,7 +896,15 @@ internal class AndroidWebviewFetcher(
         const val VERDICT_TTL_MS = 5 * 60 * 1000L
         const val MAX_CACHED_HOSTS = 128
         const val MAX_POPUPS = 3
+        const val MAX_CF_RELOADS = 2
         private val HEADER_NAME = Regex("[A-Za-z0-9-]{1,64}")
+
+        // Turnstile renders its widget iframe under about:blank/about:srcdoc;
+        // only those local about documents bypass the https-only rule.
+        fun isTurnstileFrame(url: Uri): Boolean =
+            url.scheme.equals("about", ignoreCase = true) &&
+                (url.toString().startsWith("about:blank", ignoreCase = true) ||
+                    url.toString().startsWith("about:srcdoc", ignoreCase = true))
         fun hostOf(url: String): String = runCatching { java.net.URI(url).host }
             .getOrNull()
             ?: url.substringAfter("://").substringBefore('/')

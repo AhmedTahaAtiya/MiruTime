@@ -89,6 +89,28 @@ class ReaderFeedGapTest {
         assertEquals(listOf(2, 5), feed.map { it.chapterIndex })
     }
 
+    @Test
+    fun `empty documents show failed active chapter gap with null lastChapterIndex`() {
+        val failed = ChapterLoadStatus.Failed(
+            message = "Cloudflare challenge",
+            challengeUrl = "https://example.com/chapter/5",
+            challengeHost = "example.com",
+        )
+        val plan = FeedPlanner.plan(
+            chapters = chapters,
+            documents = emptyMap(),
+            statuses = mapOf(5 to failed),
+            anchor = null,
+            activeChapterIndex = 5,
+        )
+
+        assertEquals(1, plan.entries.size)
+        val gap = plan.entries.single() as FeedEntry.Gap
+        assertEquals(5, gap.chapterIndex)
+        assertEquals(failed, gap.status)
+        assertEquals(null, plan.lastChapterIndex)
+    }
+
     private fun mangaDoc(index: Int): ReaderDocument {
         val chapterUrl = "b#chapter=$index"
         return ReaderDocument(

@@ -23,20 +23,15 @@
 
 
     <!-- Extra screens sheet -->
-    <string name="more_managers_title">Pengelola</string>
-    <string name="more_managers_stub">Pengelola unduhan dan plugin akan ada di sini.</string>
     <string name="extra_regex">Ekspresi reguler</string>
     <string name="extra_extensions">Kelola ekstensi</string>
 
     <!-- Download manager -->
-    <string name="dl_in_progress_fmt">Sedang berjalan (%1$d)</string>
-    <string name="dl_completed_fmt">Selesai (%1$d)</string>
     <string name="dl_empty_active">Tidak ada yang sedang diunduh saat ini.</string>
     <string name="dl_empty_done">Belum ada yang diunduh.</string>
     <string name="dl_status_queued">Dalam antrean</string>
     <string name="dl_status_downloading_fmt">Mengunduh %1$d%%</string>
     <string name="dl_cancel_cd">Batalkan unduhan</string>
-    <string name="dl_delete_cd">Hapus dari daftar</string>
     <string name="dl_tab_downloaded">Terunduh</string>
     <string name="dl_tab_queue">Antrean</string>
     <string name="dl_storage_title">Penyimpanan perangkat</string>
@@ -45,11 +40,12 @@
     <string name="dl_storage_manga_translations">Terjemahan manga</string>
     <string name="dl_storage_images">Gambar</string>
     <string name="dl_storage_texts">Teks asli</string>
-    <string name="dl_storage_translations">Terjemahan</string>
     <string name="dl_storage_video">Video</string>
     <string name="dl_settings">Pengaturan unduhan</string>
-    <string name="dl_settings_sub">Cache halaman dan pembersihan</string>
-    <string name="dl_settings_desc">Cache halaman manga dan pembersihan</string>
+    <string name="dl_settings_sub">Jeda, cache halaman, dan pembersihan</string>
+    <string name="dl_settings_desc">Jeda, cache, dan pembersihan</string>
+    <string name="dl_page_delay">Jeda antar halaman dan gambar</string>
+    <string name="dl_page_delay_desc">Antar halaman manga dan gambar inline, untuk menghindari pembatasan laju</string>
     <string name="dl_cleanup_section">Pembersihan</string>
     <string name="dl_cleanup_cache">Hanya cache manga</string>
     <string name="dl_cleanup_cache_sub">Cache halaman; bab terunduh tetap ada</string>
@@ -64,32 +60,22 @@
     <string name="dl_cleanup_toast_fmt">Membebaskan %1$s</string>
     <string name="dl_confirm_delete_desc">Hapus bab terunduh dari perangkat ini?</string>
     <string name="dl_confirm_cleanup_desc">Tindakan ini tidak dapat dibatalkan. %1$s akan dibebaskan.</string>
-    <string name="dl_source_summary_fmt">Terunduh %1$d dari %2$d bab</string>
     <string name="dl_work_chapters_fmt">%1$d dari %2$d bab</string>
     <string name="dl_translation_pending_fmt">%1$d terjemahan menunggu</string>
     <string name="dl_translation_failed_fmt">%1$d kesalahan terjemahan</string>
     <string name="dl_translation_queue_fmt">Terjemahan: %1$d menunggu · %2$d gagal</string>
-    <string name="dl_work_translations_fmt">%1$d terjemahan</string>
     <string name="dl_more_cd">Tindakan lainnya</string>
     <string name="dl_action_delete">Hapus</string>
     <string name="dl_action_delete_sub">Hapus bab terunduh dari perangkat ini</string>
     <string name="dl_action_download_all">Unduh semua</string>
     <string name="dl_action_download_all_sub">Antrekan bab yang tersisa</string>
-    <string name="dl_action_download_translated">Unduh semua dengan terjemahan</string>
-    <string name="dl_action_download_translated_sub">Antrekan bab dengan terjemahan aktif</string>
-    <string name="dl_action_translate_all">Terjemahkan semua</string>
-    <string name="dl_action_translate_all_sub">Terjemahkan bab yang terunduh</string>
     <string name="dl_action_more_chapters">+100 bab</string>
     <string name="dl_action_more_chapters_sub">Unduh 100 bab lagi</string>
     <string name="dl_toast_queued">Ditambahkan ke antrean</string>
-    <string name="dl_toast_translated">Terjemahan ditambahkan ke antrean</string>
     <string name="dl_toast_more_chapters">100 bab lagi terunduh</string>
     <string name="dl_toast_deleted">Dihapus dari unduhan</string>
-    <string name="dl_queue_paused">Dijeda</string>
     <string name="dl_queue_pause_cd">Jeda unduhan</string>
     <string name="dl_queue_resume_cd">Lanjutkan unduhan</string>
-    <string name="dl_job_chapters_fmt">Bab %1$d–%2$d</string>
-    <string name="dl_job_with_translation">dengan terjemahan</string>
     <string name="dl_channel_name">Unduhan</string>
     <string name="dl_channel_desc">Kemajuan unduhan bab dan halaman</string>
     <string name="dl_notification_downloading">Mengunduh</string>
@@ -117,25 +103,15 @@
     <string name="dl_status_waiting_network">Menunggu jaringan</string>
     <string name="dl_status_waiting_network_fmt">Menunggu jaringan: %1$s</string>
     <string name="dl_book_progress_fmt">%1$d dari %2$d bab dalam antrean · %3$d%%</string>
-    <string name="dl_error_fmt">Kesalahan terakhir: %1$s</string>
 
     <!-- Settings -->
-    <string name="settings_appearance">Tampilan</string>
     <string name="settings_appearance_desc">Tampilan aplikasi saat Anda membaca</string>
-    <string name="settings_data">Membaca dan data</string>
-    <string name="settings_data_desc">Pengaturan pembaca, terjemahan, unduhan, dan cadangan akan hadir di sini</string>
-    <string name="settings_nothing">Belum ada apa pun di sini.</string>
 
     <!-- Finder -->
-    <string name="finder_import_title">Impor file lokal</string>
-    <string name="finder_import_desc">EPUB, FB2, TXT, atau PDF dari perangkat Anda.</string>
-    <string name="finder_import_button">Impor buku lokal</string>
-    <string name="finder_imported_fmt">Mengimpor %1$s — temukan di Membaca</string>
 
     <!-- Book screen -->
     <string name="book_plugin">plugin</string>
     <string name="book_by_author_fmt">oleh %1$s</string>
-    <string name="book_came_from_search">Pencarian global hadir bersama layar Penjelajah</string>
     <string name="book_title_copied">Judul disalin</string>
     <string name="book_title_show_full">Tampilkan penuh</string>
     <string name="book_title_collapse">Ciutkan</string>
@@ -143,8 +119,6 @@
     <string name="book_move_shelf_empty">Tidak ada rak tersedia.</string>
     <string name="book_move_shelf_desc">Buku ada di “%1$s”. Pilih rak lain — perubahan berlaku untuk kunjungan ini.</string>
     <string name="book_moved_fmt">Dipindahkan ke %1$s</string>
-    <string name="book_stat_ongoing">Berjalan</string>
-    <string name="book_stat_completed">Tamat</string>
     <string name="book_stat_none">—</string>
     <string name="book_stat_read_fmt">dibaca %1$s</string>
     <string name="book_stat_tts_value_fmt">TTS %1$s</string>
@@ -193,7 +167,6 @@
     <string name="book_dl_waiting_network_desc">Tidak ada koneksi yang bekerja. Antrean mencoba lagi dengan jeda bertahap.</string>
     <string name="book_dl_paused_desc">Antrean dijeda; bab yang selesai tetap terunduh.</string>
     <string name="book_dl_failed_desc">Beberapa bab gagal. Coba lagi hanya yang gagal.</string>
-    <string name="tool_translator_note">Mode terjemahan global tetap di pengaturan utama.</string>
     <string name="book_continue_fmt">Lanjutkan · Bab %1$d</string>
     <string name="book_start">Mulai · Bab 1</string>
     <string name="book_read_again_fmt">Baca lagi · Bab %1$d</string>
@@ -204,8 +177,6 @@
     <string name="book_library_update_failed">Tidak dapat memperbarui perpustakaan. Coba lagi.</string>
     <string name="book_library_cleanup_failed">Dihapus dari perpustakaan, tetapi beberapa file terunduh tidak dapat dihapus.</string>
     <string name="book_library_pending">Memperbarui perpustakaan…</string>
-    <string name="book_cd_download_all">Unduh semua</string>
-    <string name="book_download_needs_library">Tambahkan buku ke perpustakaan dulu — unduhan ada di sana</string>
     <string name="book_read_more">Baca selengkapnya</string>
     <string name="book_read_less">Baca lebih sedikit</string>
     <!-- Characters stays dropped; Reader Notes is a fixture section at the
@@ -214,13 +185,6 @@
     <string name="book_section_tools">Alat buku</string>
     <string name="tool_translator">Penerjemah per novel</string>
     <string name="tool_translator_desc">Terjemahkan novel ini tanpa mengubah mode global</string>
-    <string name="tool_translator_mode">Mode</string>
-    <string name="tool_translator_std">Standar</string>
-    <string name="tool_translator_std_hint">Teks asli dulu, terjemahan di bawahnya</string>
-    <string name="tool_translator_full">Penuh</string>
-    <string name="tool_translator_full_hint">Menulis ulang setiap paragraf menjadi terjemahan</string>
-    <string name="tool_run">Jalankan</string>
-    <string name="tool_translator_started">Terjemahan dimulai (stub)</string>
     <string name="tool_epub">Ekspor EPUB</string>
     <string name="tool_epub_desc">Simpan buku ini sebagai file EPUB milik Anda</string>
     <string name="tool_epub_include_translation">Sertakan bab terjemahan</string>
@@ -252,7 +216,6 @@
     <string name="book_chapters_header_fmt">Bab (%1$d)</string>
     <string name="book_ch_search_hint">Cari bab (nomor atau judul)…</string>
     <string name="book_ch_empty_no_match">Tidak ada bab yang cocok</string>
-    <string name="book_cd_ch_search">Cari bab</string>
     <string name="book_cd_ch_scrollbar">Bilah gulir daftar bab</string>
     <string name="book_btn_download">Unduh 100</string>
     <string name="book_btn_select">Pilih</string>
@@ -270,16 +233,7 @@
     <string name="book_select_apply">Terapkan</string>
     <string name="book_select_empty_range">Masukkan rentang bab yang ada</string>
     <string name="book_sel_clear">Bersihkan</string>
-    <string name="book_sel_translate_cd">Terjemahkan yang dipilih</string>
-    <string name="book_sel_translate_unconfigured_cd">Terjemahkan yang dipilih (belum dikonfigurasi)</string>
-    <string name="book_sel_read_cd">Tandai yang dipilih sebagai dibaca</string>
-    <string name="book_sel_unread_cd">Tandai yang dipilih sebagai belum dibaca</string>
-    <string name="book_sel_delete_translations_cd">Hapus terjemahan terpilih</string>
-    <string name="book_sel_download_cd">Unduh bab terpilih</string>
-    <string name="book_sel_delete_downloads_cd">Hapus unduhan terpilih</string>
-    <string name="book_sel_download_unavailable_cd">Mesin unduhan tidak tersedia</string>
     <string name="book_sel_delete_translations_title">Hapus terjemahan?</string>
-    <string name="book_sel_delete_translations_desc">Hapus terjemahan tersimpan untuk %1$d bab terpilih?</string>
     <string name="book_sel_delete_translations_confirm">Hapus</string>
     <string name="book_sel_cancel">Batal</string>
     <string name="book_sel_no_translations_selected">Tidak ada terjemahan di bab terpilih</string>
@@ -367,16 +321,12 @@
     <string name="lib_tap_flip">Ketuk lagi untuk membalik arah</string>
     <string name="lib_columns_fmt">Kolom: %1$d</string>
     <string name="lib_list_note">Mode daftar selalu memakai kartu mendatar.</string>
-    <string name="lib_card_a">A · Judul di sampul</string>
-    <string name="lib_card_b">B · Di bawah sampul</string>
-    <string name="lib_card_d">D · Judul + statistik</string>
     <string name="lib_source_title">Sumber</string>
     <string name="lib_source_desc">Tampilkan buku dari sumber terpilih, atau dari semuanya.</string>
     <string name="lib_genres_title">Genre &amp; tag</string>
     <string name="lib_genres_desc">Tampilkan buku dengan salah satu dari ini, di kedua tempat sekaligus.</string>
     <string name="lib_sort_title">Urutan</string>
     <string name="lib_sort_desc">Cara rak diurutkan. Ketuk pilihan terpilih lagi untuk membalik arah.</string>
-    <string name="lib_apply">Terapkan</string>
     <string name="lib_done">Selesai</string>
     <string name="lib_cancel">Batal</string>
 
@@ -400,23 +350,12 @@
     <string name="type_manga">Manga</string>
     <string name="type_video">Video</string>
     <string name="type_audio">Audio</string>
-    <string name="badge_novel">NOVELA</string>
-    <string name="badge_manga">MANGA</string>
-    <string name="badge_video">VIDEO</string>
 
     <!-- Card progress wording -->
-    <string name="card_ch_of_fmt">Bab %1$d dari %2$d</string>
-    <string name="card_left_fmt">sisa %1$d</string>
     <string name="card_slash_fmt">%1$d / %2$d bab</string>
     <string name="card_ratio_fmt">%1$d/%2$d</string>
     <string name="card_next_ch_fmt">Bab %1$d</string>
     <string name="card_more_fmt">%1$d bab lagi</string>
-    <string name="card_stat_total">total</string>
-    <string name="card_stat_read">dibaca</string>
-    <string name="card_stat_left">sisa</string>
-    <string name="card_stat_total_short">total</string>
-    <string name="card_stat_read_short">dibaca</string>
-    <string name="card_stat_left_short">sisa</string>
 
     <!-- Shelves -->
     <string name="shelf_title">Rak</string>
@@ -456,10 +395,8 @@
     <string name="import_from_storage">Dari penyimpanan</string>
     <string name="import_choose">Pilih file EPUB, FB2, TXT, atau PDF</string>
     <string name="import_multi">Satu atau beberapa file · tetap di perangkat ini</string>
-    <string name="import_samples">Contoh file</string>
 
     <!-- Library toasts -->
-    <string name="toast_imported_fmt">%1$s diimpor ke Membaca</string>
     <string name="toast_imported_one">1 buku lokal ditambahkan ke perpustakaan Anda</string>
     <string name="toast_import_failed">Tidak dapat mengimpor file terpilih</string>
     <string name="import_err_too_large_fmt">Berkas terlalu besar: %1$d MB (batas %2$d MB).</string>
@@ -469,26 +406,19 @@
     <string name="import_result_mixed_fmt">%1$s, %2$s</string>
     <string name="import_err_drm">Buku ini dilindungi DRM dan tidak dapat dibuka.</string>
     <string name="import_err_bad_archive">Berkas rusak, atau arsip menggunakan pengodean nama berkas yang tidak didukung.</string>
-    <string name="book_toast_hint_caps">Tekan lama judul untuk menyalinnya</string>
     <string name="book_ch_cd_downloaded">Terunduh</string>
     <string name="book_ch_cd_translated">Diterjemahkan</string>
-    <string name="book_genres_more_fmt">+%1$d</string>
-    <string name="book_genres_less">Lebih sedikit</string>
 
     <!-- Dashboard -->
     <string name="dash_today">Hari ini</string>
-    <string name="dash_today_desc">Waktu yang Anda habiskan untuk membaca dan mendengarkan</string>
     <string name="dash_stat_read">dibaca</string>
     <string name="dash_stat_listened">didengarkan</string>
-    <string name="dash_stat_today_total">Total hari ini</string>
     <string name="dash_stat_vs_yesterday_fmt">%1$s vs kemarin</string>
     <string name="dash_week_title">7 hari terakhir</string>
     <string name="dash_week_avg_fmt">rata-rata %1$s / hari</string>
     <string name="dash_updates">Pembaruan</string>
-    <string name="dash_updates_desc">Bab baru di buku yang Anda ikuti</string>
     <string name="dash_updates_history">Tampilkan semua pembaruan</string>
     <string name="dash_history">Riwayat</string>
-    <string name="dash_history_desc">Yang terakhir Anda baca</string>
     <string name="dash_history_empty">Belum ada apa pun di sini. Buku yang Anda buka akan muncul di sini.</string>
     <string name="dash_history_clear_all">Hapus semua</string>
     <string name="dash_history_delete_title">Hapus riwayat?</string>
@@ -496,7 +426,6 @@
     <string name="dash_history_clear_title">Hapus semua riwayat?</string>
     <string name="dash_history_clear_desc">Setiap catatan riwayat dihapus. Buku, progres baca, dan unduhan tetap ada.</string>
     <string name="dash_show_history">Tampilkan semua riwayat</string>
-    <string name="dash_new">BARU</string>
     <string name="dash_up_to_date">Semuanya sudah mutakhir.</string>
     <string name="dash_open">Buka</string>
     <string name="dash_unit_h">jam</string>
@@ -536,7 +465,6 @@
     <plurals name="plural_local_books">
         <item quantity="other">%1$d buku lokal ditambahkan ke perpustakaan Anda</item>
     </plurals>
-    <string name="finder_sources_title">Sumber</string>
     <string name="finder_sources_desc">Pilih katalog untuk dijelajahi. Sumber yang dipin tampil lebih dulu.</string>
     <string name="finder_filter_all">Semua</string>
     <string name="finder_type_novel">Novel</string>
@@ -544,22 +472,13 @@
     <string name="finder_type_video">Video</string>
     <string name="finder_type_audio">Audio</string>
     <string name="finder_source_meta_fmt">%1$s · %2$s · v%3$s</string>
-    <string name="finder_pin_cd">Pin sumber</string>
     <string name="finder_unpin_cd">Lepas pin sumber</string>
     <string name="finder_sources_empty">Tidak ada sumber yang cocok dengan filter ini.</string>
-    <string name="finder_add_title">Tambah buku</string>
-    <string name="finder_add_desc">Dari file di perangkat ini atau lewat tautan.</string>
-    <string name="finder_add_link">Tambah lewat tautan</string>
-    <string name="finder_add_link_sub">Tempel alamat buku dari sumber yang terpasang</string>
-    <string name="finder_add_link_stub">Menambah lewat tautan segera hadir (hanya fixture)</string>
     <string name="finder_catalog_desc">Katalog</string>
     <string name="finder_search_hint">Cari atau filter</string>
     <string name="finder_cd_filters">Filter</string>
-    <string name="finder_caption_in_library_fmt">%1$s · Di perpustakaan</string>
     <string name="finder_badge_in_library">Di perpustakaan</string>
     <string name="finder_chapters_short_fmt">%1$d bab</string>
-    <string name="finder_added_fmt">Ditambahkan ke perpustakaan: %1$s</string>
-    <string name="finder_removed_fmt">Dihapus dari perpustakaan: %1$s</string>
     <string name="finder_no_results">Tidak ada yang ditemukan</string>
     <string name="finder_no_more">Itu semuanya</string>
     <string name="finder_reset_filters">Setel ulang filter</string>
@@ -568,7 +487,6 @@
     <string name="finder_error_copy">Salin kesalahan</string>
     <string name="finder_error_copied">Kesalahan disalin</string>
     <string name="finder_sheet_title">Pencarian dan filter</string>
-    <string name="finder_sheet_desc">Satu permintaan: kueri plus filter. Jika plugin tidak memiliki API filter, filter hanya berlaku untuk halaman yang dimuat.</string>
     <string name="finder_sheet_desc_local">Cari di katalog folder ini dan filter menurut format file.</string>
     <string name="finder_sheet_desc_plugin">Filter yang dideklarasikan sumber ini. Pilih filter, lalu Terapkan.</string>
     <string name="finder_filters_search_hint">Beberapa filter mungkin tidak berlaku untuk pencarian di sumber ini.</string>
@@ -586,9 +504,7 @@
     <string name="finder_sort_title_option">Judul</string>
     <string name="finder_sort_asc_cd">Naik</string>
     <string name="finder_sort_desc_cd">Turun</string>
-    <string name="finder_genres_title">Genre</string>
     <string name="finder_status_title">Status</string>
-    <string name="finder_ongoing_only">Hanya yang berjalan</string>
     <string name="finder_filter_loading">Memuat filter…</string>
     <string name="finder_filter_empty">Sumber ini tidak mendeklarasikan filter.</string>
     <string name="finder_filter_error">Tidak dapat memuat filter</string>
@@ -597,10 +513,8 @@
     <string name="finder_tag_add_fmt">Tambah: %1$s</string>
     <string name="finder_plugin_translation">Terjemahan</string>
     <string name="finder_plugin_from_plugin">Dari plugin</string>
-    <string name="finder_plugin_danger">Zona berbahaya</string>
     <string name="finder_plugin_uninstall">Copot plugin</string>
     <string name="finder_presets_title">Preset</string>
-    <string name="finder_preset_summary_fmt">%1$d filter</string>
     <string name="finder_preset_delete_cd">Hapus preset</string>
     <string name="finder_preset_name_hint">Nama preset</string>
     <string name="finder_preset_limit_fmt">Maksimal %1$d preset per sumber. Hapus satu untuk menyimpan preset baru.</string>
@@ -655,23 +569,12 @@
     <string name="finder_source_readonly">Hanya baca: pasang file atau setel ulang dari repositori untuk mengubahnya.</string>
     <string name="finder_repo_refresh">Segarkan daftar</string>
     <string name="finder_repo_refreshing">Menyegarkan repositori…</string>
-    <string name="finder_lua_title">Impor skrip Lua</string>
-    <string name="finder_lua_sub">Tambah plugin dari file .lua</string>
-    <string name="finder_installed_title_fmt">Terpasang (%1$d)</string>
-    <string name="finder_updates_available_fmt">%1$d pembaruan tersedia</string>
-    <string name="finder_all_up_to_date">Semuanya sudah mutakhir</string>
     <string name="finder_update_all">Perbarui semua</string>
-    <string name="finder_loading">Memuat…</string>
     <string name="finder_installed_empty">Belum ada plugin yang terpasang.</string>
-    <string name="finder_available_title_fmt">Tersedia (%1$d)</string>
-    <string name="finder_available_desc">Plugin dari repositori</string>
     <string name="finder_available_empty">Semua yang ada di repositori sudah terpasang.</string>
     <string name="finder_version_update_fmt">v%1$s → v%2$s</string>
     <string name="finder_update">Perbarui</string>
     <string name="finder_install">Pasang</string>
-    <string name="finder_tab_browse">Jelajahi</string>
-    <string name="finder_tab_extensions">Ekstensi</string>
-    <string name="finder_tab_extensions_updates_fmt">Ekstensi · %1$d</string>
     <string name="finder_gs_entry">Cari di semua sumber</string>
     <string name="finder_gs_title">Pencarian</string>
     <string name="finder_gs_desc">Semua sumber terpasang sekaligus</string>
@@ -707,7 +610,6 @@
     <string name="finder_action_restart_sub">Buang salinan yang dimuat dan jalankan lagi</string>
     <string name="finder_action_uninstall_sub">Hapus dari perangkat ini</string>
     <string name="finder_add_extension">Tambah ekstensi</string>
-    <string name="finder_add_extension_sub">Tambah plugin secara lokal dari file</string>
     <string name="finder_big_add_url">Tambah lewat URL</string>
     <string name="finder_big_import">Impor buku lokal</string>
     <string name="finder_btn_language">Bahasa</string>
@@ -718,7 +620,6 @@
     <string name="finder_bulk_title_fmt">Copot %1$d plugin?</string>
     <string name="finder_cd_cancel_selection">Batalkan pilihan</string>
     <string name="finder_cd_more">Tindakan lainnya</string>
-    <string name="finder_cd_source_settings">Pengaturan sumber</string>
     <string name="finder_cd_plugin_translation">Terjemahan plugin</string>
     <string name="finder_ext_no_match">Tidak ada ekstensi yang cocok dengan filter ini.</string>
     <string name="finder_ext_query_hint">Cari ekstensi</string>
@@ -728,9 +629,6 @@
     <string name="finder_ext_status_disabled">Nonaktif</string>
     <string name="finder_ext_status_enabled">Aktif</string>
     <string name="finder_ext_status_updates">Ada pembaruan</string>
-    <string name="finder_extensions_desc">Plugin Lua membawa katalog sumber ke Penjelajah. Sumber bawaan tetap terpisah.</string>
-    <string name="finder_info_fmt">%1$d terpasang</string>
-    <string name="finder_info_updates_fmt">%1$d terpasang · %2$d pembaruan tersedia</string>
     <string name="finder_installed_label">Terpasang</string>
     <string name="finder_local_add_folder">Tambah folder</string>
     <string name="finder_local_books_title">Buku lokal</string>
@@ -748,11 +646,8 @@
     <string name="finder_local_not_imported">Tidak ada di perpustakaan</string>
     <string name="finder_local_importing">Mengimpor…</string>
     <string name="finder_local_import_failed">Tidak dapat mengimpor file ini</string>
-    <string name="finder_local_import_failed_fmt">Tidak dapat mengimpor: %1$s</string>
     <string name="finder_local_import_failed_count_fmt">Gagal: %1$d</string>
     <string name="finder_local_import_done_fmt">Diimpor: %1$d</string>
-    <string name="finder_local_import_open">Buka file</string>
-    <string name="finder_local_open">Buka</string>
     <string name="finder_local_pages_short_fmt">%1$d halaman</string>
     <string name="finder_local_catalog_empty">Tidak ada file lokal</string>
     <string name="finder_local_catalog_empty_desc">Tambahkan folder berisi file EPUB, FB2, TXT, atau CBZ, atau periksa apakah folder Anda masih dapat diakses.</string>
@@ -769,6 +664,20 @@
     <string name="finder_pin_failed">Tidak dapat menyimpan pin. Coba lagi.</string>
     <string name="finder_plugin_base_url">URL dasar</string>
     <string name="finder_plugin_base_url_hint">Ubah saat situs pindah ke alamat baru. Alamat API mengikutinya kecuali plugin menetapkan alamatnya sendiri.</string>
+    <string name="finder_plugin_download_delay">Jeda unduhan</string>
+    <string name="finder_plugin_download_delay_custom">Jeda khusus</string>
+    <string name="finder_plugin_delay_same_as_global_fmt">Sama seperti global — %1$s</string>
+    <string name="st_percent_fmt">%1$d%%</string>
+    <string name="st_network_jitter">Jitter jeda</string>
+    <string name="st_network_jitter_desc" formatted="false">Menambahkan variasi acak hingga 50% pada jeda unduhan dan halaman. 0% menonaktifkannya.</string>
+    <string name="finder_plugin_jitter">Jitter jeda unduhan</string>
+    <string name="finder_plugin_jitter_custom">Jitter khusus</string>
+    <string name="finder_plugin_jitter_same_as_global_fmt">Sama seperti global — %1$s</string>
+    <string name="finder_plugin_jitter_hint">Hanya berlaku untuk jeda unduhan plugin ini. Jeda buka bab selalu tepat.</string>
+    <string name="finder_plugin_download_delay_hint">Antara bab saat mengunduh. Halaman manga dan gambar tetap memakai jeda halaman global. Jeda ini ditambahkan di atas jeda milik plugin (mis. jeda bab WTR-Lab).</string>
+    <string name="finder_plugin_chapter_open_delay">Jeda buka bab</string>
+    <string name="finder_plugin_chapter_open_delay_slider">Jeda sebelum ambil</string>
+    <string name="finder_plugin_chapter_open_delay_hint">Jeda sebelum pengambilan bab dari jaringan. Bab yang di-cache dan diunduh tidak menunggu.</string>
     <string name="finder_action_failed_fmt">Tidak dapat menyelesaikan: %1$s</string>
     <string name="finder_plugin_saved">Pengaturan plugin disimpan</string>
     <string name="finder_plugin_restarted_fmt">%1$s dimulai ulang</string>
@@ -787,7 +696,6 @@
     <string name="finder_sheet_sort_title">Urutan</string>
     <string name="finder_sheet_type_desc">Tampilkan hanya jenis konten ini. Tidak ada yang dipilih = semua.</string>
     <string name="finder_sheet_type_title">Jenis konten</string>
-    <string name="finder_source_management">Pengelolaan sumber</string>
     <string name="finder_source_row_fmt">%1$s · %2$d di perpustakaan · %3$s</string>
     <string name="finder_source_sort_language">Bahasa</string>
     <string name="finder_source_sort_library">Judul di perpustakaan</string>
@@ -840,25 +748,6 @@
     <string name="st_reader">Pembaca</string>
     <string name="st_reader_header_desc">Tipografi, tata letak, dan tema</string>
     <string name="st_reader_summary_fmt">%1$d sp · %2$d%%</string>
-    <string name="st_reader_typography">Tipografi</string>
-    <string name="st_reader_font">Keluarga font</string>
-    <string name="st_reader_font_serif">Serif</string>
-    <string name="st_reader_font_sans">Sans</string>
-    <string name="st_reader_font_system">Sistem</string>
-    <string name="st_reader_font_size">Ukuran font</string>
-    <string name="st_reader_line_height">Jarak baris</string>
-    <string name="st_reader_paragraph_spacing">Jarak paragraf</string>
-    <string name="st_reader_layout">Tata letak</string>
-    <string name="st_reader_margins">Margin halaman</string>
-    <string name="st_reader_align">Perataan teks</string>
-    <string name="st_reader_align_left">Kiri</string>
-    <string name="st_reader_align_justify">Rata kiri-kanan</string>
-    <string name="st_reader_theme">Tema pembaca</string>
-    <string name="st_reader_theme_section">Tema</string>
-    <string name="st_reader_theme_system">Sistem</string>
-    <string name="st_reader_theme_light">Terang</string>
-    <string name="st_reader_theme_sepia">Sepia</string>
-    <string name="st_reader_theme_dark">Gelap</string>
     <string name="st_translation">Terjemahan global</string>
     <string name="st_translation_enable">Aktifkan terjemahan</string>
     <string name="st_translation_header_desc">Penyedia, prompt, dan pasangan bahasa</string>
@@ -868,7 +757,7 @@
     <string name="st_regex_header_desc">Ganti istilah dan bersihkan teks</string>
     <string name="st_regex_summary_fmt">%1$d dari %2$d aturan aktif</string>
     <string name="st_network">Jaringan</string>
-    <string name="st_network_header_desc">Permintaan, jeda, dan pekerjaan latar belakang</string>
+    <string name="st_network_header_desc">Permintaan dan pekerjaan latar belakang</string>
     <string name="st_network_summary_on">Pemintasan Cloudflare aktif</string>
     <string name="st_network_summary_off">Pemintasan Cloudflare nonaktif</string>
     <string name="db_error_title">Basis data tidak kompatibel</string>
@@ -888,20 +777,36 @@
     <string name="st_save">Simpan</string>
     <string name="st_apply">Terapkan</string>
     <string name="st_delete">Hapus</string>
-    <string name="st_clear">Bersihkan</string>
     <string name="st_copied">Disalin ke papan klip</string>
     <string name="st_on">Aktif</string>
     <string name="st_off">Nonaktif</string>
     <string name="st_status_ok">OK</string>
     <string name="st_status_fix">Perbaiki</string>
     <string name="st_status_unavailable">N/A</string>
-    <string name="st_seconds_fmt">%1$.1f dtk</string>
     <string name="st_ms_fmt">%1$d mdtk</string>
     <string name="st_language">Bahasa</string>
     <string name="st_language_desc">Bahasa antarmuka aplikasi</string>
     <string name="st_language_app">Bahasa aplikasi</string>
     <string name="st_language_sheet_desc">Pilih bahasa atau ikuti bahasa sistem.</string>
     <string name="st_language_system">Bawaan sistem</string>
+    <string name="st_app_font">Font aplikasi</string>
+    <string name="st_app_font_desc">Font antarmuka aplikasi dan pemutar video. Langsung berlaku.</string>
+    <string name="st_app_font_default">Bawaan (Noto Sans)</string>
+    <string name="st_app_font_custom_unavailable">File tidak tersedia</string>
+    <string name="st_app_font_family">Font</string>
+    <string name="st_app_font_serif">Serif</string>
+    <string name="st_app_font_sans">Sans</string>
+    <string name="st_app_font_mono">Mono</string>
+    <string name="st_app_font_custom">Font khusus</string>
+    <string name="st_app_font_custom_active">Dipakai sebagai ganti font bawaan</string>
+    <string name="st_app_font_custom_remove">Hapus font khusus</string>
+    <string name="st_app_font_custom_none">Tidak dipilih</string>
+    <string name="st_app_font_import_failed">Tidak dapat mengimpor font ini. Pilih file TTF, OTF, atau ZIP</string>
+    <string name="st_app_font_search">Cari font</string>
+    <string name="st_app_font_search_empty">Font tidak ditemukan</string>
+    <string name="st_app_font_archive_title">Pilih font dari arsip</string>
+    <string name="st_app_font_archive_desc">Arsip berisi beberapa font. Pilih salah satu untuk digunakan.</string>
+    <string name="st_app_font_archive_cancel">Batal</string>
     <string name="st_theme">Tema</string>
     <string name="st_scale">Skala</string>
     <string name="st_scale_desc" formatted="false">Ukuran teks dan antarmuka dari 50% hingga 150%, dengan langkah 5%. 100% mengikuti ukuran sistem.</string>
@@ -916,8 +821,6 @@
     <string name="st_library_layout_desc">Buku sebagai kisi sampul atau sebagai daftar.</string>
     <string name="st_library_columns">Kolom</string>
     <string name="st_library_columns_desc">Dari 2 hingga 6</string>
-    <string name="st_library_strip">Gaya kartu</string>
-    <string name="st_library_strip_desc">Cara kartu buku menampilkan judul, sumber, dan statistiknya</string>
     <string name="st_library_chapters">Bab</string>
     <string name="st_library_chapters_desc">Urutan bawaan daftar bab</string>
     <string name="st_library_chapter_order">Urutan bab</string>
@@ -981,8 +884,6 @@
     <string name="st_interval_24h">1 hari</string>
     <string name="st_interval_72h">3 hari</string>
     <string name="st_interval_week">1 minggu</string>
-    <string name="st_tr_mode">Mode terjemahan</string>
-    <string name="st_tr_mode_desc">Satu pasangan untuk setiap novel, atau satu pasangan per novel</string>
     <string name="st_tr_global_title">Terjemahan global</string>
     <string name="st_tr_global_desc">Dipakai untuk semua novel kecuali ditimpa untuk sebuah novel (halaman buku) atau untuk sebuah plugin (pengaturan plugin).</string>
     <string name="st_tr_global_switch">Aktifkan terjemahan</string>
@@ -992,8 +893,6 @@
     <string name="st_tr_source">Bahasa sumber</string>
     <string name="st_tr_target">Bahasa target</string>
     <string name="st_tr_not_set">Belum diatur</string>
-    <string name="st_tr_pair_desc">Pilih bahasa.</string>
-    <string name="st_tr_levels_hint">Terjemahan aktif ketika novel, plugin-nya, atau sakelar global memintanya. Pasangan diambil dari novel dulu, lalu plugin, lalu dari sini.</string>
     <string name="st_tr_provider">Layanan terjemahan</string>
     <string name="st_tr_service_header_desc">Kunci, model, prompt, dan batas</string>
     <string name="st_tr_provider_choose">Pilih layanan</string>
@@ -1115,12 +1014,9 @@
     <string name="st_tr_display">Terjemahan saat membaca</string>
     <string name="st_tr_display_desc">Tampilkan terjemahan bersama teks asli dan pilih teks mana yang lebih dulu</string>
     <string name="st_glossary">Glosarium</string>
-    <string name="st_tr_parallel">Tampilkan terjemahan dan teks asli bersama</string>
     <string name="st_tr_parallel_desc">Setiap paragraf muncul dua kali, satu di bawah yang lain</string>
     <string name="st_tr_parallel_title">Terjemahan paralel</string>
     <string name="st_tr_parallel_hint">Global untuk semua buku · langsung berlaku</string>
-    <string name="st_tr_parallel_order">Teks mana yang lebih dulu</string>
-    <string name="st_tr_parallel_order_desc">Dalam mode paralel setiap paragraf muncul dua kali; ini memilih yang ditampilkan lebih dulu.</string>
     <string name="st_tr_order_translation">Terjemahan dulu</string>
     <string name="st_tr_order_original">Teks asli dulu</string>
     <string name="st_tr_plugins">Terjemahan per plugin</string>
@@ -1146,12 +1042,10 @@
     <string name="st_pt_summary_fmt">%1$s → %2$s · %3$s</string>
     <string name="st_pt_sheet_desc">Pengaturan terjemahan sumber ini.</string>
     <string name="st_pt_enable">Terjemahkan sumber ini</string>
-    <string name="st_tr_novel_enable">Terjemahkan buku ini</string>
     <string name="st_tr_novel_sheet_desc">Pengaturan terjemahan untuk buku ini.</string>
     <string name="st_pt_inherit_fmt">Global — %1$s</string>
     <string name="st_pt_pair">Pasangan bahasa</string>
     <string name="st_pt_pair_fmt">%1$s → %2$s</string>
-    <string name="st_pt_swap">Tukar bahasa</string>
     <string name="st_pt_pair_same">Bahasa sumber dan target harus berbeda</string>
     <string name="st_pt_global_pair_fmt">Pasangan saat ini: %1$s → %2$s</string>
     <string name="st_pt_scope">Cakupan</string>
@@ -1230,9 +1124,8 @@
     <string name="st_net_local_network_denied">Akses ditolak. Repositori LAN, terjemahan, dan video gagal sampai Anda mengizinkannya.</string>
     <string name="st_net_local_network_repo_required">Akses jaringan lokal diperlukan untuk alamat repositori ini. Izinkan di Pengaturan → Jaringan.</string>
     <string name="st_network_delays">Jeda</string>
-    <string name="st_network_delays_desc">Bersikap sopan ke sumber agar tidak diblokir</string>
-    <string name="st_network_download_delay">Jeda unduhan</string>
-    <string name="st_network_download_delay_desc">Antar unduhan bab, untuk menghindari pembatasan laju</string>
+    <string name="st_network_download_delay">Jeda antar bab</string>
+    <string name="st_network_download_delay_desc">Antar permintaan bab, untuk menghindari blokir</string>
     <string name="st_network_background">Pekerjaan latar belakang</string>
     <string name="st_network_battery">Nonaktifkan optimasi baterai</string>
     <string name="st_network_battery_desc">Diperlukan untuk mengunduh bab saat layar mati. Beberapa ponsel (MIUI/HyperOS) memblokir jaringan di latar belakang.</string>
@@ -1289,7 +1182,6 @@
     <string name="backup_channel_desc">Kemajuan cadangan dan penggabungan perpustakaan</string>
     <string name="backup_notification_backup_title">Mencadangkan perpustakaan</string>
     <string name="backup_notification_restore_title">Menggabungkan cadangan</string>
-    <string name="backup_notification_starting">Memulai…</string>
     <string name="backup_notification_result_fmt">Buku: %1$d (perpustakaan: %2$d), file: %3$d, plugin: %4$d</string>
     <string name="backup_notification_result_same_fmt">Buku: %1$d, file: %2$d, plugin: %3$d</string>
     <string name="backup_notification_auto_done_fmt">Cadangan otomatis selesai; cadangan lama dihapus: %1$d</string>
@@ -1363,106 +1255,13 @@
     <string name="st_support_logs_failed">Tidak dapat mengekspor log</string>
 
     <!-- Reader -->
-    <string name="rd_chapter_fmt">Bab %1$d / %2$d</string>
-    <string name="rd_gap_next_fmt">Berikutnya: %1$s</string>
-    <string name="rd_gap_loading">Memuat bab berikutnya…</string>
-    <string name="rd_all_read">Anda sudah menuntaskan buku ini</string>
-    <string name="rd_start_over">Mulai dari awal</string>
-    <string name="rd_tts">TTS</string>
-    <string name="rd_mode">Mode baca</string>
-    <string name="rd_mode_feed">Feed</string>
-    <string name="rd_mode_paged">Halaman</string>
-    <string name="rd_menu_opens_with">Menu terbuka dengan</string>
-    <string name="rd_tap_one">1 ketuk</string>
-    <string name="rd_tap_two">2 ketuk</string>
-    <string name="rd_percent_fmt">%1$d%%</string>
-    <string name="rd_manga_page_fmt">Halaman %1$d / %2$d</string>
-    <string name="rd_manga_settings">Pengaturan manga</string>
-    <string name="rd_manga">Manga</string>
-    <string name="rd_manga_settings_desc">Mode baca, arah, dan tampilan gambar</string>
-    <string name="rd_manga_last_chapter">Bab terakhir</string>
-    <string name="rd_manga_end_of_chapter">Akhir bab</string>
-    <string name="rd_manga_next_chapter">Bab berikutnya</string>
-    <string name="rd_manga_prev_chapter">Bab sebelumnya</string>
-    <string name="rd_style">Gaya</string>
     <string name="rd_translation">Terjemahan</string>
-    <string name="rd_prev_chapter">Bab sebelumnya</string>
-    <string name="rd_next_chapter">Bab berikutnya</string>
-    <string name="rd_open_web">Buka bab di peramban</string>
-    <string name="rd_keep_screen_on">Biarkan layar menyala</string>
-    <string name="rd_fullscreen">Layar penuh</string>
-    <string name="rd_selectable_text">Teks dapat dipilih</string>
-    <string name="rd_single_tap">Ketuk satu kali</string>
-    <string name="rd_autoscroll">Gulir otomatis</string>
-    <string name="rd_autoscroll_speed">Kecepatan gulir otomatis</string>
-    <string name="rd_autoscroll_speed_value">%1$d dp/dtk</string>
-    <string name="rd_autoscroll_feed_only">Tersedia dalam mode Feed</string>
-    <string name="rd_autoscroll_end">Gulir otomatis berhenti di akhir</string>
-    <string name="rd_reading">Membaca</string>
-    <string name="rd_fullscreen_desc">Menyembunyikan bilah sistem saat menu ditutup</string>
-    <string name="rd_selectable_text_desc">Tekan lama untuk memilih dan menyalin teks</string>
-    <string name="rd_loading">Memuat…</string>
-    <string name="rd_chapter_error">Tidak dapat memuat bab ini</string>
-    <string name="rd_retry">Coba lagi</string>
-    <string name="rd_reset_style">Setel ulang gaya</string>
-    <string name="rd_reset_confirm_title">Setel ulang gaya?</string>
-    <string name="rd_reset_confirm_desc">Semua pengaturan pembaca akan kembali ke bawaan.</string>
-    <string name="rd_manual_highlight">Sorotan manual</string>
-    <string name="rd_highlight_color">Warna sorotan</string>
-    <string name="rd_tts_later">Hadir bersama teks ke ucapan</string>
-    <string name="rd_tts_settings">Pengaturan teks ke ucapan</string>
-    <string name="rd_tts_settings_desc">Suara, mesin, kecepatan, dan nada. Perubahan berlaku pada kalimat yang dibacakan berikutnya.</string>
-    <string name="rd_tts_voice">Suara</string>
-    <string name="rd_tts_end_of_book">Akhir buku.</string>
-    <string name="tts_notifications_off">Notifikasi nonaktif: baca nyaring berlanjut di aplikasi, tetapi kontrol pemutaran disembunyikan.</string>
     <string name="rd_translation_level_fmt">Tingkat terjemahan: %1$s</string>
-    <string name="rd_translation_on">Terjemahan aktif</string>
-    <string name="rd_translation_loading">Menerjemahkan…</string>
-    <string name="rd_translation_failed">Terjemahan gagal</string>
     <string name="rd_level_novel">Novel ini</string>
     <string name="rd_level_plugin">Plugin</string>
     <string name="rd_level_global">Global</string>
     <string name="rd_level_none">Nonaktif</string>
-    <string name="rd_text_color">Warna teks</string>
-    <string name="rd_background">Latar</string>
-    <string name="rd_custom_background">Latar khusus</string>
-    <string name="rd_custom_background_active">Dipakai sebagai ganti warna terpilih</string>
-    <string name="rd_custom_background_remove">Hapus latar khusus</string>
-    <string name="rd_background_import_failed">Tidak dapat mengimpor gambar ini</string>
-    <string name="rd_color_auto">Otomatis</string>
-    <string name="rd_letter_spacing">Jarak huruf</string>
-    <string name="rd_paragraph_indent">Inden paragraf</string>
-    <string name="rd_first_letter">Huruf pertama tebal</string>
-    <string name="rd_split_sentences">Pecah kalimat</string>
-    <string name="rd_bold">Tebal</string>
-    <string name="rd_italic">Miring</string>
-    <string name="rd_underline">Garis bawah</string>
-    <string name="rd_shadow">Bayangan</string>
-    <string name="rd_justify">Rata kiri-kanan</string>
-    <string name="rd_hyphenation">Pemenggalan kata</string>
-    <string name="rd_font_serif">Serif</string>
-    <string name="rd_font_sans">Sans</string>
-    <string name="rd_font_mono">Mono</string>
-    <string name="rd_margin_start">Margin kiri</string>
-    <string name="rd_margin_end">Margin kanan</string>
-    <string name="rd_margin_top">Margin atas</string>
-    <string name="rd_margin_bottom">Margin bawah</string>
-    <string name="rd_font">Font</string>
-    <string name="rd_custom_font">Font khusus</string>
-    <string name="rd_custom_font_active">Dipakai sebagai ganti font bawaan</string>
-    <string name="rd_custom_font_remove">Hapus font khusus</string>
-    <string name="rd_font_import_failed">Tidak dapat mengimpor font ini. Pilih file TTF atau OTF</string>
-    <string name="rd_custom_asset_none">Tidak dipilih</string>
-    <string name="rd_font_size">Ukuran font</string>
-    <string name="rd_line_spacing">Jarak baris</string>
-    <string name="rd_paragraph_spacing">Jarak paragraf</string>
-    <string name="rd_typography">Tipografi</string>
-    <string name="rd_layout">Tata letak</string>
-    <string name="rd_colors">Warna</string>
-    <string name="rd_style_desc">Font, jarak, margin, dan warna teks</string>
-    <string name="rd_more_desc">Mode baca, kontrol, sorotan, dan alat</string>
     <string name="rd_translation_desc">Terjemahan untuk novel ini</string>
-    <string name="rd_selection_search">Cari di web</string>
 
     <string name="finder_local_manage">Kelola folder lokal</string>
     <!-- WebView -->
@@ -1536,15 +1335,11 @@
     <string name="migration_sheet_title">Migrasikan ke sumber lain</string>
     <string name="migration_sheet_desc">Cari di sumber baru, periksa kecocokan bab, lalu pindahkan. Tidak ada yang dihapus kecuali Anda minta.</string>
     <string name="migration_old_book_fmt">Buku sumber: %1$s</string>
-    <string name="migration_unknown_source_fmt">Sumber tidak dikenal (%1$s)</string>
-    <string name="migration_source_line_fmt">Sumber: %1$s</string>
     <string name="migration_not_in_library">Buku ini tidak ada di perpustakaan</string>
     <string name="migration_unknown_error">Kesalahan tidak dikenal</string>
     <string name="migration_loading">Memuat…</string>
     <string name="migration_loading_sources">Memuat sumber target…</string>
     <string name="migration_loading_target">Memuat bab target…</string>
-    <string name="migration_target_sources">Sumber target</string>
-    <string name="migration_all_sources">Semua sumber</string>
     <string name="migration_search_query">Judul buku di sumber baru</string>
     <string name="migration_search_action">Cari</string>
     <string name="migration_search_progress_fmt">%1$d/%2$d</string>
@@ -1576,7 +1371,6 @@
     <string name="migration_tab_single">Tunggal</string>
     <string name="migration_tab_mass">Massal</string>
     <string name="migration_tab_history">Riwayat</string>
-    <string name="migration_pick_book">Pilih buku dari perpustakaan</string>
     <string name="migration_change_target">Pilih hasil lain</string>
     <string name="migration_change_book">Ganti buku</string>
     <string name="migration_filter_books">Filter buku perpustakaan</string>
@@ -1585,7 +1379,6 @@
     <string name="migration_no_sources">Tidak ada sumber target yang terpasang. Tambahkan ekstensi di Penjelajah dulu.</string>
     <string name="migration_select_books">Buku untuk dimigrasikan</string>
     <string name="migration_results_title">Hasil pencarian</string>
-    <string name="migration_mass_match_fmt">%1$s · %2$s · %3$d dari %4$d bab</string>
     <string name="migration_mass_not_found">Buku target tidak ditemukan</string>
     <plurals name="migration_bulk_action">
         <item quantity="other">Migrasikan %1$d buku</item>
@@ -1604,10 +1397,6 @@
     <string name="migration_status_failed">Gagal</string>
     <string name="migration_status_cancelled">Dibatalkan</string>
     <string name="migration_status_unknown">Tidak dikenal</string>
-    <string name="migration_source_book_title">Buku sumber</string>
-    <string name="migration_source_book_desc">Salinan perpustakaan yang Anda pindahkan.</string>
-    <string name="migration_pick_book_desc">Cari di perpustakaan Anda, lalu ketuk buku yang akan dipindahkan.</string>
-    <string name="migration_target_sources_desc">Hanya sumber yang Anda aktifkan yang dicari.</string>
     <string name="migration_source_meta_fmt">%1$s · %2$d di perpustakaan</string>
     <string name="migration_filter_action_fmt">Sumber · %1$d/%2$d</string>
     <string name="migration_filter_title">Opsi migrasi</string>
@@ -1641,9 +1430,7 @@
     <string name="migration_selected_short_fmt">%1$d dipilih</string>
     <string name="migration_select_all">Pilih semua</string>
     <string name="migration_clear_all">Hapus semua</string>
-    <string name="migration_source_meta_unknown_fmt">%1$s · Bab: —</string>
     <string name="migration_meta_join_fmt">%1$s · %2$s</string>
-    <string name="migration_library_title">Di perpustakaan Anda</string>
     <plurals name="migration_library_count">
         <item quantity="other">%1$d buku</item>
     </plurals>
@@ -1653,9 +1440,7 @@
     <string name="migration_history_title">Riwayat migrasi</string>
     <string name="migration_history_empty_desc">Jalankan pemindahan dan hasilnya akan muncul di sini.</string>
     <string name="migration_unmatched_title">Tidak cocok</string>
-    <string name="migration_results_desc">Periksa kecocokan bab sebelum memulai.</string>
     <string name="migration_target_desc">Salinan yang akan menggantikan yang lama.</string>
-    <string name="migration_options_desc">Pilih apa yang ikut berpindah bersama buku.</string>
     <string name="migration_option_progress_desc">Tempat Anda berhenti membaca.</string>
     <string name="migration_option_body_desc">Teks bab terunduh.</string>
     <string name="migration_option_translations_desc">Terjemahan bab tersimpan.</string>
@@ -1686,14 +1471,7 @@
     <string name="video_variant_checking">Memeriksa…</string>
     <string name="video_variant_fallback">Varian %1$d</string>
     <string name="video_subtitle_track">Trek subtitle</string>
-    <string name="video_episodes">Episode</string>
-    <string name="video_episodes_desc_fmt">%1$s · %2$d episode</string>
-    <string name="video_episode_fmt">Episode %1$d</string>
-    <string name="video_episode_current">Saat ini</string>
-    <string name="video_episode_watched">Sudah ditonton</string>
-    <string name="video_playback">Pemutaran</string>
     <string name="video_speed">Kecepatan</string>
-    <string name="video_current_fmt">Saat ini: %1$s</string>
     <string name="video_quality">Kualitas</string>
     <string name="video_voiceover">Suara</string>
     <string name="video_audio">Trek audio</string>
@@ -1701,12 +1479,10 @@
     <string name="video_subtitles">Subtitle</string>
     <string name="video_subtitles_off">Nonaktif</string>
     <string name="video_subtitles_none">Tidak ada subtitle untuk aliran ini.</string>
-    <string name="video_screen">Layar</string>
     <string name="video_keep_screen">Biarkan layar menyala saat memutar</string>
     <string name="video_keep_screen_desc">Hanya saat video diputar</string>
     <string name="video_auto_next">Putar episode berikutnya otomatis</string>
     <string name="video_auto_next_desc">Lanjut saat episode ini selesai</string>
-    <string name="video_gestures">Gestur</string>
     <string name="video_gesture_double_tap">Ketuk dua kali untuk melompat</string>
     <string name="video_gesture_vertical_swipe">Geser untuk kecerahan dan volume</string>
     <string name="video_gesture_long_press">Tahan untuk kecepatan 2x</string>
@@ -1719,7 +1495,6 @@
     <string name="video_seconds_value">%1$s dtk</string>
     <string name="video_gesture_sensitivity">Sensitivitas geser</string>
     <string name="video_gesture_sensitivity_desc">Nilai lebih rendah mulai melompat lebih cepat</string>
-    <string name="video_quality_choose">Pilih kualitas</string>
     <string name="video_quality_choose_desc">Dipakai untuk setiap episode buku ini. Anda dapat mengubahnya nanti di pengaturan pemutar.</string>
     <string name="video_source_fmt">Sumber %1$d</string>
     <string name="video_track_fmt">Trek %1$d</string>
@@ -1769,7 +1544,6 @@
     <string name="book_source_open_page">Buka halaman sumber</string>
     <string name="book_source_login_webview">Login (WebView)</string>
     <string name="book_source_login_desc">Bab VIP dan cookie</string>
-    <string name="book_source_page_desc">Buka halaman sumber di peramban dalam aplikasi</string>
     <string name="book_download_panel_desc">Bab berikutnya dari posisi Anda</string>
     <string name="book_download_next_desc">Dari posisi Anda saat ini</string>
     <string name="book_download_all_unread_desc">Setiap bab yang belum dibaca</string>
@@ -1777,8 +1551,6 @@
     <string name="book_tool_source">Sumber</string>
     <string name="book_tools_scope">Hanya judul ini</string>
     <string name="book_tool_epub_no_chapters">Tidak ada bab terunduh</string>
-    <string name="rd_book_not_found">Buku tidak ditemukan</string>
-    <string name="rd_no_chapters">Tidak ada bab</string>
     <string name="updates_remaining_hm_fmt">%1$d jam %2$d mnt</string>
     <string name="updates_remaining_m_fmt">%1$d mnt</string>
     <string name="dash_load_error">Tidak dapat memuat data dasbor</string>
@@ -1841,8 +1613,6 @@
     <string name="st_manga_ahead_desc">How many pages after the visible one are prepared in advance</string>
     <string name="st_manga_ahead_safe">Di 4 GB, 2–5 halaman; di 8 GB hingga 10.</string>
     <string name="st_manga_not_supported">Manga translation needs a device with at least 4 GB of RAM</string>
-    <string name="st_manga_clear">Clear manga translations</string>
-    <string name="st_manga_clear_value">%1$d MB</string>
     <string name="tool_translator_manga">Manga translator</string>
     <string name="tool_translator_desc_manga">Language, provider and lettering for this title</string>
     <string name="st_manga_ocr_models">OCR models</string>
@@ -1854,7 +1624,6 @@
     <string name="st_manga_models_progress">%1$d%%</string>
     <string name="st_manga_models_failed">Download failed. Check your connection and try again.</string>
     <string name="st_manga_models_confirm">The on-device engine needs about 70 MB of models (text erasing). They are downloaded once and stay in the app storage. Download now?</string>
-    <string name="st_manga_clear_confirm">Every lettered manga page is deleted. Pages are translated again on the next reading.</string>
     <string name="st_tr_pair_missing_toast">Translation is on for this book, but the language pair is not set. Choose both languages in the book translator.</string>
     <string name="st_manga_engine_stopped">Manga translation engine stopped: %1$s</string>
     <string name="st_manga_engine_stage_unknown">no stage recorded</string>
@@ -1890,6 +1659,8 @@
     <string name="gl_toggle_underline_desc">Ketuk istilah bergaris bawah untuk membuka kartunya.</string>
     <string name="gl_show_original">Tampilkan teks asli</string>
     <string name="gl_show_original_desc">Menambahkan teks asli dalam tanda kurung setelah istilah.</string>
+    <string name="gl_original_block">Paragraf asli</string>
+    <string name="gl_candidates_hint">Pilih frasa asli dari paragraf ini atau ketik di bawah</string>
     <string name="gl_original_off">Tidak pernah</string>
     <string name="gl_original_first">Pertama di bab</string>
     <string name="gl_original_every">Setiap kali</string>
@@ -2100,6 +1871,29 @@
     <string name="st_tr_logs_no_matches_desc">Coba kata kunci atau filter lain.</string>
     <string name="st_tr_logs_load_error_desc">File log tidak dapat dibaca. Coba lagi atau hapus.</string>
     <string name="st_tr_logs_payload_fmt">%1$d · %2$d kar.</string>
+    <string name="st_tr_logs_settings">Pengaturan log</string>
+    <string name="st_tr_logs_settings_desc">Pilih penyedia yang menulis log dan berapa entri terbaru yang disimpan.</string>
+    <string name="st_tr_logs_limit">Maks. entri</string>
+    <string name="st_tr_logs_limit_desc">Berlaku untuk semua penyedia. Menurunkan batas langsung memangkas entri lama.</string>
+    <string name="st_tr_logs_providers_fmt">Penyedia (%1$d/%2$d)</string>
+    <string name="st_tr_logs_disable_all">Nonaktifkan semua</string>
+    <string name="st_tr_logs_enable_all">Aktifkan semua</string>
+    <string name="st_tr_logs_disabled_title">Pencatatan log nonaktif</string>
+    <string name="st_tr_logs_disabled_desc">Tidak ada peristiwa baru yang direkam. Buka pengaturan log untuk mengaktifkan penyedia.</string>
+    <string name="st_tr_logs_disabled_empty_title">Pencatatan log nonaktif</string>
+    <string name="st_tr_logs_disabled_empty_desc">Aktifkan setidaknya satu penyedia di pengaturan log untuk merekam permintaan.</string>
+    <string name="st_tr_logs_open_settings">Pengaturan log</string>
+    <string name="st_tr_logs_book">Buku</string>
+    <string name="st_tr_logs_books">Buku</string>
+    <string name="st_tr_logs_chapter">Bab</string>
+    <string name="st_tr_logs_chapter_number">No. bab</string>
+    <string name="st_tr_logs_page">Halaman</string>
+    <string name="st_tr_logs_pages">Halaman</string>
+    <string name="st_tr_logs_translated_book">Buku diterjemahkan</string>
+    <string name="st_tr_logs_translated_books">Buku diterjemahkan</string>
+    <string name="st_tr_logs_translated_status">Status diterjemahkan</string>
+    <string name="st_tr_logs_translated_genres">Genre diterjemahkan</string>
+    <string name="st_tr_logs_translated_chapters">Bab diterjemahkan</string>
     <string name="st_tr_dur_ms_fmt">%1$d ms</string>
     <string name="st_tr_dur_s_fmt">%1$s dtk</string>
     <string name="st_tr_log_kind_chapter">Bab</string>

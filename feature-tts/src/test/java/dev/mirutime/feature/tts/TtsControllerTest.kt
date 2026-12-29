@@ -1067,6 +1067,7 @@ class TtsControllerTest {
 
         engine.listener?.onStart(engine.spoken[1])
         assertTrue(controller.state.value.atEnd)
+        assertEquals("local://book", controller.state.value.bookUrl)
     }
 
     @Test
@@ -2125,6 +2126,473 @@ class TtsControllerTest {
 
         assertTrue(engine.stops > stopsBefore)
         assertEquals(TtsStatus.Idle, controller.state.value.status)
+    }
+
+    private val imageDocument = ReaderDocument(
+        bookUrl = "local://book",
+        chapterUrl = chapterUrl,
+        chapterIndex = 1,
+        title = "Chapter",
+        blocks = listOf(
+            ReaderBlock(BlockId(chapterUrl, 0), BlockKind.Paragraph, "One."),
+            ReaderBlock(BlockId(chapterUrl, 1), BlockKind.Image, "alt hidden", imageRef = "pic.jpg"),
+            ReaderBlock(BlockId(chapterUrl, 2), BlockKind.Paragraph, "Two."),
+        ),
+    )
+
+    private fun imageController(
+        engine: FakeEngine,
+        scope: kotlinx.coroutines.CoroutineScope,
+        settings: TtsSettings = TtsSettings(),
+        sessions: TtsSessionStore = InMemoryTtsSessionStore(),
+        onImage: () -> Unit,
+    ): TtsController = TtsController(
+        engine = engine,
+        scope = scope,
+        sessions = sessions,
+        settingsStore = InMemoryTtsSettingsStore(settings),
+        onImageReached = onImage,
+    )
+
+    private fun chapterDocument(vararg blocks: ReaderBlock) = ReaderDocument(
+        bookUrl = "local://book",
+        chapterUrl = chapterUrl,
+        chapterIndex = 1,
+        title = "Chapter",
+        blocks = blocks.toList(),
+    )
+
+    @Test
+    fun `reading past an image signals once without changing chunks or state`() = runTest {
+        val engine = FakeEngine()
+        var signals = 0
+        val controller = imageController(engine, this, onImage = { signals++ })
+        controller.updatePlayerText(TtsPlayerText(sentence = "plate"))
+
+        controller.play(imageDocument, emptyMap())
+
+        assertEquals(listOf("One.", "Two."), engine.spokenTexts)
+        assertEquals(2, controller.state.value.chunkCount)
+        val first = engine.spoken[0]
+        engine.listener?.onStart(first)
+        assertEquals(0, signals)
+        val stateBeforeSignal = controller.state.value
+
+        engine.listener?.onDone(first)
+
+        assertEquals(1, signals)
+        assertEquals(listOf("One.", "Two."), engine.spokenTexts)
+        assertEquals(2, controller.state.value.chunkCount)
+        assertEquals(stateBeforeSignal.chunkCount, controller.state.value.chunkCount)
+        assertEquals(1, controller.state.value.currentChunk)
+        assertEquals(2, controller.state.value.blockId?.index)
+        assertEquals(TtsStatus.Playing, controller.state.value.status)
+        assertEquals("plate", controller.playerText.value.sentence)
+        // Only the natural chunk transition moved the cursor; no cue chunk exists.
+        assertTrue(engine.spokenTexts.none { it == "alt hidden" })
+    }
+
+    @Test
+    fun `image signal off skips callbacks and toggling it on does not restart playback`() = runTest {
+        val engine = FakeEngine()
+        var signals = 0
+        val controller = imageController(
+            engine,
+            this,
+            settings = TtsSettings(imageSignal = false),
+            onImage = { signals++ },
+        )
+        controller.play(imageDocument, emptyMap())
+        assertEquals(listOf("One.", "Two."), engine.spokenTexts)
+        assertEquals(2, controller.state.value.chunkCount)
+        val first = engine.spoken[0]
+        engine.listener?.onStart(first)
+        engine.listener?.onDone(first)
+        assertEquals(0, signals)
+        assertEquals(1, controller.state.value.currentChunk)
+
+        val spokenBefore = engine.spokenTexts.toList()
+        val flushesBefore = engine.flushFlags.toList()
+        val stateBefore = controller.state.value
+        controller.updateSettings(controller.settings.value.copy(imageSignal = true))
+
+        assertEquals(spokenBefore, engine.spokenTexts)
+        assertEquals(flushesBefore, engine.flushFlags)
+        assertEquals(stateBefore, controller.state.value)
+        // The base already passed the image while the setting was off.
+        assertEquals(1, controller.state.value.currentChunk)
+        assertEquals(2, controller.state.value.blockId?.index)
+
+        // Passing the image again on the next natural pass signals.
+        controller.skipPreviousChunk()
+        val requeued = engine.spoken.last()
+        engine.listener?.onStart(requeued)
+        engine.listener?.onDone(requeued)
+        assertEquals(1, signals)
+    }
+
+    @Test
+    fun `turning the image signal off during playback only saves the setting`() = runTest {
+        val engine = FakeEngine()
+        var signals = 0
+        val controller = imageController(engine, this, onImage = { signals++ })
+        controller.play(imageDocument, emptyMap())
+        val first = engine.spoken[0]
+        engine.listener?.onStart(first)
+        engine.listener?.onDone(first)
+        assertEquals(1, signals)
+
+        val spokenBefore = engine.spokenTexts.toList()
+        val flushesBefore = engine.flushFlags.toList()
+        val stateBefore = controller.state.value
+        controller.updateSettings(controller.settings.value.copy(imageSignal = false))
+
+        assertEquals(spokenBefore, engine.spokenTexts)
+        assertEquals(flushesBefore, engine.flushFlags)
+        assertEquals(stateBefore, controller.state.value)
+        assertFalse(controller.settings.value.imageSignal)
+    }
+
+    @Test
+    fun `toggling the image signal in other states only saves the setting`() = runTest {
+        val idleEngine = FakeEngine()
+        val idle = imageController(idleEngine, this, onImage = {})
+        idle.updateSettings(idle.settings.value.copy(imageSignal = false))
+        idle.updateSettings(idle.settings.value.copy(imageSignal = true))
+        assertEquals(TtsStatus.Idle, idle.state.value.status)
+        assertTrue(idleEngine.spokenTexts.isEmpty())
+
+        val loadingEngine = FakeEngine(ready = false)
+        val loading = imageController(loadingEngine, this, onImage = {})
+        loading.play(imageDocument, emptyMap())
+        assertEquals(TtsStatus.Loading, loading.state.value.status)
+        loading.updateSettings(loading.settings.value.copy(imageSignal = false))
+        loading.updateSettings(loading.settings.value.copy(imageSignal = true))
+        assertEquals(TtsStatus.Loading, loading.state.value.status)
+        assertEquals(2, loading.state.value.chunkCount)
+        assertTrue(loadingEngine.spokenTexts.isEmpty())
+
+        val pausedEngine = FakeEngine()
+        var pausedSignals = 0
+        val paused = imageController(pausedEngine, this, onImage = { pausedSignals++ })
+        paused.play(imageDocument, emptyMap())
+        pausedEngine.listener?.onStart(pausedEngine.spoken[0])
+        paused.pause()
+        val spokenBefore = pausedEngine.spokenTexts.size
+        val pausedState = paused.state.value
+        paused.updateSettings(paused.settings.value.copy(imageSignal = false))
+        paused.updateSettings(paused.settings.value.copy(imageSignal = true))
+        assertEquals(spokenBefore, pausedEngine.spokenTexts.size)
+        assertEquals(pausedState, paused.state.value)
+        assertEquals(0, pausedSignals)
+    }
+
+    @Test
+    fun `seek skip and restore do not signal skipped images and a later crossing does`() = runTest {
+        val engine = FakeEngine()
+        var signals = 0
+        val controller = imageController(
+            engine,
+            this,
+            settings = TtsSettings(autoNextChapter = false),
+            onImage = { signals++ },
+        )
+        controller.play(imageDocument, emptyMap())
+        engine.listener?.onStart(engine.spoken[0])
+
+        controller.skipNextChunk()
+
+        assertEquals(0, signals)
+        assertEquals(2, controller.state.value.blockId?.index)
+        val skipped = engine.spoken.last()
+        engine.listener?.onStart(skipped)
+        engine.listener?.onDone(skipped)
+        assertEquals(0, signals)
+
+        controller.seekToBlock(imageDocument, emptyMap(), blockIndex = 0)
+        assertEquals(0, signals)
+        val seeked = engine.spoken.last()
+        engine.listener?.onStart(seeked)
+        engine.listener?.onDone(seeked)
+        assertEquals(1, signals)
+
+        val restored = imageController(engine, this, onImage = { signals++ })
+        assertTrue(
+            restored.restore(
+                imageDocument,
+                emptyMap(),
+                TtsSession(
+                    bookUrl = "local://book",
+                    chapterIndex = 1,
+                    chapterUrl = chapterUrl,
+                    blockIndex = 2,
+                    sentenceIndex = 0,
+                    charOffset = 0,
+                ),
+            ),
+        )
+        restored.resume()
+        val resumed = engine.spoken.last()
+        engine.listener?.onStart(resumed)
+        engine.listener?.onDone(resumed)
+        assertEquals(1, signals)
+    }
+
+    @Test
+    fun `consecutive images signal once and images without a reference are ignored`() = runTest {
+        val stacked = chapterDocument(
+            ReaderBlock(BlockId(chapterUrl, 0), BlockKind.Paragraph, "One."),
+            ReaderBlock(BlockId(chapterUrl, 1), BlockKind.Image, "a", imageRef = "a.jpg"),
+            ReaderBlock(BlockId(chapterUrl, 2), BlockKind.Image, "b", imageRef = "b.jpg"),
+            ReaderBlock(BlockId(chapterUrl, 3), BlockKind.Image, "", imageRef = null),
+            ReaderBlock(BlockId(chapterUrl, 4), BlockKind.Image, "", imageRef = "  "),
+            ReaderBlock(BlockId(chapterUrl, 5), BlockKind.Paragraph, "Two."),
+        )
+        val engine = FakeEngine()
+        var signals = 0
+        val controller = imageController(
+            engine,
+            this,
+            settings = TtsSettings(autoNextChapter = false),
+            onImage = { signals++ },
+        )
+        controller.play(stacked, emptyMap())
+        assertEquals(listOf("One.", "Two."), engine.spokenTexts)
+        val first = engine.spoken[0]
+        engine.listener?.onStart(first)
+        engine.listener?.onDone(first)
+        assertEquals(1, signals)
+
+        val blankRefs = chapterDocument(
+            ReaderBlock(BlockId(chapterUrl, 0), BlockKind.Paragraph, "One."),
+            ReaderBlock(BlockId(chapterUrl, 1), BlockKind.Image, "alt", imageRef = null),
+            ReaderBlock(BlockId(chapterUrl, 2), BlockKind.Image, "alt", imageRef = "  "),
+            ReaderBlock(BlockId(chapterUrl, 3), BlockKind.Paragraph, "Two."),
+        )
+        val quietEngine = FakeEngine()
+        var quietSignals = 0
+        val quiet = imageController(
+            quietEngine,
+            this,
+            settings = TtsSettings(autoNextChapter = false),
+            onImage = { quietSignals++ },
+        )
+        quiet.play(blankRefs, emptyMap())
+        val quietFirst = quietEngine.spoken[0]
+        quietEngine.listener?.onStart(quietFirst)
+        quietEngine.listener?.onDone(quietFirst)
+        assertEquals(0, quietSignals)
+    }
+
+    @Test
+    fun `leading image signals on play but not when starting at it`() = runTest {
+        val doc = chapterDocument(
+            ReaderBlock(BlockId(chapterUrl, 0), BlockKind.Image, "alt", imageRef = "lead.jpg"),
+            ReaderBlock(BlockId(chapterUrl, 1), BlockKind.Paragraph, "One."),
+        )
+        val engine = FakeEngine()
+        var signals = 0
+        val controller = imageController(
+            engine,
+            this,
+            settings = TtsSettings(autoNextChapter = false),
+            onImage = { signals++ },
+        )
+        controller.play(doc, emptyMap())
+        assertEquals(1, signals)
+        val first = engine.spoken[0]
+        engine.listener?.onStart(first)
+        engine.listener?.onDone(first)
+        assertEquals(1, signals)
+
+        var fromSignals = 0
+        val fromEngine = FakeEngine()
+        val from = imageController(
+            fromEngine,
+            this,
+            settings = TtsSettings(autoNextChapter = false),
+            onImage = { fromSignals++ },
+        )
+        from.playFrom(doc, emptyMap(), blockIndex = 0)
+        fromEngine.listener?.onStart(fromEngine.spoken[0])
+        assertEquals(0, fromSignals)
+
+        val restored = imageController(
+            fromEngine,
+            this,
+            settings = TtsSettings(autoNextChapter = false),
+            onImage = { fromSignals++ },
+        )
+        assertTrue(
+            restored.restore(
+                doc,
+                emptyMap(),
+                TtsSession(
+                    bookUrl = "local://book",
+                    chapterIndex = 1,
+                    chapterUrl = chapterUrl,
+                    blockIndex = 0,
+                    sentenceIndex = 0,
+                    charOffset = 0,
+                ),
+            ),
+        )
+        restored.resume()
+        fromEngine.listener?.onStart(fromEngine.spoken.last())
+        assertEquals(0, fromSignals)
+    }
+
+    @Test
+    fun `trailing image signals once at the end without breaking auto-next`() = runTest {
+        val doc = chapterDocument(
+            ReaderBlock(BlockId(chapterUrl, 0), BlockKind.Paragraph, "One."),
+            ReaderBlock(BlockId(chapterUrl, 1), BlockKind.Image, "alt", imageRef = "tail.jpg"),
+        )
+        val engine = FakeEngine()
+        var signals = 0
+        val requests = mutableListOf<TtsChapterDirection>()
+        val controller = imageController(engine, this, onImage = { signals++ })
+        val job = launch { controller.chapterRequests.collect { requests += it } }
+        runCurrent()
+
+        controller.play(doc, emptyMap())
+        val first = engine.spoken[0]
+        engine.listener?.onStart(first)
+        assertEquals(0, signals)
+        engine.listener?.onDone(first)
+        runCurrent()
+
+        assertEquals(1, signals)
+        assertEquals(TtsStatus.Loading, controller.state.value.status)
+        assertEquals(listOf(TtsChapterDirection.Next), requests)
+        job.cancel()
+    }
+
+    @Test
+    fun `done and next start or pause resume do not repeat the image signal`() = runTest {
+        val engine = FakeEngine()
+        var signals = 0
+        val controller = imageController(
+            engine,
+            this,
+            settings = TtsSettings(autoNextChapter = false),
+            onImage = { signals++ },
+        )
+        controller.play(imageDocument, emptyMap())
+        val first = engine.spoken[0]
+        val second = engine.spoken[1]
+        engine.listener?.onStart(first)
+        engine.listener?.onDone(first)
+        assertEquals(1, signals)
+
+        // The engine reports onStart for the chunk onDone already announced.
+        engine.listener?.onStart(second)
+        assertEquals(1, signals)
+
+        controller.pause()
+        controller.resume()
+        val resumed = engine.spoken.last()
+        engine.listener?.onStart(resumed)
+        engine.listener?.onDone(resumed)
+        assertEquals(1, signals)
+    }
+
+    @Test
+    fun `resuming after a trailing image handoff timeout does not repeat the signal`() = runTest {
+        val doc = chapterDocument(
+            ReaderBlock(BlockId(chapterUrl, 0), BlockKind.Paragraph, "One."),
+            ReaderBlock(BlockId(chapterUrl, 1), BlockKind.Image, "alt", imageRef = "tail.jpg"),
+        )
+        val engine = FakeEngine()
+        var signals = 0
+        val controller = imageController(engine, this, onImage = { signals++ })
+        controller.play(doc, emptyMap())
+        val first = engine.spoken[0]
+        engine.listener?.onStart(first)
+        engine.listener?.onDone(first)
+        assertEquals(1, signals)
+
+        advanceTimeBy(30_001)
+        runCurrent()
+        assertEquals(TtsStatus.Paused, controller.state.value.status)
+
+        controller.resume()
+        val resumed = engine.spoken.last()
+        engine.listener?.onStart(resumed)
+        engine.listener?.onDone(resumed)
+        assertEquals(1, signals)
+    }
+
+    @Test
+    fun `engine without onStart still signals and late callbacks do not move the base`() = runTest {
+        val engine = FakeEngine()
+        var signals = 0
+        val controller = imageController(
+            engine,
+            this,
+            settings = TtsSettings(autoNextChapter = false),
+            onImage = { signals++ },
+        )
+        controller.play(imageDocument, emptyMap())
+        val first = engine.spoken[0]
+
+        engine.listener?.onDone(first)
+        assertEquals(1, signals)
+        assertEquals(1, controller.state.value.currentChunk)
+
+        val lateEngine = FakeEngine()
+        var lateSignals = 0
+        val late = imageController(lateEngine, this, onImage = { lateSignals++ })
+        late.play(imageDocument, emptyMap())
+        val oldUtterance = lateEngine.spoken[0]
+        lateEngine.listener?.onStart(oldUtterance)
+        late.skipNextChunk()
+        assertEquals(0, lateSignals)
+        val currentUtterance = lateEngine.spoken.last()
+        lateEngine.listener?.onDone(oldUtterance)
+        lateEngine.listener?.onStart(oldUtterance)
+        assertEquals(0, lateSignals)
+        assertEquals(2, late.state.value.blockId?.index)
+        // The live utterance still advances normally.
+        lateEngine.listener?.onStart(currentUtterance)
+        lateEngine.listener?.onDone(currentUtterance)
+        assertEquals(0, lateSignals)
+    }
+
+    @Test
+    fun `refreshTranslations keeps chunks cue-free and does not signal the current image`() = runTest {
+        val engine = FakeEngine()
+        var signals = 0
+        val controller = imageController(
+            engine,
+            this,
+            settings = TtsSettings(autoNextChapter = false),
+            onImage = { signals++ },
+        )
+        controller.play(
+            imageDocument,
+            mapOf(0 to "Один.", 2 to "Два."),
+            language = TtsLanguage.Translation,
+        )
+        assertEquals(listOf("Один.", "Два."), engine.spokenTexts)
+        assertEquals(2, controller.state.value.chunkCount)
+        val first = engine.spoken[0]
+        engine.listener?.onStart(first)
+        assertEquals(0, signals)
+
+        controller.refreshTranslations(
+            document = imageDocument,
+            translations = mapOf(0 to "Новый.", 2 to "Новый два."),
+            language = TtsLanguage.Translation,
+        )
+
+        assertEquals(2, controller.state.value.chunkCount)
+        assertEquals(0, signals)
+        assertTrue(engine.spokenTexts.none { it == "Image" })
+        val requeued = engine.spoken.last()
+        engine.listener?.onStart(requeued)
+        engine.listener?.onDone(requeued)
+        assertEquals(1, signals)
     }
 }
 

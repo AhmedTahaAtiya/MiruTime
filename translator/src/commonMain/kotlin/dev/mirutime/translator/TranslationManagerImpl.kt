@@ -145,7 +145,7 @@ class TranslationManagerImpl(
         if (toTranslate.isNotEmpty() && resolvedSource == null) {
             val detectSample = toTranslate.firstOrNull { unit -> unit.text.any(Char::isLetter) }
                 ?: toTranslate.first()
-            when (val result = detectLanguage(detectSample.text)) {
+            when (val result = detectLanguageWithMeta(detectSample.text, meta)) {
                 is Outcome.Ok -> {
                     resolvedSource = result.value
                     detected = result.value
@@ -294,14 +294,20 @@ class TranslationManagerImpl(
         )
     }
 
-    override suspend fun detectLanguage(text: String): Outcome<LanguageCode> {
+    override suspend fun detectLanguage(text: String): Outcome<LanguageCode> =
+        detectLanguageWithMeta(text, meta = null)
+
+    private suspend fun detectLanguageWithMeta(
+        text: String,
+        meta: TranslationRequestMeta?,
+    ): Outcome<LanguageCode> {
         val provider = providers[detectProvider]
             ?: return Outcome.Err(
                 TranslationError.InvalidRequest(detectProvider, "detect provider is not configured"),
             )
 
         val detected = try {
-            provider.detect(text)
+            provider.detect(text, meta)
         } catch (e: TranslationFailure) {
             return Outcome.Err(e.error)
         } catch (e: CancellationException) {

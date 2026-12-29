@@ -37,7 +37,6 @@ import com.davemorrissey.labs.subscaleview.decoder.CompatDecoderFactory
 import com.davemorrissey.labs.subscaleview.decoder.SkiaImageRegionDecoder
 import dev.mirutime.core.log.MiruLog
 import java.io.File
-import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -45,8 +44,6 @@ private const val TAG = "MangaTiled"
 
 private const val MaxScale = 4f
 private const val ZoomEpsilon = 0.01f
-private const val SwipeWidthFraction = 0.18f
-private const val SwipeSlope = 1.4f
 
 /**
  * Zoom handle for one page. Pinch and pan belong to the tiled view; the pager
@@ -312,6 +309,7 @@ private class MangaScaleImageView(
     var pendingCenter: PointF? = null
 
     private var lastTapUpTime = 0L
+    private var pendingTapFraction: Float? = null
     private var suppressGesture = false
     private var multiTouch = false
     private var downX = 0f
@@ -325,7 +323,7 @@ private class MangaScaleImageView(
 
             override fun onSingleTapUp(e: MotionEvent): Boolean {
                 if (onDoubleTapAction == null && !suppressGesture) {
-                    onTapFraction?.invoke(if (width > 0) e.x / width else 0.5f)
+                    pendingTapFraction = mangaTapFraction(e.x, width)
                     return true
                 }
                 return false
@@ -333,7 +331,8 @@ private class MangaScaleImageView(
 
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                 if (onDoubleTapAction != null) {
-                    onTapFraction?.invoke(if (width > 0) e.x / width else 0.5f)
+                    pendingTapFraction = mangaTapFraction(e.x, width)
+                    performClick()
                     return true
                 }
                 return false
@@ -346,18 +345,30 @@ private class MangaScaleImageView(
         },
     )
 
+    override fun performClick(): Boolean {
+        val fraction = pendingTapFraction ?: return false
+        pendingTapFraction = null
+        super.performClick()
+        onTapFraction?.invoke(fraction)
+        return true
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!interactive && onTapFraction == null && onDoubleTapAction == null && onSwipeDirection == null) {
             return false
         }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                pendingTapFraction = null
                 downX = event.x
                 downY = event.y
                 multiTouch = false
-                val isSecondTap = event.pointerCount == 1 &&
-                    lastTapUpTime > 0L &&
-                    event.eventTime - lastTapUpTime < ViewConfiguration.getDoubleTapTimeout()
+                val isSecondTap = isSecondTapWithinTimeout(
+                    pointerCount = event.pointerCount,
+                    lastTapUpTime = lastTapUpTime,
+                    eventTime = event.eventTime,
+                    doubleTapTimeout = ViewConfiguration.getDoubleTapTimeout().toLong(),
+                )
                 if (isSecondTap) {
                     lastTapUpTime = 0L
                     suppressGesture = true
@@ -386,33 +397,35 @@ private class MangaScaleImageView(
                     if (onDoubleTapAction != null) {
                         detector.onTouchEvent(event)
                     } else if (!multiTouch &&
-                        abs(event.x - downX) <= touchSlop &&
-                        abs(event.y - downY) <= touchSlop
+                        isWithinTapSlop(event.x - downX, event.y - downY, touchSlop.toFloat())
                     ) {
                         // Rapid second tap with double-tap menu disabled: turn page without
                         // forwarding the event to SSIV's built-in double-tap zoom.
-                        onTapFraction?.invoke(if (width > 0) event.x / width else 0.5f)
+                        pendingTapFraction = mangaTapFraction(event.x, width)
+                        performClick()
                     }
                     suppressGesture = false
                     lastTapUpTime = 0L
                     return true
                 }
                 detector.onTouchEvent(event)
+                if (pendingTapFraction != null) performClick()
                 if (event.pointerCount == 1 && !multiTouch) lastTapUpTime = event.eventTime
                 val dx = event.x - downX
                 val dy = event.y - downY
                 val zoomed = isReady && scale > minScale + ZoomEpsilon
-                if (!multiTouch &&
-                    !zoomed &&
-                    abs(dx) > width * SwipeWidthFraction &&
-                    abs(dx) > abs(dy) * SwipeSlope
-                ) {
-                    onSwipeDirection?.invoke(if (dx < 0f) 1 else -1)
-                }
+                mangaSwipeDirection(
+                    dx = dx,
+                    dy = dy,
+                    width = width,
+                    zoomed = zoomed,
+                    multiTouch = multiTouch,
+                )?.let { direction -> onSwipeDirection?.invoke(direction) }
             }
 
             MotionEvent.ACTION_CANCEL -> {
                 detector.onTouchEvent(event)
+                pendingTapFraction = null
                 suppressGesture = false
                 lastTapUpTime = 0L
             }

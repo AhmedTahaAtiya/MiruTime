@@ -31,5 +31,5 @@ internal interface TranslationProvider {
 
     suspend fun translate(request: ProviderRequest): ProviderResult
 
-    suspend fun detect(text: String): LanguageCode? = null
+    suspend fun detect(text: String, meta: TranslationRequestMeta? = null): LanguageCode? = null
 }

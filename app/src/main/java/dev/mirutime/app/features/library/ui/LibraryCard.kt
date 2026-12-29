@@ -38,6 +38,9 @@ fun LibraryCard(
     showTypeChip: Boolean = true,
     compactInfo: Boolean = false,
     membership: MiruMembershipBadge? = null,
+    topRightBadge: String? = null,
+    bottomRightBadge: String? = null,
+    bottomLeftBadge: String? = null,
 ) {
     val catalog = compactInfo
     val locale = LocalMiruLocale.current
@@ -86,6 +89,9 @@ fun LibraryCard(
         },
         updateDescription = stringResource(R.string.lib_cd_updated),
         selectionDescription = stringResource(R.string.lib_cd_selected),
+        topRightBadge = topRightBadge,
+        bottomRightBadge = bottomRightBadge,
+        bottomLeftBadge = bottomLeftBadge,
         cover = {
             BookCover(
                 title = book.displayTitle(),

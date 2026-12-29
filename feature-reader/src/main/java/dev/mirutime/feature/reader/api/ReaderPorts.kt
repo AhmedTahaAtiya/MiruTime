@@ -16,16 +16,22 @@ interface ReaderContentSource {
     suspend fun document(bookUrl: String, chapterIndex: Int): ReaderDocument?
 
     /**
-     * Parses a chapter without touching reading history. Bulk translation uses
-     * this so selecting ten chapters does not move "last read" ten times.
+     * Records that the user is reading [chapterIndex] of [bookUrl] now:
+     * moves the book's last-read chapter/history. Called by the session when
+     * its active chapter changes, not on every document fetch.
+     */
+    suspend fun onActiveChapter(bookUrl: String, chapterIndex: Int) = Unit
+
+    /**
+     * Parses a chapter for bulk translation; recording reading history is
+     * left to [onActiveChapter].
      */
     suspend fun documentForTranslation(bookUrl: String, chapterIndex: Int): ReaderDocument? =
         document(bookUrl, chapterIndex)
 
     /**
-     * Parses a chapter behind the visible one without touching reading history.
-     * Prefetch and previous-chapter loads use this so only the chapter the user
-     * is actually reading moves "last read".
+     * Parses a chapter behind the visible one; prefetch and previous-chapter
+     * loads do not record reading history.
      */
     suspend fun documentForPrefetch(bookUrl: String, chapterIndex: Int): ReaderDocument? =
         document(bookUrl, chapterIndex)
@@ -38,8 +44,8 @@ interface ReaderContentSource {
         document(bookUrl, chapterIndex)
 
     /**
-     * Parses a chapter without touching reading history. Used when cleanup rules
-     * change and the open chapter has to be re-read.
+     * Parses a chapter after cleanup rules changed so the open chapter can be
+     * re-read; recording reading history is left to [onActiveChapter].
      */
     suspend fun documentForRulesReload(
         bookUrl: String,
@@ -174,6 +180,12 @@ interface ReaderGlossaryPort {
     val enabled: Boolean
     val revisionFlow: StateFlow<Long>
     fun onTermTap(bookUrl: String, chapterUrl: String, termUid: String, surfaceText: String)
+    fun onAddSelectionToGlossary(
+        bookUrl: String,
+        originalBlockText: String?,
+        isTranslated: Boolean,
+        selectedText: String,
+    ) {}
     val canOpenGlossaryScreen: Boolean get() = false
     fun onOpenGlossaryScreen(bookUrl: String) {}
 }
@@ -189,8 +201,51 @@ private val EmptyMangaRevisions =
 interface ReaderAssetPort {
     data class StoredAsset(val path: String, val displayName: String)
 
+    /** One font file inside a picked ZIP archive. [key] is opaque to the UI. */
+    data class FontCandidate(
+        val key: String,
+        val displayName: String,
+        val fileName: String,
+        val relativeDirectory: String,
+    ) {
+        /** Secondary label: folder, or the disambiguated name for duplicate entries. */
+        fun subtitle(): String? {
+            val path = if (relativeDirectory.isBlank()) fileName else "$relativeDirectory/$fileName"
+            return when {
+                displayName != path -> displayName
+                relativeDirectory.isNotBlank() -> relativeDirectory
+                else -> null
+            }
+        }
+    }
+
+    sealed interface FontImportResult {
+        data class Imported(val asset: StoredAsset) : FontImportResult
+        data class Choice(val candidates: List<FontCandidate>) : FontImportResult
+        data object Failed : FontImportResult
+    }
+
     suspend fun importBackground(uri: android.net.Uri, previousPath: String? = null): StoredAsset?
+
+    /** Direct TTF/OTF import; kept for callers that do not need archive handling. */
     suspend fun importFont(uri: android.net.Uri, previousPath: String? = null): StoredAsset?
+
+    /**
+     * Direct TTF/OTF imports at once; a ZIP archive is inspected and either
+     * imports one unambiguous Regular font or returns the candidates to pick.
+     */
+    suspend fun prepareFontImport(
+        uri: android.net.Uri,
+        previousPath: String? = null,
+    ): FontImportResult
+
+    /** Imports the candidate selected from a previous [FontImportResult.Choice]. */
+    suspend fun importFontFromArchive(
+        uri: android.net.Uri,
+        candidateKey: String,
+        previousPath: String? = null,
+    ): StoredAsset?
+
     fun deleteBackground(path: String?)
     fun deleteFont(path: String?)
 }
@@ -299,6 +354,7 @@ interface ReaderUiGraph {
         coverUrl: String? = null,
         chapterNumber: Int = 0,
         chapterCount: Int = 0,
+        bookUrl: String = "",
     )
     fun stopTtsPlayback()
     fun stopTtsSession()

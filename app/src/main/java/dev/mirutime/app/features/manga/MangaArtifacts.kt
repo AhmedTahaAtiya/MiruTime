@@ -6,6 +6,12 @@ import dev.mirutime.translator.ProviderId
 import java.io.File
 import kotlinx.coroutines.flow.StateFlow
 
+/** Optional display context for manga translation logs; never a cache key or engine input. */
+data class MangaChapterContext(
+    val bookTitle: String? = null,
+    val chapterTitle: String? = null,
+)
+
 /** Where a book's manga translation should go, resolved from the user's translation settings. */
 data class MangaTranslationTarget(
     val provider: ProviderId,

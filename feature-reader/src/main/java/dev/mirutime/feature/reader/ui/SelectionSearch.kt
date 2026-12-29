@@ -2,6 +2,8 @@ package dev.mirutime.feature.reader.ui
 
 import android.app.SearchManager
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -52,6 +54,18 @@ fun openWebSearch(context: Context, query: String) {
             Toast.makeText(context, R.string.webview_no_app, Toast.LENGTH_SHORT).show()
         }
     }
+}
+
+/** Copies the selection into the system clipboard; blank selections are ignored. */
+internal fun copySelectionText(context: Context, text: String) {
+    if (text.isEmpty()) return
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
+    if (clipboard == null) {
+        MiruLog.w("reader", "event=selection-copy-unavailable")
+        return
+    }
+    clipboard.setPrimaryClip(ClipData.newPlainText(null, text))
+    MiruLog.event("reader", "selection-copy", "chars" to text.length)
 }
 
 /** Sends the selection to the system share sheet. */

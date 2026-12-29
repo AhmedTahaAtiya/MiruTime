@@ -12,7 +12,6 @@ import android.view.MotionEvent
 import android.view.View
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
-import androidx.media3.ui.PlayerView
 import dev.mirutime.app.features.video.domain.DoubleTapAccumulator
 import dev.mirutime.app.features.video.domain.DOUBLE_TAP_WINDOW_MS
 import dev.mirutime.app.features.video.domain.GestureAction
@@ -46,7 +45,7 @@ private const val CENTER_ZONE_END = 0.65f
 private enum class GestureMode { NONE, SEEK, BRIGHTNESS, VOLUME, SPEED }
 
 /**
- * Touch layer over [PlayerView].
+ * Touch layer over [androidx.media3.ui.PlayerView].
  *
  * Why not `Modifier.pointerInput` over `AndroidView`: Compose's
  * `PointerInteropFilter` and the View's own touch handling consume the same
@@ -67,7 +66,6 @@ internal class PlayerGestureDispatcher(
     // Header/status-bar and media3 controller areas are not ours.
     private val exclusionTopPx: (View) -> Int,
     private val exclusionBottomPx: (View) -> Int,
-    private val onToggleControls: (View) -> Unit,
     private val onHud: (GestureHud?) -> Unit,
 ) : View.OnTouchListener {
 
@@ -115,8 +113,9 @@ internal class PlayerGestureDispatcher(
             }
             MotionEvent.ACTION_UP -> {
                 if (!handled) return false
-                onUp(view, event)
+                val toggleNow = onUp(view, event)
                 handled = false
+                if (toggleNow) view.performClick()
                 return true
             }
             // The system owns the DOWN, so consume its cancel too.
@@ -236,7 +235,7 @@ internal class PlayerGestureDispatcher(
         cancelPendingLongPress()
     }
 
-    private fun onUp(view: View, event: MotionEvent) {
+    private fun onUp(view: View, event: MotionEvent): Boolean {
         cancelPendingLongPress()
         val config = configProvider(view.width.toFloat())
         val previousMode = mode
@@ -265,8 +264,9 @@ internal class PlayerGestureDispatcher(
                     startVolumeFraction(volumeFractionDelta(y - downY, view.height.toFloat())),
                 ),
             )
-            GestureMode.NONE -> onTap(event, x, view, config, player)
+            GestureMode.NONE -> return onTap(event, x, view, config, player)
         }
+        return false
     }
 
     /** Center tap toggles immediately; edge taps wait for a possible second. */
@@ -276,27 +276,24 @@ internal class PlayerGestureDispatcher(
         view: View,
         config: GestureConfig,
         player: Player?,
-    ) {
-        if (!isTap(event.eventTime - downTimeMs)) return
-        if (!config.doubleTapEnabled) {
-            onToggleControls(view)
-            return
-        }
+    ): Boolean {
+        if (!isTap(event.eventTime - downTimeMs)) return false
+        if (!config.doubleTapEnabled) return true
 
         val xFraction = x / view.width
         if (xFraction in CENTER_ZONE_START..CENTER_ZONE_END) {
             // Waiting for the double-tap window here feels like a hang.
             tapAccumulator.reset()
-            onToggleControls(view)
-            return
+            return true
         }
 
         if (tapAccumulator.onTap() == 1) {
             // First edge tap: wait for a second; without one it is a normal
-            // tap that shows the controls.
+            // tap that shows the controls. PlayerView.performClick() toggles
+            // the controller (setControllerHideOnTouch(true)).
             pendingSingleTap = Runnable {
                 tapAccumulator.reset()
-                onToggleControls(view)
+                view.performClick()
             }.also { handler.postDelayed(it, DOUBLE_TAP_WINDOW_MS) }
         } else {
             pendingSingleTap?.let(handler::removeCallbacks)
@@ -304,6 +301,7 @@ internal class PlayerGestureDispatcher(
             val stepMs = config.seekStepMs.toLong() * if (xFraction < 0.5f) -1 else 1
             applyAction(GestureAction.Seek(stepMs), player)
         }
+        return false
     }
 
     /**
@@ -414,15 +412,3 @@ internal class PlayerGestureDispatcher(
         handler.removeCallbacksAndMessages(null)
     }
 }
-
-/**
- * Manual controller toggle: our listener consumes taps, so
- * [PlayerView.performClick] never reaches the default behavior.
- */
-internal fun PlayerView.toggleController() {
-    if (isControllerShown()) hideController() else showController()
-}
-
-/** Actual controller visibility, not `PlayerView.isControllerVisible` state. */
-internal fun PlayerView.isControllerShown(): Boolean =
-    findViewById<View>(androidx.media3.ui.R.id.exo_controller)?.visibility == View.VISIBLE

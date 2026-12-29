@@ -1422,6 +1422,16 @@ class LibraryRepository(
     suspend fun bookIdByUrl(bookUrl: String): Long? = bookRow(bookUrl)?.bookId
 
     /**
+     * True when a raw URL matches more than one library row (two installs can
+     * expose different works under the same URL). A canonical BookKey always
+     * carries its install id, so it is never ambiguous.
+     */
+    suspend fun isBookUrlAmbiguous(bookUrl: String): Boolean {
+        if (decodeLibraryBookKey(bookUrl) != null) return false
+        return dao.booksByUrl(bookUrl).size > 1
+    }
+
+    /**
      * Resolves a URL only when it identifies exactly one book. The books table
      * is unique per (installId, url), so a URL-only lookup can land on another
      * install's row; translation caches prefer a cache miss over a wrong hit.

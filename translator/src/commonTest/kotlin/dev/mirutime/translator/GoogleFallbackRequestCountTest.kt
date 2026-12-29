@@ -38,8 +38,8 @@ class GoogleFallbackRequestCountTest {
             val payload = Json.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonArray
             val text = payload[0].jsonArray[0].jsonPrimitive.content
             // A multi-unit chunk comes back as one block: the CJK failure the
-            // bisection exists for.
-            val block = if (text.contains("</p><p>")) "<p>merged</p>" else "<p>$text</p>"
+            // bisection exists for. Single units already arrive wrapped in `<p>...</p>`.
+            val block = if (text.contains("</p><p>")) "<p>merged</p>" else text
             respond(
                 content = buildJsonArray {
                     add(buildJsonArray { add(JsonPrimitive(block)) })

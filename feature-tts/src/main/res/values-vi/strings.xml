@@ -78,6 +78,8 @@
     <string name="rd_tts_saved_delete_confirm">Xóa</string>
     <string name="rd_tts_saved_detail_fmt">%1$.2f× · cao độ %2$.2f</string>
     <string name="rd_tts_floating_player">Trình phát nổi</string>
+    <string name="rd_tts_image_signal">Tín hiệu hình ảnh</string>
+    <string name="rd_tts_image_signal_desc">Phát âm thanh ngắn, nhẹ khi đọc đến hình ảnh lúc màn hình tắt hoặc ứng dụng ở nền.</string>
     <string name="rd_tts_mini_player">Trình phát thu nhỏ</string>
     <string name="rd_tts_mini_player_desc">Giữ trình phát thu nhỏ trong menu trình đọc ngay cả khi TTS đã dừng.</string>
     <string name="rd_tts_floating_open">Mở trình phát TTS nổi</string>

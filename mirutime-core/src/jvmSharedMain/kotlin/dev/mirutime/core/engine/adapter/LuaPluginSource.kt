@@ -750,6 +750,9 @@ class LuaPluginSource(
                         coverUrl = t.str("cover"),
                         rating = t.strOrNumString("rating"),
                         author = t.str("author"),
+                        topRightBadge = t.strOrNumString("topRightBadge"),
+                        bottomRightBadge = t.strOrNumString("bottomRightBadge"),
+                        bottomLeftBadge = t.strOrNumString("bottomLeftBadge"),
                     )
                 }
             val hasNext = (map?.entries?.get("hasNext") as? LuaData.LuaBool)?.value ?: false

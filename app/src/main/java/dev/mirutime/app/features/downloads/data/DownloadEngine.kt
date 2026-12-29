@@ -57,8 +57,9 @@ class DownloadEngine(
     private val fetchPage: suspend (bookUrl: String, url: String) -> ByteArray? = { _, _ -> null },
     private val clock: () -> Long = System::currentTimeMillis,
     private val log: (String) -> Unit = { MiruLog.i("downloads", it) },
-    // Read per chapter, so a settings change applies to an already-running queue.
-    private val chapterDelayMs: () -> Long = { 0L },
+    // Read per request, so a settings change applies to an already-running queue.
+    private val chapterDelayMs: (sourceId: String) -> Long = { 0L },
+    private val pageDelayMs: () -> Long = { 0L },
     private val sleep: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
     // Optional "download + translate": durable intent and its own worker. Null
     // in tests/previews that do not exercise translation.
@@ -420,11 +421,10 @@ class DownloadEngine(
                 continue
             }
             onProgress(progressOf(bookId, chapter.title))
-            var succeeded = false
+            var stopped = false
             try {
                 if (transferLockFor(bookId).withLock { process(book, chapter, task) }) {
                     completed++
-                    succeeded = true
                     logChapterResult(
                         bookId,
                         chapter,
@@ -433,6 +433,7 @@ class DownloadEngine(
                         startedNanos = taskStarted,
                     )
                 } else {
+                    stopped = true
                     val current = store.task(task.id)?.state ?: "UNKNOWN"
                     log(
                         "chapter bookId=$bookId chapterId=${chapter.chapterId} " +
@@ -488,9 +489,10 @@ class DownloadEngine(
             }
             onProgress(progressOf(bookId, chapter.title))
             if (needsSourceAction || waitingNetwork) break
-            // NoveLA spaces successful chapter requests; a paused/cancelled
-            // worker cancels this delay, and the next state check skips rows.
-            if (succeeded && position < candidates.lastIndex) waitBetweenChapters(bookId)
+            // NoveLA spaces requests; a paused/cancelled worker cancels this
+            // delay, and the next state check skips rows. Errored rows also wait
+            // before the next candidate so retries don't burst.
+            if (!stopped && position < candidates.lastIndex) waitChapterDelay(bookId, book.installId)
         }
         val pending = store.tasks(bookId).count {
             DownloadState.from(it.state) in RUNNABLE_STATES
@@ -511,10 +513,17 @@ class DownloadEngine(
         )
     }
 
-    private suspend fun waitBetweenChapters(bookId: Long) {
-        val millis = chapterDelayMs().coerceAtLeast(0L)
+    private suspend fun waitChapterDelay(bookId: Long, sourceId: String) {
+        val millis = chapterDelayMs(sourceId).coerceAtLeast(0L)
         if (millis <= 0L) return
-        log("delay bookId=$bookId chapterDelayMs=$millis")
+        log("delay bookId=$bookId sourceId=$sourceId chapterDelayMs=$millis between=chapters")
+        sleep(millis)
+    }
+
+    private suspend fun waitPageDelay(bookId: Long, between: String) {
+        val millis = pageDelayMs().coerceAtLeast(0L)
+        if (millis <= 0L) return
+        log("delay bookId=$bookId pageDelayMs=$millis between=$between")
         sleep(millis)
     }
 
@@ -998,9 +1007,15 @@ class DownloadEngine(
         }
         if (!active) return
         files.registerChapterImages(book.bookId, chapter.chapterId, urls)
+        var uncachedFetches = 0
         for (url in urls) {
             if (!stillRunning(taskId)) return
             if (files.hasValidChapterImage(book.bookId, chapter.chapterId, url)) continue
+            if (uncachedFetches > 0) {
+                waitPageDelay(book.bookId, "inline-images")
+                if (!stillRunning(taskId)) return
+            }
+            uncachedFetches++
             val bytes = fetchInlineImageWithRetry(book.url, url, taskId)
             if (bytes != null && CoverBytes.isValidImage(bytes)) {
                 lockFor(book.bookId).withLock {
@@ -1085,6 +1100,7 @@ class DownloadEngine(
                 }
             }
             if (!active) return false
+            if (index < urls.lastIndex) waitPageDelay(book.bookId, "manga-pages")
         }
         val json = files.encodePagePaths(paths)
         val committed = lockFor(book.bookId).withLock {

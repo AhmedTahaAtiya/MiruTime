@@ -46,6 +46,9 @@ data class CatalogItem(
     val coverUrl: String? = null,
     val rating: String? = null,
     val author: String? = null,
+    val topRightBadge: String? = null,
+    val bottomRightBadge: String? = null,
+    val bottomLeftBadge: String? = null,
 )
 
 data class CatalogPage(

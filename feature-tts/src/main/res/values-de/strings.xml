@@ -78,6 +78,8 @@
     <string name="rd_tts_saved_delete_confirm">Löschen</string>
     <string name="rd_tts_saved_detail_fmt">%1$.2f× · Tonhöhe %2$.2f</string>
     <string name="rd_tts_floating_player">Schwebender Player</string>
+    <string name="rd_tts_image_signal">Bildsignal</string>
+    <string name="rd_tts_image_signal_desc">Einen kurzen, leisen Ton abspielen, wenn der Vorleser ein Bild erreicht und der Bildschirm aus oder die App im Hintergrund ist.</string>
     <string name="rd_tts_mini_player">Mini-Player</string>
     <string name="rd_tts_mini_player_desc">Den Mini-Player im Reader-Menü behalten, auch wenn TTS gestoppt ist.</string>
     <string name="rd_tts_floating_open">Schwebenden TTS-Player öffnen</string>

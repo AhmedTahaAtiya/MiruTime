@@ -288,6 +288,35 @@ class LuaPluginSourceTest {
     }
 
     @Test
+    fun `catalog items carry badges as strings or numbers and drop other types`() {
+        val s = source(
+            """
+            function getCatalogList(index)
+              return {
+                items = {
+                  { title = "A", url = "a", topRightBadge = "Rank: 3", bottomRightBadge = 12, bottomLeftBadge = "New" },
+                  { title = "B", url = "b", topRightBadge = { "x" }, bottomRightBadge = true },
+                  { title = "C", url = "c", topRightBadge = "  " },
+                },
+                hasNext = false,
+              }
+            end
+            """.trimIndent(),
+        )
+        val page = runBlocking { s.catalog(0) }.ok()
+        val a = page.items.first { it.title == "A" }
+        assertEquals("Rank: 3", a.topRightBadge)
+        assertEquals("12", a.bottomRightBadge)
+        assertEquals("New", a.bottomLeftBadge)
+        val b = page.items.first { it.title == "B" }
+        assertNull(b.topRightBadge)
+        assertNull(b.bottomRightBadge)
+        assertNull(b.bottomLeftBadge)
+        val c = page.items.first { it.title == "C" }
+        assertNull(c.topRightBadge)
+    }
+
+    @Test
     fun `search forwards the query and returns an outcome`() {
         val s = source(
             """

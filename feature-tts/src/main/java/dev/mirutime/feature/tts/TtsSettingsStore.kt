@@ -45,6 +45,10 @@ class PrefsTtsSettingsStore internal constructor(
             PrefsTtsSessionStore.KEY_AUTO_NEXT,
             default = TtsAutoNextChapterDefault,
         ),
+        imageSignal = readBoolean(
+            PrefsTtsSessionStore.KEY_IMAGE_SIGNAL,
+            default = TtsImageSignalDefault,
+        ),
         miniPlayerAlways = readBoolean(PrefsTtsSessionStore.KEY_MINI_PLAYER_ALWAYS),
         floatingPlayer = readBoolean(PrefsTtsSessionStore.KEY_FLOATING_PLAYER),
         floatingBubbleX = readFloat(PrefsTtsSessionStore.KEY_FLOATING_BUBBLE_X) ?: -1f,
@@ -94,6 +98,10 @@ class PrefsTtsSettingsStore internal constructor(
             .putString(
                 PrefsTtsSessionStore.KEY_AUTO_NEXT,
                 if (sanitized.autoNextChapter) "1" else "0",
+            )
+            .putString(
+                PrefsTtsSessionStore.KEY_IMAGE_SIGNAL,
+                if (sanitized.imageSignal) "1" else "0",
             )
             .putString(
                 PrefsTtsSessionStore.KEY_MINI_PLAYER_ALWAYS,

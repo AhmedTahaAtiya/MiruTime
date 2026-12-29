@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,6 +64,9 @@ internal fun layoutSpec(preset: MiruCardPreset): CardLayoutSpec = when (preset) 
 private const val CoverAspect = 1f / 1.45f
 private val CardShape = RoundedCornerShape(MiruRadius.Card)
 private val CoverShape = RoundedCornerShape(MiruRadius.Cover)
+// Top-start corner (bookmark 18dp + 8dp inset + 4dp gap) kept clear for the
+// top-end badge/rating so a long label ellipsizes instead of covering it.
+private val TopEndBadgeCornerReserve = MiruSize.IconCompact + MiruSpace.S + MiruSpace.Xs
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -88,13 +92,16 @@ fun MiruBookCard(
     updateDescription: String = "",
     selectionDescription: String = "",
     footer: (@Composable () -> Unit)? = null,
+    topRightBadge: String? = null,
+    bottomRightBadge: String? = null,
+    bottomLeftBadge: String? = null,
     cover: @Composable BoxScope.() -> Unit,
 ) {
     val spec = layoutSpec(preset)
     val density = LocalDensity.current
     val fontScale = density.fontScale.coerceIn(1f, 2f)
     val splitWidth = SplitProgressWidth * fontScale
-    val titleSlot = with(density) { (MiruCardType.Title.lineHeight * 2).toDp() } + 4.dp
+    val titleSlot = with(density) { (MiruCardTypeRaw.Title.lineHeight * 2).toDp() } + 4.dp
     if (preset == MiruCardPreset.List) {
         ListCard(
             title = title,
@@ -184,6 +191,9 @@ fun MiruBookCard(
             selectionMode = selectionMode,
             hasUpdate = hasUpdate,
             titleOnCover = spec.titleOnCover,
+            topRightBadge = topRightBadge,
+            bottomRightBadge = bottomRightBadge,
+            bottomLeftBadge = bottomLeftBadge,
             membershipDescription = membershipDescription,
             contentTypeDescription = contentTypeDescription,
             updateDescription = updateDescription,
@@ -392,6 +402,40 @@ private fun ListCard(
     }
 }
 
+internal data class CoverBadges(
+    val topRight: String?,
+    val topRightRating: String?,
+    val bottomRight: String?,
+    val bottomLeft: String?,
+)
+
+internal fun resolveCoverBadges(
+    topRightBadge: String?,
+    bottomRightBadge: String?,
+    bottomLeftBadge: String?,
+    rating: String?,
+    selected: Boolean,
+    selectionMode: Boolean,
+    titleOnCover: Boolean,
+    bottomLeftOccupied: Boolean,
+): CoverBadges {
+    val badgeBlocked = selected || selectionMode
+    val topRight = topRightBadge?.takeIf { !badgeBlocked && it.isNotBlank() }
+    val topRightRating = if (badgeBlocked || topRight != null) {
+        null
+    } else {
+        rating?.takeIf { it.isNotBlank() }
+    }
+    return CoverBadges(
+        topRight = topRight,
+        topRightRating = topRightRating,
+        bottomRight = bottomRightBadge?.takeIf { !titleOnCover && it.isNotBlank() },
+        bottomLeft = bottomLeftBadge?.takeIf {
+            !titleOnCover && !bottomLeftOccupied && it.isNotBlank()
+        },
+    )
+}
+
 @Composable
 private fun CoverBox(
     title: String,
@@ -402,6 +446,9 @@ private fun CoverBox(
     selectionMode: Boolean,
     hasUpdate: Boolean,
     titleOnCover: Boolean,
+    topRightBadge: String?,
+    bottomRightBadge: String?,
+    bottomLeftBadge: String?,
     membershipDescription: String,
     contentTypeDescription: String,
     updateDescription: String,
@@ -445,12 +492,67 @@ private fun CoverBox(
                     .padding(start = 8.dp),
             )
         }
-        if (rating != null && !selected && !selectionMode) {
+        val badges = resolveCoverBadges(
+            topRightBadge = topRightBadge,
+            bottomRightBadge = bottomRightBadge,
+            bottomLeftBadge = bottomLeftBadge,
+            rating = rating,
+            selected = selected,
+            selectionMode = selectionMode,
+            titleOnCover = titleOnCover,
+            bottomLeftOccupied = hasUpdate || !bottomSource.isNullOrBlank(),
+        )
+        val topStartOccupied = kind != null || membership != null
+        val topEndBadgeModifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(
+                start = if (topStartOccupied) TopEndBadgeCornerReserve else MiruSpace.Xs,
+                end = MiruSpace.Xs,
+                top = MiruSpace.Xs,
+            )
+        if (badges.topRight != null) {
+            MiruBadgeLabel(
+                text = badges.topRight,
+                modifier = topEndBadgeModifier,
+            )
+        } else if (badges.topRightRating != null) {
             MiruRatingLabel(
-                text = rating,
+                text = badges.topRightRating,
+                modifier = topEndBadgeModifier,
+            )
+        }
+        if (badges.bottomLeft != null && badges.bottomRight != null) {
+            Row(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(4.dp),
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(MiruSpace.Xs),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MiruBadgeLabel(
+                    text = badges.bottomLeft,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Spacer(Modifier.width(MiruSpace.Xs))
+                MiruBadgeLabel(
+                    text = badges.bottomRight,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+        } else if (badges.bottomLeft != null) {
+            MiruBadgeLabel(
+                text = badges.bottomLeft,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(MiruSpace.Xs),
+            )
+        } else if (badges.bottomRight != null) {
+            MiruBadgeLabel(
+                text = badges.bottomRight,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(MiruSpace.Xs),
             )
         }
         if (hasUpdate || !bottomSource.isNullOrBlank()) {

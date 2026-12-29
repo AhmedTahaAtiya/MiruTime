@@ -26,9 +26,46 @@ class PluginBookIndexTest {
     }
 
     @Test
+    fun `raw url seen under two installs is treated as ambiguous`() {
+        val url = "https://site/shared"
+        val keyA = dev.mirutime.data.library.libraryBookKey("source-a", url)
+        val keyB = dev.mirutime.data.library.libraryBookKey("source-b", url)
+        PluginBookIndex.put(url, "source-a")
+        PluginBookIndex.putTitle(keyA, "Book A")
+        assertEquals("Book A", PluginBookIndex.titleForBook(url))
+        assertTrue(!PluginBookIndex.isAmbiguousTitle(url))
+
+        PluginBookIndex.put(url, "source-b")
+        assertTrue(PluginBookIndex.isAmbiguousTitle(url))
+        assertNull(PluginBookIndex.titleForBook(url))
+        assertEquals("Book A", PluginBookIndex.titleFor(keyA))
+        assertEquals("Book A", PluginBookIndex.titleForBook(keyA))
+        assertNull(PluginBookIndex.titleForBook(keyB))
+    }
+
+    @Test
     fun `unknown url resolves to null`() {
         assertNull(PluginBookIndex.sourceFor("https://site/nope"))
         assertNull(PluginBookIndex.titleFor("https://site/nope"))
+        assertNull(PluginBookIndex.titleForBook("https://site/nope"))
+    }
+
+    @Test
+    fun `logged title lookup resolves library keys and never falls back to the url`() {
+        val url = "https://site/book/1"
+        val key = dev.mirutime.data.library.libraryBookKey("source", url)
+        PluginBookIndex.putTitle(url, "Book One")
+        PluginBookIndex.put(url, "source")
+        assertEquals("Book One", PluginBookIndex.titleForBook(url))
+        assertEquals("Book One", PluginBookIndex.titleForBook(key))
+
+        val other = "https://site/other"
+        PluginBookIndex.put(other, "source")
+        assertNull(PluginBookIndex.titleForBook(other))
+
+        val keyed = dev.mirutime.data.library.libraryBookKey("source", other)
+        PluginBookIndex.putTitle(keyed, "Keyed Title")
+        assertEquals("Keyed Title", PluginBookIndex.titleForBook(other))
     }
 
     @Test

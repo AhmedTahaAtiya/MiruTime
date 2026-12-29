@@ -1,5 +1,6 @@
 package dev.mirutime.app.features.library.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -267,6 +268,7 @@ fun LibraryScreen(
     // Selection is UI-only and keyed by the stable book URL. Cleared after a
     // fully successful bulk action; failed URLs stay selected for a retry.
     var selection by remember { mutableStateOf(LibrarySelection()) }
+    BackHandler(enabled = selection.active) { selection = LibrarySelection() }
     var bulkBusy by remember { mutableStateOf(false) }
     var bulkDeleteOpen by remember { mutableStateOf(false) }
     var bulkMoveOpen by remember { mutableStateOf(false) }
@@ -978,7 +980,7 @@ fun LibraryScreen(
         TabBarDecoration + MiruSpace.S
     // Measured, never a constant: the bar grows with the font scale, and the
     // grid must still scroll its last row clear of it.
-    var selectionBarHeightPx by remember { mutableStateOf(0) }
+    var selectionBarHeightPx by remember { mutableIntStateOf(0) }
     val selectionBarInset = if (selection.active) {
         selectionBarBottom + with(LocalDensity.current) { selectionBarHeightPx.toDp() } +
             MiruSpace.S

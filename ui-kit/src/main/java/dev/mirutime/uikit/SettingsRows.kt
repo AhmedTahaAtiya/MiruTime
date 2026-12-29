@@ -398,11 +398,13 @@ fun <T> ChoiceSheet(
     selected: T,
     onSelect: (T) -> Unit,
     onClose: () -> Unit,
+    closeLabel: String? = null,
 ) {
     AppBottomSheet(
         title = title,
         description = description,
         onClose = onClose,
+        closeLabel = closeLabel,
     ) {
         options.forEach { option ->
             SettingsRadioRow(
@@ -447,6 +449,7 @@ fun <T> SearchableChoiceSheet(
     onClose: () -> Unit,
     searchPlaceholder: String,
     emptyLabel: String,
+    closeLabel: String? = null,
 ) {
     var query by remember { mutableStateOf("") }
     val filtered = filterChoiceOptions(options, query)
@@ -455,6 +458,7 @@ fun <T> SearchableChoiceSheet(
         title = title,
         description = description,
         onClose = onClose,
+        closeLabel = closeLabel,
         contentScrollable = false,
     ) {
         if (showSearch) {

@@ -12,6 +12,7 @@ import dev.mirutime.app.R
 import dev.mirutime.core.log.MiruLog
 import dev.mirutime.core.log.MiruTrace
 import dev.mirutime.manga.MangaPageOutcome
+import dev.mirutime.manga.MangaTranslateContext
 import dev.mirutime.manga.MangaUnit
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
@@ -32,7 +33,11 @@ import kotlin.coroutines.resume
 internal class MangaEngineClient(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val translate: suspend (units: List<MangaUnit>, bookUrl: String) -> Map<String, String>,
+    private val translate: suspend (
+        units: List<MangaUnit>,
+        bookUrl: String,
+        context: MangaTranslateContext,
+    ) -> Map<String, String>,
 ) {
 
     private val _status = MutableStateFlow<MangaEngineStatus>(MangaEngineStatus.Connecting)
@@ -151,16 +156,36 @@ internal class MangaEngineClient(
                     requestId: String?,
                     units: MutableList<MangaUnitParcel>?,
                     bookUrl: String?,
+                    bookTitle: String?,
+                    chapterIndex: Int,
+                    chapterTitle: String?,
+                    pageIndex: Int,
+                    pageIndexes: IntArray?,
                 ) {
                     val id = requestId ?: return
                     val list = units.orEmpty()
                     scope.launch {
-                        val map = runCatching {
+                        val map = try {
                             translate(
                                 list.map { MangaUnit(it.id, it.text, it.maxChars) },
                                 bookUrl.orEmpty(),
+                                MangaTranslateContext(
+                                    bookTitle = bookTitle,
+                                    chapterIndex = chapterIndex.takeIf { it >= 0 },
+                                    chapterTitle = chapterTitle,
+                                    pageIndex = pageIndex.takeIf { it >= 0 },
+                                    pageIndexes = pageIndexes?.toList().orEmpty(),
+                                ),
                             )
-                        }.getOrDefault(emptyMap())
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (error: Throwable) {
+                            MiruLog.w(
+                                "MangaEngineClient",
+                                "event=engine-translate-failed error=${error::class.simpleName ?: "?"}",
+                            )
+                            emptyMap()
+                        }
                         runCatching {
                             api.provideTranslations(id, map.keys.toList(), map.values.toList())
                         }

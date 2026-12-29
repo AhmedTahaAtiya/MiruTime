@@ -76,6 +76,7 @@ import dev.mirutime.app.features.finder.data.resumeGlobalSearch
 import dev.mirutime.app.features.finder.data.searchCacheKey
 import dev.mirutime.app.features.finder.domain.CatalogBook
 import dev.mirutime.app.features.finder.domain.CatalogSource
+import dev.mirutime.app.features.finder.domain.LocalSources
 import dev.mirutime.app.features.finder.domain.dedupeCatalogBooks
 import dev.mirutime.app.features.finder.domain.SearchHistoryRules
 import dev.mirutime.app.features.finder.domain.setMembership
@@ -282,18 +283,24 @@ fun GlobalSearchScreen(
     // Translated titles: search is where a book is first seen, so it warms the
     // same metadata cache as the library and the catalogue (one batch per
     // config). A hidden Search surface keeps the source-language title.
-    val allBooks = remember(withBooks) { withBooks.flatMap { it.books } }
+    val allBooks = remember(withBooks) {
+        withBooks
+            .filterNot { LocalSources.isLocal(it.source.id) }
+            .flatMap { it.books }
+    }
     val metadata by metadataTranslations.state.collectAsState()
     val metadataJobs by remember(allBooks) {
         derivedStateOf {
             allBooks.mapNotNull { book ->
-                if (!translationPresentationFor(book.bookUrl).showsTitle(TitleSurface.Search)) {
+                if (book.title.isBlank()) return@mapNotNull null
+                val key = book.libraryBookKey ?: book.bookKey
+                if (!translationPresentationFor(key).showsTitle(TitleSurface.Search)) {
                     return@mapNotNull null
                 }
-                metadataConfigFor(book.bookUrl)?.let { config ->
-                    TitleTranslationJob(book.bookUrl, book.title, config)
+                metadataConfigFor(key)?.let { config ->
+                    TitleTranslationJob(key, book.title, config)
                 }
-            }
+            }.distinctBy { it.bookKey }
         }
     }
     LaunchedEffect(metadataJobs) {
@@ -305,10 +312,11 @@ fun GlobalSearchScreen(
     }
     val translatedTitles = remember(allBooks, metadata, metadataConfigs) {
         allBooks.mapNotNull { book ->
-            metadata[book.bookUrl]
-                ?.takeIf { it.config == metadataConfigs[book.bookUrl] }
+            val key = book.libraryBookKey ?: book.bookKey
+            metadata[key]
+                ?.takeIf { it.config == metadataConfigs[key] }
                 ?.title
-                ?.let { book.bookUrl to it }
+                ?.let { key to it }
         }.toMap()
     }
 
@@ -525,8 +533,8 @@ fun GlobalSearchScreen(
                                 book = book,
                                 inLibrary = book.inLibrary,
                                 membership = book.badge?.toMiruBadge(),
-                                translatedTitle = translatedTitles[book.bookUrl],
-                                onClick = { onBookOpen(book.bookKey) },
+                                translatedTitle = translatedTitles[book.libraryBookKey ?: book.bookKey],
+                                onClick = { onBookOpen(book.libraryBookKey ?: book.bookKey) },
                                 onLongClick = { toggleMembership(book) },
                             )
                         }

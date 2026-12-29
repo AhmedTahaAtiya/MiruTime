@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.util.Log
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.LinearLayout
@@ -31,6 +32,8 @@ class TranslatorDebugActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var resultsView: TextView
     private var started = false
+    @Volatile
+    private var webViewDestroyed = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,13 +54,28 @@ class TranslatorDebugActivity : Activity() {
             addJavascriptInterface(TestBridge(), "TestBridge")
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
-                    if (started) return
+                    if (started || webViewDestroyed) return
                     started = true
                     view.evaluateJavascript(PAGE_TRANSLATOR_JS, null)
                     view.evaluateJavascript(
                         "window.__miruDebugRun && window.__miruDebugRun()",
                         null,
                     )
+                }
+
+                override fun onRenderProcessGone(
+                    view: WebView?,
+                    detail: RenderProcessGoneDetail?,
+                ): Boolean {
+                    Log.w(TAG, "event=render-process-gone crashed=${detail?.didCrash()}")
+                    started = true
+                    webViewDestroyed = true
+                    if (view != null) {
+                        (view.parent as? ViewGroup)?.removeView(view)
+                        runCatching { view.destroy() }
+                    }
+                    showResult("FAIL 0/0", "WebView renderer process gone")
+                    return true
                 }
             }
         }
@@ -89,8 +107,10 @@ class TranslatorDebugActivity : Activity() {
     }
 
     override fun onDestroy() {
-        webView.removeJavascriptInterface("TestBridge")
-        webView.destroy()
+        if (!webViewDestroyed) {
+            runCatching { webView.removeJavascriptInterface("TestBridge") }
+            runCatching { webView.destroy() }
+        }
         super.onDestroy()
     }
 
@@ -115,7 +135,7 @@ class TranslatorDebugActivity : Activity() {
                 val array = JSONArray(json)
                 List(array.length()) { index -> array.optString(index, "") }
             }.getOrNull() ?: return
-            if (texts.isEmpty()) return
+            if (texts.isEmpty() || webViewDestroyed) return
 
             val payload = JSONObject()
             texts.forEach { text -> payload.put(text, "RU:$text") }
@@ -140,6 +160,7 @@ class TranslatorDebugActivity : Activity() {
 
             Log.i(TAG, "translateAsync batch=$batchId texts=${texts.size}")
             webView.post {
+                if (webViewDestroyed) return@post
                 runCatching { webView.evaluateJavascript(script, null) }
                     .onFailure { Log.e(TAG, "applyResult injection failed", it) }
             }

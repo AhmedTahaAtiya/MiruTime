@@ -35,6 +35,7 @@ internal fun translationOnlyDocument(
     chapterUrl: String,
     title: String,
     blocks: List<TranslationBlockEntity>,
+    bookTitle: String? = null,
 ): ReaderDocument? {
     val readable = blocks
         .filter { it.translatedText.isNotBlank() }
@@ -54,6 +55,7 @@ internal fun translationOnlyDocument(
             )
         },
         translationOnly = true,
+        bookTitle = bookTitle,
     )
 }
 
@@ -163,6 +165,7 @@ internal class TranslationOnlyDocuments(
                 chapterUrl = chapter.url,
                 title = title,
                 blocks = cleanedBlocks,
+                bookTitle = book.title,
             ) ?: return@withContext null
             val span = rawBlocks.maxOf { it.blockIndex } - rawBlocks.minOf { it.blockIndex } + 1
             if (rawBlocks.size < span) {

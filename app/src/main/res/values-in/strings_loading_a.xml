@@ -3,11 +3,8 @@
      touch the shared strings.xml. -->
 <resources>
     <string name="loading_value">…</string>
-    <string name="loading_updates">Memuat pembaruan…</string>
-    <string name="loading_history">Memuat riwayat…</string>
     <string name="loading_searching">Mencari…</string>
     <string name="loading_importing">Mengimpor file…</string>
-    <string name="loading_downloads">Memuat unduhan…</string>
     <string name="loading_deleting">Menghapus…</string>
     <string name="loading_cleaning">Membersihkan…</string>
     <string name="loading_queueing">Menambahkan ke antrean…</string>

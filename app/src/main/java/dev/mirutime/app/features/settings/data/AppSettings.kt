@@ -56,6 +56,9 @@ typealias NovelTranslation = TranslationConfig
 @Serializable
 data class TranslationPair(val source: String, val target: String)
 
+// App font key "default" = the bundled Noto Sans (unchanged look).
+const val AppFontDefault = "default"
+
 // Storage buckets of Settings → Data. Sizes in bytes.
 enum class StorageBucket { Database, Images, NovelCache, NovelTranslations, MangaCache, MangaTranslations, OfflineVideo }
 
@@ -69,6 +72,13 @@ object AppSettings {
     // --- Appearance ---
     // APP_LANGUAGE_CODE / IS_FOLLOW_SYSTEM_LANGUAGE ("system" = follow).
     var appLanguage by mutableStateOf("system")
+    // APP_FONT_FAMILY: "default" = bundled Noto Sans, otherwise a catalog key.
+    // APP_FONT_CUSTOM_FILE: bare file name inside filesDir/reader/fonts (never an
+    // absolute path, so backup/restore stays portable across devices).
+    // APP_FONT_CUSTOM_NAME: display name for the settings row.
+    var appFontFamily by mutableStateOf(AppFontDefault)
+    var appCustomFontFile by mutableStateOf<String?>(null)
+    var appCustomFontName by mutableStateOf<String?>(null)
 
     // --- Downloads ---
     // DOWNLOAD_KEEP_MANGA_CACHE (keep the chapter and prefetch cache after
@@ -119,9 +129,9 @@ object AppSettings {
     var cardStyle by mutableStateOf(CardStyle.Mat)
     var sourceStrip by mutableStateOf("below")
     // In-app text scale override, 50..200 step 5. 100 = system size.
-    var textScale by mutableStateOf(100)
+    var textScale by mutableIntStateOf(100)
     // Whole-UI scale override, 50..200 step 5. 100 = system size.
-    var uiScale by mutableStateOf(100)
+    var uiScale by mutableIntStateOf(100)
     var newestFirst by mutableStateOf(true)
 
     // --- Finder ---
@@ -313,13 +323,65 @@ object AppSettings {
 
     // --- Network ---
     // SCRAPER_USER_AGENT ("" = default), CLOUDFLARE_BYPASS_ENABLED,
-    // MASS_ADD_DELAY_MS, DOWNLOAD_DELAY_MS. WTR-Lab's options
-    // (wtrlab_mode / wtrlab_chapter_delay) are the plugin's own schema and live
-    // in lua_preferences, never in app prefs.
+    // MASS_ADD_DELAY_MS, DOWNLOAD_DELAY_MS, DOWNLOAD_PAGE_DELAY_MS,
+    // DELAY_JITTER_PERCENT, plus the per-plugin overrides below. WTR-Lab's
+    // options (wtrlab_mode / wtrlab_chapter_delay) are the plugin's own schema
+    // and live in lua_preferences, never in app prefs.
     var userAgent by mutableStateOf("")
     var cloudflareBypass by mutableStateOf(true)
     var massAddDelayMs by mutableIntStateOf(2000)
     var downloadDelayMs by mutableIntStateOf(2000)
+    var downloadPageDelayMs by mutableIntStateOf(250)
+    // DELAY_JITTER_PERCENT: additive spread 0..50% for download/page delays.
+    // Chapter open delay is always exact.
+    var delayJitterPercent by mutableIntStateOf(DefaultDelayJitterPercent)
+    // DOWNLOAD_DELAY_BY_SOURCE: key = sourceId. Missing = inherit the global
+    // downloadDelayMs; 0 = explicitly off even when the global one is on.
+    val downloadDelayBySource = mutableStateMapOf<String, Int>()
+    // CHAPTER_OPEN_DELAY_BY_SOURCE: pause before the network chapter fetch.
+    // Missing or 0 = no pause.
+    val chapterOpenDelayBySource = mutableStateMapOf<String, Int>()
+    // DOWNLOAD_JITTER_BY_SOURCE: key = sourceId. Missing = inherit the global
+    // jitter; 0 = explicitly no spread for this plugin's download delay.
+    val downloadJitterBySource = mutableStateMapOf<String, Int>()
+
+    fun downloadDelayOverrideMs(sourceId: String): Int? = downloadDelayBySource[sourceId]
+
+    fun setDownloadDelayOverrideMs(sourceId: String, delayMs: Int) {
+        if (sourceId.isBlank()) return
+        downloadDelayBySource[sourceId] = delayMs.coerceIn(0, MaxPluginDelayMs)
+    }
+
+    fun clearDownloadDelayOverride(sourceId: String) {
+        downloadDelayBySource.remove(sourceId)
+    }
+
+    fun chapterOpenDelayMs(sourceId: String): Int = chapterOpenDelayBySource[sourceId] ?: 0
+
+    fun setChapterOpenDelayMs(sourceId: String, delayMs: Int) {
+        if (sourceId.isBlank()) return
+        val clamped = delayMs.coerceIn(0, MaxPluginDelayMs)
+        if (clamped == 0) {
+            chapterOpenDelayBySource.remove(sourceId)
+        } else {
+            chapterOpenDelayBySource[sourceId] = clamped
+        }
+    }
+
+    fun downloadJitterOverridePercent(sourceId: String): Int? =
+        downloadJitterBySource[sourceId]
+
+    fun setDownloadJitterOverridePercent(sourceId: String, percent: Int) {
+        if (sourceId.isBlank()) return
+        downloadJitterBySource[sourceId] = percent.coerceIn(0, MaxDelayJitterPercent)
+    }
+
+    fun clearDownloadJitterOverride(sourceId: String) {
+        downloadJitterBySource.remove(sourceId)
+    }
+
+    fun downloadJitterPercentFor(sourceId: String): Int =
+        downloadJitterBySource[sourceId] ?: delayJitterPercent
 
     // --- Backup (BACKUP_AUTO_*, EXPORT_DIRECTORY_URI) ---
     var autoBackup by mutableStateOf(false)
@@ -337,6 +399,11 @@ object AppSettings {
     // SEARCH_INDEX_VERSION: which `book_search` content this install has.
     // MiruApp backfills the FTS index when the stored value is behind.
     var searchIndexVersion by mutableIntStateOf(0)
+
+    // TRANSLATION_LOG_ENABLED_PROVIDERS: empty = logging fully disabled.
+    var translationLogEnabledProviders by mutableStateOf(defaultTranslationLogProviders.toSet())
+    // TRANSLATION_LOG_MAX_ENTRIES: shared limit, 100..5000.
+    var translationLogMaxEntries by mutableIntStateOf(DefaultTranslationLogMaxEntries)
 
     // Effective regex rules of a novel: global + its own, each list projected
     // with its own list-level apply-to target.
@@ -452,6 +519,9 @@ object AppSettings {
     // Compose-only state (selection sheets, scroll, ...) never enters the store.
     fun persistedSnapshot(): PersistedSettings = PersistedSettings(
         appLanguage = appLanguage,
+        appFontFamily = appFontFamily,
+        appCustomFontFile = appCustomFontFile,
+        appCustomFontName = appCustomFontName,
         downloadKeepMangaCache = downloadKeepMangaCache,
         downloadPagesAfterView = downloadPagesAfterView,
         videoVariantByBook = videoVariantByBook.toMap(),
@@ -536,6 +606,11 @@ object AppSettings {
         cloudflareBypass = cloudflareBypass,
         massAddDelayMs = massAddDelayMs,
         downloadDelayMs = downloadDelayMs,
+        downloadPageDelayMs = downloadPageDelayMs,
+        downloadDelayBySource = downloadDelayBySource.toMap(),
+        chapterOpenDelayBySource = chapterOpenDelayBySource.toMap(),
+        delayJitterPercent = delayJitterPercent,
+        downloadJitterBySource = downloadJitterBySource.toMap(),
         autoBackup = autoBackup,
         backupDirectory = backupDirectory,
         backupMaxCount = backupMaxCount,
@@ -550,12 +625,27 @@ object AppSettings {
         searchIndexVersion = searchIndexVersion,
         mangaTranslationMode = mangaTranslationMode,
         mangaTranslationAhead = mangaTranslationAhead,
+        translationLogEnabledProviders = canonicalTranslationLogProviders(
+            translationLogEnabledProviders,
+        ),
+        translationLogMaxEntries = translationLogMaxEntries.coerceIn(
+            MinTranslationLogMaxEntries,
+            MaxTranslationLogMaxEntries,
+        ),
     )
 
     // Startup path: call before any screen reads settings. Values missing
     // from the store keep the current defaults.
     fun applyPersisted(settings: PersistedSettings) {
         appLanguage = settings.appLanguage
+        val customFile = settings.appCustomFontFile?.takeIf { it.isNotBlank() }
+        appFontFamily = settings.appFontFamily.takeIf { it.isNotBlank() } ?: AppFontDefault
+        appCustomFontFile = customFile
+        appCustomFontName = if (customFile == null) {
+            null
+        } else {
+            settings.appCustomFontName?.takeIf { it.isNotBlank() }
+        }
         downloadKeepMangaCache = settings.downloadKeepMangaCache
         downloadPagesAfterView = settings.downloadPagesAfterView
         videoVariantByBook.clear()
@@ -665,6 +755,27 @@ object AppSettings {
         cloudflareBypass = settings.cloudflareBypass
         massAddDelayMs = settings.massAddDelayMs
         downloadDelayMs = settings.downloadDelayMs
+        downloadPageDelayMs = settings.downloadPageDelayMs
+        downloadDelayBySource.clear()
+        settings.downloadDelayBySource.forEach { (sourceId, delayMs) ->
+            if (sourceId.isNotBlank()) {
+                downloadDelayBySource[sourceId] = delayMs.coerceIn(0, MaxPluginDelayMs)
+            }
+        }
+        chapterOpenDelayBySource.clear()
+        settings.chapterOpenDelayBySource.forEach { (sourceId, delayMs) ->
+            val clamped = delayMs.coerceIn(0, MaxPluginDelayMs)
+            if (sourceId.isNotBlank() && clamped > 0) {
+                chapterOpenDelayBySource[sourceId] = clamped
+            }
+        }
+        delayJitterPercent = settings.delayJitterPercent.coerceIn(0, MaxDelayJitterPercent)
+        downloadJitterBySource.clear()
+        settings.downloadJitterBySource.forEach { (sourceId, percent) ->
+            if (sourceId.isNotBlank()) {
+                downloadJitterBySource[sourceId] = percent.coerceIn(0, MaxDelayJitterPercent)
+            }
+        }
         autoBackup = settings.autoBackup
         backupDirectory = settings.backupDirectory
         backupMaxCount = settings.backupMaxCount
@@ -679,6 +790,13 @@ object AppSettings {
         searchIndexVersion = settings.searchIndexVersion
         mangaTranslationMode = settings.mangaTranslationMode
         mangaTranslationAhead = settings.mangaTranslationAhead
+        translationLogEnabledProviders = canonicalTranslationLogProviders(
+            settings.translationLogEnabledProviders,
+        ).toSet()
+        translationLogMaxEntries = settings.translationLogMaxEntries.coerceIn(
+            MinTranslationLogMaxEntries,
+            MaxTranslationLogMaxEntries,
+        )
     }
 }
 

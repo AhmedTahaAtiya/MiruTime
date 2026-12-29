@@ -99,6 +99,21 @@ class TtsPlaybackInfoTest {
     }
 
     @Test
+    fun `open target keeps the book url and chapter index`() {
+        assertEquals(
+            TtsOpenTarget("https://example.test/book", 4),
+            ttsOpenTarget("https://example.test/book", 4),
+        )
+    }
+
+    @Test
+    fun `open target is null without a book url`() {
+        assertNull(ttsOpenTarget(null, 2))
+        assertNull(ttsOpenTarget("", 2))
+        assertNull(ttsOpenTarget("   ", 2))
+    }
+
+    @Test
     fun `progress follows the spoken chunk count`() {
         assertEquals(
             50,

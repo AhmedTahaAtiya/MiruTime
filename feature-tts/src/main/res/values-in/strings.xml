@@ -78,6 +78,8 @@
     <string name="rd_tts_saved_delete_confirm">Hapus</string>
     <string name="rd_tts_saved_detail_fmt">%1$.2f× · nada %2$.2f</string>
     <string name="rd_tts_floating_player">Pemutar melayang</string>
+    <string name="rd_tts_image_signal">Sinyal gambar</string>
+    <string name="rd_tts_image_signal_desc">Putar bunyi singkat dan pelan saat pembacaan mencapai gambar ketika layar mati atau aplikasi di latar belakang.</string>
     <string name="rd_tts_mini_player">Pemutar mini</string>
     <string name="rd_tts_mini_player_desc">Pertahankan pemutar mini di menu pembaca meski TTS dihentikan.</string>
     <string name="rd_tts_floating_open">Buka pemutar TTS melayang</string>

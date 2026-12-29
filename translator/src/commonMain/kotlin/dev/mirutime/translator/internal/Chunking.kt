@@ -284,6 +284,7 @@ internal fun chunkUnits(
     units: List<TranslationUnit>,
     maxChars: Int,
     separator: String,
+    isolate: (TranslationUnit) -> Boolean = { false },
 ): List<TextChunk> {
     require(maxChars > 0)
     val chunks = mutableListOf<TextChunk>()
@@ -300,6 +301,11 @@ internal fun chunkUnits(
     }
 
     for ((index, unit) in units.withIndex()) {
+        if (isolate(unit)) {
+            flush()
+            chunks += TextChunk(listOf(index), unit.text, separator)
+            continue
+        }
         val extra = if (parts.isEmpty()) {
             unit.text.length
         } else {
@@ -347,15 +353,47 @@ internal fun chunkUnitGroups(
     return groups
 }
 
+/**
+ * Parses a chunk response into exactly [expected] non-blank slots without
+ * shifting neighbors across empty internal slots.
+ *
+ * - For single-unit chunks (`expected == 1`), every non-blank line is kept and
+ *   joined with a single `\n` (blank lines between them collapse), while completely
+ *   blank transformed output (e.g. `<p></p>`) is rejected.
+ * - For multi-unit chunks (`expected > 1`), at most ONE trailing empty segment
+ *   from a closing delimiter (`</p>` or trailing `\n`) is dropped; any remaining
+ *   empty slot or count mismatch returns null so the caller bisects.
+ */
+internal fun parseChunkSlots(
+    raw: String,
+    expected: Int,
+    separatorRegex: Regex,
+    transformLine: (String) -> String = { it },
+): Pair<List<String>?, Int> {
+    val parts = raw.split(separatorRegex)
+    if (expected == 1) {
+        val nonBlank = parts.map { transformLine(it).trim() }.filter { it.isNotBlank() }
+        if (nonBlank.isEmpty()) return null to 0
+        return listOf(nonBlank.joinToString("\n")) to 1
+    }
+    val trimmed = if (parts.size > 1 && parts.last().isBlank()) parts.dropLast(1) else parts
+    val slots = trimmed.map { transformLine(it).trim() }
+    val nonBlankCount = slots.count { it.isNotBlank() }
+    if (slots.size != expected || slots.any { it.isBlank() }) {
+        return null to if (slots.size != expected) slots.size else nonBlankCount
+    }
+    return slots to slots.size
+}
+
 internal fun validateChunkLines(
     raw: String,
     chunk: TextChunk,
     provider: ProviderId,
     separatorRegex: Regex,
+    transformLine: (String) -> String = { it },
 ) {
-    val actual = raw.split(separatorRegex).count { it.isNotBlank() }
-    if (chunk.indices.size == 1 && actual >= 1) return
-    if (actual != chunk.indices.size) {
+    val (slots, actual) = parseChunkSlots(raw, chunk.indices.size, separatorRegex, transformLine)
+    if (slots == null) {
         throw TranslationFailure(
             TranslationError.Truncated(provider, chunk.indices.size, actual),
         )
@@ -390,19 +428,16 @@ internal suspend fun applyChunkWithFallback(
             chunk, units, provider, separatorRegex, transformLine, translateChunk,
         ) ?: throw failure
     }
-    val lines = raw.split(separatorRegex).map { transformLine(it).trim() }.filter { it.isNotBlank() }
-    if (lines.size == chunk.indices.size) {
+    val (slots, actual) = parseChunkSlots(raw, chunk.indices.size, separatorRegex, transformLine)
+    if (slots != null) {
         return chunk.indices.mapIndexed { index, unitIndex ->
-            units[unitIndex].id to lines[index]
+            units[unitIndex].id to slots[index]
         }.toMap()
-    }
-    if (chunk.indices.size == 1 && lines.isNotEmpty()) {
-        return mapOf(units[chunk.indices[0]].id to lines.joinToString("\n"))
     }
     return bisectChunk(
         chunk, units, provider, separatorRegex, transformLine, translateChunk,
     ) ?: throw TranslationFailure(
-        TranslationError.Truncated(provider, chunk.indices.size, lines.size),
+        TranslationError.Truncated(provider, chunk.indices.size, actual),
     )
 }
 

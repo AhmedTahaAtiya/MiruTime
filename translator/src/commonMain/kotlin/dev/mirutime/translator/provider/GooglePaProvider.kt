@@ -103,18 +103,16 @@ internal class GooglePaProvider(
     )
 
     override suspend fun translate(request: ProviderRequest): ProviderResult {
-        val plan = splitToBudget(request.units, maxChars, id)
+        val plan = splitToBudget(request.units, (maxChars - PA_WRAPPER_LEN).coerceAtLeast(1), id)
         // Escape HTML after splitting so entities are never torn mid-token and literal
         // `<tag>`, `</p>`, or `&` in source lines cannot corrupt translateHtml block structure.
-        val escapedUnits = plan.units.map { unit ->
-            val escaped = htmlEscape(unit.text)
-            if (escaped === unit.text) unit else unit.copy(text = escaped)
+        // Wrap EVERY unit individually in `<p>...</p>` with an empty chunk separator so
+        // chunkUnits budgets the wrapper chars AND TextChunk.slice() keeps valid balanced
+        // HTML tags during bisection (no orphan `</p>` creating empty `<p></p>` slots).
+        val wrappedUnits = plan.units.map { unit ->
+            unit.copy(text = "<p>${htmlEscape(unit.text)}</p>")
         }
-        // Paragraph blocks, not <br>: this endpoint drops <br> and newlines
-        // (especially for CJK), which used to break the unit count and push the
-        // whole batch into per-unit requests. </p> markers survive one per unit
-        // (verified on 500 CJK titles), so the batch stays one request.
-        val chunks = chunkUnits(escapedUnits, maxChars, PA_PARAGRAPH_JOIN)
+        val chunks = chunkUnits(wrappedUnits, maxChars, PA_PARAGRAPH_JOIN)
         val translate: suspend (TextChunk) -> String = throttledTranslator(concurrency, 400) { chunk ->
             translateChunk(chunk, request)
         }
@@ -127,7 +125,7 @@ internal class GooglePaProvider(
                     putAll(
                         applyChunkWithFallback(
                             chunk = chunk,
-                            units = escapedUnits,
+                            units = wrappedUnits,
                             provider = id,
                             separatorRegex = PA_PARAGRAPH_END,
                             transformLine = ::stripParagraphMarkup,
@@ -140,7 +138,7 @@ internal class GooglePaProvider(
             val results = boundedMap(chunks, concurrency) { chunk ->
                 applyChunkWithFallback(
                     chunk = chunk,
-                    units = escapedUnits,
+                    units = wrappedUnits,
                     provider = id,
                     separatorRegex = PA_PARAGRAPH_END,
                     transformLine = ::stripParagraphMarkup,
@@ -172,7 +170,7 @@ internal class GooglePaProvider(
         },
         parse = { response ->
             val raw = parseHtml(response.bodyAsText())
-            validateChunkLines(raw, chunk, id, PA_PARAGRAPH_END)
+            validateChunkLines(raw, chunk, id, PA_PARAGRAPH_END, ::stripParagraphMarkup)
             raw
         },
         // The caller bisects a mismatched chunk, so a retry here would only
@@ -208,6 +206,7 @@ internal class GooglePaProvider(
 
     private companion object {
         const val MAX_CHARS = 8_000
-        const val PA_PARAGRAPH_JOIN = "</p><p>"
+        const val PA_PARAGRAPH_JOIN = ""
+        const val PA_WRAPPER_LEN = 7 // "<p></p>".length
     }
 }

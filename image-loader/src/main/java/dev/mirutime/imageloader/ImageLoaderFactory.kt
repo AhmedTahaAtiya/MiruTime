@@ -2,8 +2,11 @@ package dev.mirutime.imageloader
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.os.Build
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
+import coil3.gif.AnimatedImageDecoder
+import coil3.gif.GifDecoder
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.CacheStrategy
@@ -35,6 +38,13 @@ fun buildImageLoader(
         .allowHardware(ImageCacheConfig.HARDWARE_BITMAPS)
         .allowRgb565(ImageCacheConfig.RGB565)
         .components {
+            // R8 strips the ServiceLoader discovery target, so register the
+            // animated decoders explicitly. Below API 28 only GIF is supported.
+            if (Build.VERSION.SDK_INT >= 28) {
+                add(AnimatedImageDecoder.Factory())
+            } else {
+                add(GifDecoder.Factory())
+            }
             if (localImage != null) {
                 add(LocalImageFetcher.Factory(localImage))
             }

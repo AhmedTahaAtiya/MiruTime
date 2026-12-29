@@ -19,6 +19,7 @@ import dev.mirutime.app.features.reader.data.RoomReadingPositionRepository
 import dev.mirutime.app.features.reader.data.ReaderRepository
 import dev.mirutime.app.features.reader.data.TranslationOnlyDocuments
 import dev.mirutime.app.features.reader.domain.ReadingSessionTracker
+import dev.mirutime.core.log.MiruLog
 import dev.mirutime.core.network.cf.CfGate
 import dev.mirutime.feature.reader.ReaderConfigStore
 import dev.mirutime.feature.reader.api.ReaderAssetPort
@@ -35,7 +36,10 @@ import dev.mirutime.feature.reader.ui.ReaderFontCatalog
 import dev.mirutime.app.features.translation.data.ChapterTranslationPlanner
 import dev.mirutime.app.features.translation.data.GlossaryTranslationCoordinator
 import dev.mirutime.app.features.translation.data.MetadataTranslationController
+import dev.mirutime.app.features.translation.data.TranslationLogTitleResolver
+import dev.mirutime.app.features.translation.data.TranslationLogStore
 import dev.mirutime.app.features.manga.MangaArtifacts
+import dev.mirutime.app.features.manga.MangaChapterContext
 import dev.mirutime.app.features.reader.document.mangaPages
 import dev.mirutime.app.features.manga.MangaFeature
 import dev.mirutime.app.features.manga.MangaPromptPlanner
@@ -60,14 +64,17 @@ import dev.mirutime.feature.tts.AndroidTtsVoicePreviewer
 import dev.mirutime.feature.tts.PrefsTtsSessionStore
 import dev.mirutime.feature.tts.PrefsTtsSettingsStore
 import dev.mirutime.feature.tts.TtsController
+import dev.mirutime.feature.tts.TtsImageSignalPlayer
 import dev.mirutime.feature.tts.TtsSessionStore
 import dev.mirutime.feature.tts.service.TtsPlaybackService
 import dev.mirutime.feature.tts.service.TtsServiceHost
 import io.ktor.client.engine.HttpClientEngine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // The caller passes the real plugin-backed provider so the reader serves real
 // chapter text; tests pass a fake explicitly.
@@ -89,6 +96,9 @@ class ReaderGraph(
     private val glossaryRepository: GlossaryRepository? = null,
     glossaryAutomatonCache: GlossaryAutomatonCache = GlossaryAutomatonCache(),
     translationEventListener: dev.mirutime.translator.TranslationEventListener? = null,
+    // Metadata title lane for FULL-mode diagnostics; optional in tests.
+    logTitleResolver: TranslationLogTitleResolver? = null,
+    logEnricher: ((TranslationLogStore.MetadataLogEnrichment) -> Unit)? = null,
 ) : ReaderUiGraph {
     private val appContext = context.applicationContext
     // Data work (parsing, disk, translation) and UI/TTS work have different
@@ -144,11 +154,22 @@ class ReaderGraph(
                 null
             }
         },
+        logTitlesFor = { bookUrl, chapterIndex ->
+            resolvedLogTitleResolver.resolve(bookUrl, chapterIndex)
+        },
     )
     override val positions: ReadingPositionRepository = libraryRepository?.let(::RoomReadingPositionRepository)
         ?: PrefsReadingPositionRepository(context.applicationContext)
     val configStore = PrefsReaderConfigStore(context.applicationContext)
     override val config: ReaderConfigStore = configStore
+
+    init {
+        // Preload the saved custom reader font off the main thread before the
+        // reader resolves it synchronously.
+        dataScope.launch {
+            ReaderFontCatalog.preloadCustomFont(config.config.value.style.customFontPath)
+        }
+    }
     private fun newSessionTracker(kind: String): ReadingSessionTracker? =
         libraryRepository?.let { repo ->
             ReadingSessionTracker(
@@ -165,6 +186,14 @@ class ReaderGraph(
 
     private val baseTranslationEngine: TranslationEngine =
         ManagerTranslationEngine { translationGraph.manager }
+    private val resolvedLogTitleResolver: TranslationLogTitleResolver =
+        logTitleResolver ?: TranslationLogTitleResolver(
+            library = libraryRepository,
+            metadataStore = libraryRepository?.let(::RoomMetadataTranslationStore),
+            metadataState = { metadataTranslations.state.value },
+        )
+    val logTitleResolver: TranslationLogTitleResolver
+        get() = resolvedLogTitleResolver
     val translationEngine: TranslationEngine =
         if (libraryRepository != null && glossaryRepository != null) {
             GlossaryTranslationCoordinator(
@@ -191,6 +220,7 @@ class ReaderGraph(
         engine = baseTranslationEngine,
         scope = dataScope,
         store = libraryRepository?.let(::RoomMetadataTranslationStore),
+        logEnricher = logEnricher,
     )
     internal val appGlossary: AppReaderGlossaryPort? = glossaryRepository?.let { repo ->
         AppReaderGlossaryPort(
@@ -239,12 +269,14 @@ class ReaderGraph(
     override val assets: ReaderAssetPort = AppReaderAssetPort(appContext)
     override val ttsSessions: TtsSessionStore = PrefsTtsSessionStore(appContext)
     private val ttsSettings = PrefsTtsSettingsStore(appContext)
+    private val ttsImageSignal = TtsImageSignalPlayer(appContext)
     override val tts = TtsController(
         engine = AndroidTtsEngine(appContext),
         scope = mainScope,
         sessions = ttsSessions,
         settingsStore = ttsSettings,
         voicePreviewer = AndroidTtsVoicePreviewer(appContext),
+        onImageReached = ttsImageSignal::onImageReached,
     )
     override val ttsCoordinator = TtsChapterCoordinator(
         tts = tts,
@@ -252,13 +284,14 @@ class ReaderGraph(
         translation = translation,
         settings = settings,
         scope = mainScope,
-        startPlayback = { bookTitle, chapterTitle, coverUrl, chapterIndex, chapterCount ->
+        startPlayback = { bookTitle, chapterTitle, coverUrl, chapterIndex, chapterCount, bookUrl ->
             startTtsPlayback(
                 bookTitle = bookTitle,
                 chapterTitle = chapterTitle,
                 coverUrl = coverUrl,
                 chapterNumber = chapterIndex,
                 chapterCount = chapterCount,
+                bookUrl = bookUrl,
             )
         },
         stopPlayback = { stopTtsPlayback() },
@@ -358,6 +391,29 @@ class ReaderGraph(
             },
             targetFor = ::mangaTranslationTarget,
             manager = { translationGraph.manager },
+            contextFor = { bookUrl, chapterIndex ->
+                try {
+                    withContext(Dispatchers.IO) {
+                        val titles = resolvedLogTitleResolver.resolve(bookUrl, chapterIndex)
+                        if (titles.bookTitle == null && titles.chapterTitle == null) {
+                            null
+                        } else {
+                            MangaChapterContext(
+                                bookTitle = titles.bookTitle,
+                                chapterTitle = titles.chapterTitle,
+                            )
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    MiruLog.w(
+                        "manga",
+                        "event=manga-context-failed error=${error::class.simpleName ?: "error"}",
+                    )
+                    null
+                }
+            },
         )
     }
 
@@ -540,6 +596,7 @@ class ReaderGraph(
         coverUrl: String?,
         chapterNumber: Int,
         chapterCount: Int,
+        bookUrl: String,
     ) {
         // The service resolves the same app-scoped controller from the host;
         // after process death the host stays empty and the service stops.
@@ -551,6 +608,7 @@ class ReaderGraph(
             coverUrl,
             chapterNumber,
             chapterCount,
+            bookUrl,
         )
     }
 

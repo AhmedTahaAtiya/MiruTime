@@ -1,5 +1,6 @@
 package dev.mirutime.feature.reader.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -13,13 +14,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.rememberSelectionState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +33,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -142,19 +147,50 @@ internal fun ReaderPaged(
             .padding(contentPadding),
     ) {
         if (document == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                if (status is ChapterLoadStatus.Failed) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(doubleTapMenu, chromeVisible) {
+                        var lastTap: ReaderTap? = null
+                        awaitEachGesture {
+                            val tap = awaitReaderTap(lastTap) { _, isDouble ->
+                                // Same rule as a loaded page: with the menu open any
+                                // tap closes it, even in two-tap mode.
+                                if (chromeVisible ||
+                                    menuTapToggles(isDouble = isDouble, doubleTapMenu = doubleTapMenu)
+                                ) {
+                                    onToggleChrome()
+                                }
+                            }
+                            lastTap = if (tap?.isDouble == true) null else tap
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                // Scrollable + min-height viewport so a long failure stays reachable
+                // at 200% font scale while short states remain centered.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = maxHeight)
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 16.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (status is ChapterLoadStatus.Failed) {
                         status.title?.takeIf { it.isNotBlank() }?.let { failureTitle ->
                             Text(
                                 text = failureTitle,
                                 color = textColor,
                                 style = MaterialTheme.typography.titleSmall,
+                                textAlign = TextAlign.Center,
                             )
                         }
                         Text(
                             text = stringResource(R.string.rd_chapter_error),
                             color = textColor,
+                            textAlign = TextAlign.Center,
                         )
                         status.message.takeIf { it.isNotBlank() }?.let { detail ->
                             Text(
@@ -182,16 +218,16 @@ internal fun ReaderPaged(
                         TextButton(onClick = { onRetry(chapterIndex) }) {
                             Text(stringResource(R.string.rd_retry), color = textColor)
                         }
+                    } else {
+                        CircularProgressIndicator(color = textColor)
                     }
-                } else {
-                    CircularProgressIndicator(color = textColor)
                 }
             }
         } else {
             // Pagination failure is a layout fact, not a reading-mode change:
             // retry re-measures locally and the Paged mode stays selected.
             var paginationRetry by remember(document.chapterUrl, document.revision) {
-                mutableStateOf(0)
+                mutableIntStateOf(0)
             }
             val imageRetryPolicy = remember(document.chapterUrl) {
                 InlineImageRetryPolicy()
@@ -578,6 +614,58 @@ private fun ReaderPageContent(
     val paragraphStyle = style.toTextStyle()
     val headingStyle = style.headingTextStyle()
     val selectionLabels = rememberSelectionMenuLabels()
+    val selectionContextResolver: (String) -> SelectionGlossaryContext = remember(
+        page,
+        blocks,
+        translations,
+        renderedBlocks,
+        translationFirst,
+    ) {
+        { selected ->
+            val singleLine = !selected.contains('\n')
+            val matched = page.lines.firstOrNull { line ->
+                if (line.isChapterHeader) return@firstOrNull false
+                val block = blocks[line.blockId] ?: return@firstOrNull false
+                val translated = pagedTranslatedText(line.blockId, translations, renderedBlocks)
+                if (singleLine) {
+                    val (originalPart, translatedPart) = pagedLineSelectionTexts(
+                        line,
+                        block.original,
+                        translated,
+                    )
+                    containsSelection(originalPart, selected) ||
+                        containsSelection(translatedPart.orEmpty(), selected)
+                } else {
+                    containsSelection(block.original, selected) ||
+                        containsSelection(translated.orEmpty(), selected)
+                }
+            }
+            if (matched == null) {
+                SelectionGlossaryContext()
+            } else {
+                val block = blocks.getValue(matched.blockId)
+                val translated = pagedTranslatedText(matched.blockId, translations, renderedBlocks)
+                val (originalSide, translatedSide) = if (singleLine) {
+                    pagedLineSelectionTexts(matched, block.original, translated)
+                } else {
+                    block.original to translated
+                }
+                // shortcut: SelectionState exposes only text, not the selected
+                // selectable, so a repeated surface on the page (or in both
+                // parallel copies) resolves to the first matching line/order.
+                SelectionGlossaryContext(
+                    originalBlockText = block.original,
+                    isTranslated = selectionIsTranslated(
+                        original = originalSide,
+                        translated = translatedSide,
+                        parallel = matched.alt != null,
+                        translationFirst = translationFirst,
+                        selected = selected,
+                    ),
+                )
+            }
+        }
+    }
     val activeParagraph = remember(page, blocks, translations, renderedBlocks, ttsHighlight, style.splitSentences) {
         pagedActiveParagraph(page, blocks, translations, ttsHighlight, style.splitSentences, renderedBlocks)
     }
@@ -585,6 +673,7 @@ private fun ReaderPageContent(
         style = style,
         selectionActions = selectionActions,
         selectionLabels = selectionLabels,
+        selectionContextResolver = selectionContextResolver,
     ) {
         Column(
             Modifier
@@ -1013,6 +1102,39 @@ internal fun TextLayoutResult.visualLines(): List<PagedVisualLine> =
         )
     }
 
+private fun pagedTranslatedText(
+    blockId: BlockId,
+    translations: Map<BlockId, String>,
+    renderedBlocks: Map<BlockId, ReaderGlossaryBlock>,
+): String? =
+    (renderedBlocks[blockId]?.renderedText?.takeIf { it.isNotBlank() }
+        ?: translations[blockId])?.takeIf { it.isNotBlank() }
+
+/** The text actually painted for one paged line: original and/or translation. */
+internal fun pagedLineSelectionTexts(
+    line: PageLine,
+    original: String,
+    translated: String?,
+): Pair<String, String?> {
+    val alt = line.alt
+    if (alt == null) {
+        return if (translated != null) {
+            "" to slice(translated, line.start, line.end)
+        } else {
+            slice(original, line.start, line.end) to null
+        }
+    }
+    val hasPrimary = alt.end > alt.start
+    val showOriginal = !hasPrimary || alt.heightPx > 0f
+    val originalPart = if (showOriginal) slice(original, line.start, line.end) else ""
+    val translatedPart = if (translated != null && hasPrimary) {
+        slice(translated, alt.start, alt.end)
+    } else {
+        ""
+    }
+    return originalPart to translatedPart
+}
+
 /**
  * One selectable paged line with its own SelectionState. A SelectionState must
  * never be shared between containers, and each line is its own container so
@@ -1023,6 +1145,7 @@ private fun PagedSelection(
     style: ReaderStyle,
     selectionActions: SelectionActions?,
     selectionLabels: SelectionMenuLabels,
+    selectionContextResolver: (String) -> SelectionGlossaryContext = { SelectionGlossaryContext() },
     content: @Composable () -> Unit,
 ) {
     if (!style.selectableText) {
@@ -1030,11 +1153,15 @@ private fun PagedSelection(
         return
     }
     val state = rememberSelectionState()
+    BackHandler(
+        enabled = LocalReaderSelectionBackEnabled.current && state.selectedTexts.isNotEmpty(),
+    ) { state.clear() }
     val modifier = if (selectionActions != null) {
         Modifier.selectionActionsMenu(
             state = state,
             labels = selectionLabels,
             actions = selectionActions,
+            selectionContextResolver = selectionContextResolver,
         )
     } else {
         Modifier
@@ -1245,8 +1372,8 @@ internal fun resolvePagedTapAction(
             val height = size.height.toFloat()
             when {
                 position.y < height * 0.25f -> PagedTapAction.Prev
-                position.y < height * 0.50f -> PagedTapAction.Menu
-                else -> PagedTapAction.Next
+                position.y > height * 0.75f -> PagedTapAction.Next
+                else -> PagedTapAction.Menu
             }
         }
         PagedTapLayout.OneHanded -> {

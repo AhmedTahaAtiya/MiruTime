@@ -39,11 +39,14 @@ import dev.mirutime.app.features.library.data.CoverBytes
 import dev.mirutime.feature.reader.api.MIRU_BYPASS_LOCAL_IMAGE_HEADER
 import dev.mirutime.imageloader.LocalImageFile
 import dev.mirutime.app.features.downloads.data.DownloadEngine
+import dev.mirutime.app.features.downloads.data.DownloadGate
 import dev.mirutime.app.features.downloads.data.DownloadNotifier
 import dev.mirutime.app.features.downloads.data.DownloadNotifications
 import dev.mirutime.app.features.downloads.data.LocalDownloadFileStore
 import dev.mirutime.app.features.downloads.data.RoomDownloadStore
 import dev.mirutime.app.features.downloads.data.WorkManagerDownloadScheduler
+import dev.mirutime.app.features.downloads.data.effectiveDelayMs
+import dev.mirutime.app.features.downloads.data.jitteredDelayMs
 import dev.mirutime.app.features.finder.data.AndroidSafResolver
 import dev.mirutime.app.features.finder.data.CatalogSessionRegistry
 import dev.mirutime.app.features.finder.data.isLocalFileBook
@@ -89,6 +92,7 @@ import dev.mirutime.app.features.translation.data.RoomTranslationCache
 import dev.mirutime.app.features.translation.data.RoomTranslationQueueStore
 import dev.mirutime.app.features.translation.data.WorkManagerTranslationScheduler
 import dev.mirutime.app.features.translation.data.TranslationLogStore
+import dev.mirutime.translator.ProviderId
 import dev.mirutime.app.features.translation.data.applyNovelPromptMode
 import dev.mirutime.app.features.translation.data.composePrompt
 import dev.mirutime.app.features.translation.data.pluginIdOf
@@ -185,7 +189,7 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
         DownloadTranslationQueue(translationQueueStore)
     }
     internal val translationScheduler by lazy { WorkManagerTranslationScheduler(this) }
-    private val downloadScheduler by lazy { WorkManagerDownloadScheduler(this) }
+    internal val downloadScheduler by lazy { WorkManagerDownloadScheduler(this) }
     val downloadTranslationRunner: DownloadTranslationRunner by lazy {
         DownloadTranslationRunner(
             store = translationQueueStore,
@@ -199,6 +203,10 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             files = downloadFiles,
             chapterTimeoutProvider = {
                 maxOf(DefaultChapterTimeout, AppSettings.timeoutSeconds.seconds)
+            },
+            chapterDelayMs = downloadDelayMs,
+            logTitlesFor = { bookUrl, chapterIndex ->
+                readerGraph.logTitleResolver.resolve(bookUrl, chapterIndex)
             },
         )
     }
@@ -257,6 +265,10 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             prefetchImage = { url ->
                 val loader = SingletonImageLoader.get(this@MiruApp)
                 loader.enqueue(coil3.request.ImageRequest.Builder(this@MiruApp).data(url).build())
+            },
+            // Chapter open delay is exact: no jitter is applied to it.
+            chapterOpenDelayMs = { sourceId ->
+                AppSettings.chapterOpenDelayMs(sourceId).toLong()
             },
         )
     }
@@ -390,7 +402,13 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
     }
     val translationLogStore: TranslationLogStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         val safeFilesDir = File(applicationInfo.dataDir, "files")
-        TranslationLogStore(File(safeFilesDir, TranslationLogStore.FILE_NAME))
+        TranslationLogStore(
+            file = File(safeFilesDir, TranslationLogStore.FILE_NAME),
+            enabledProviders = AppSettings.translationLogEnabledProviders
+                .mapNotNull { ProviderId.from(it) }
+                .toSet(),
+            maxEntries = AppSettings.translationLogMaxEntries,
+        )
     }
     val readerGraph: ReaderGraph by lazy {
         ReaderGraph(
@@ -411,8 +429,40 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             glossaryRepository,
             glossaryAutomatonCache,
             translationLogStore.listener,
+            logEnricher = translationLogStore::enrichMetadata,
         )
     }
+    // Global delay for the download-translation runner, read per request so a
+    // settings change applies to an already-running queue. The download engine
+    // uses the per-plugin downloadChapterDelayMs below instead.
+    private val downloadDelayMs: () -> Long =
+        {
+            effectiveDelayMs(
+                overrideMs = null,
+                globalMs = AppSettings.downloadDelayMs,
+                jitterPercent = AppSettings.delayJitterPercent,
+            )
+        }
+    // Download engine only: a per-plugin override replaces the global base,
+    // while translation downloads keep the global delay above.
+    private val downloadChapterDelayMs: (String) -> Long = { sourceId ->
+        effectiveDelayMs(
+            overrideMs = AppSettings.downloadDelayOverrideMs(sourceId),
+            globalMs = AppSettings.downloadDelayMs,
+            jitterPercent = AppSettings.downloadJitterPercentFor(sourceId),
+        )
+    }
+    private val downloadPageDelayMs: () -> Long =
+        {
+            jitteredDelayMs(
+                AppSettings.downloadPageDelayMs.toLong(),
+                jitterPercent = AppSettings.delayJitterPercent,
+            )
+        }
+
+    /** One book downloads at a time; other workers wait without FGS/wake lock. */
+    internal val downloadGate = DownloadGate()
+
     val downloadEngine: DownloadEngine by lazy {
         DownloadEngine(
             store = RoomDownloadStore(libraryRepository),
@@ -447,7 +497,8 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
                     DownloadNotifications.clearStatus(this@MiruApp, bookId)
                 }
             },
-            chapterDelayMs = { AppSettings.downloadDelayMs.toLong() },
+            chapterDelayMs = downloadChapterDelayMs,
+            pageDelayMs = downloadPageDelayMs,
             mangaTranslate = { bookUrl, chapterIndex, chapterUrl ->
                 dev.mirutime.app.features.manga.MangaFeature.translateChapter(
                     this@MiruApp,
@@ -874,6 +925,18 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
         val initialSettings = restoredSettings ?: settingsStore.load()
         AppSettings.applyPersisted(initialSettings)
         startSettingsPersistence()
+        appScope.launch {
+            snapshotFlow {
+                AppSettings.translationLogEnabledProviders to AppSettings.translationLogMaxEntries
+            }.collect { (providers, maxEntries) ->
+                translationLogStore.updateLoggingSettings(
+                    enabledProviders = providers
+                        .mapNotNull { ProviderId.from(it) }
+                        .toSet(),
+                    maxEntries = maxEntries,
+                )
+            }
+        }
         registerNetworkRetry()
         appScope.launch {
             // Manga availability and disk-backed UI snapshots must never touch the UI thread.

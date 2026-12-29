@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,27 +46,37 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.mirutime.app.MiruApp
 import dev.mirutime.app.R
+import dev.mirutime.app.features.settings.data.AppSettings
 import dev.mirutime.app.features.translation.data.TranslationLogEntry
+import dev.mirutime.app.features.translation.data.TranslationLogStore
 import dev.mirutime.app.features.translation.data.TranslationLogUiState
+import dev.mirutime.translator.ProviderId
 import dev.mirutime.translator.TranslationLogOutcome
 import dev.mirutime.translator.TranslationOperationKind
+import dev.mirutime.translator.sanitizeLogGenres
+import dev.mirutime.translator.sanitizeLogTitle
+import dev.mirutime.translator.sanitizeLogTitles
 import dev.mirutime.uikit.AppBottomSheet
 import dev.mirutime.uikit.ChipOption
 import dev.mirutime.uikit.ChipRow
 import dev.mirutime.uikit.LocalMiruExtraColors
 import dev.mirutime.uikit.MiruCard
 import dev.mirutime.uikit.MiruCompactButton
+import dev.mirutime.uikit.MiruIconButton
 import dev.mirutime.uikit.MiruRadius
+import dev.mirutime.uikit.MiruRowDivider
 import dev.mirutime.uikit.MiruSearchBar
 import dev.mirutime.uikit.MiruSearchDebounceMillis
 import dev.mirutime.uikit.MiruSectionCard
 import dev.mirutime.uikit.MiruSize
 import dev.mirutime.uikit.MiruSpace
 import dev.mirutime.uikit.SettingsPage
+import dev.mirutime.uikit.SettingsSwitchRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private enum class LogFilter {
@@ -78,7 +89,26 @@ private enum class LogFilter {
 
 private sealed interface LogsSheet {
     data class EntryDetails(val requestId: String, val fallback: TranslationLogEntry) : LogsSheet
+    data object Settings : LogsSheet
     data object ConfirmClear : LogsSheet
+}
+
+private fun applyLogSettings(
+    store: TranslationLogStore,
+    enabledProviders: Set<ProviderId>,
+    maxEntries: Int = AppSettings.translationLogMaxEntries,
+) {
+    val canonical = ProviderId.entries
+        .filter { it in enabledProviders }
+        .map { it.name }
+        .toSet()
+    val limit = maxEntries.coerceIn(TranslationLogStore.MIN_ENTRIES, TranslationLogStore.MAX_LIMIT)
+    AppSettings.translationLogEnabledProviders = canonical
+    AppSettings.translationLogMaxEntries = limit
+    store.updateLoggingSettings(
+        enabledProviders = ProviderId.entries.filter { it.name in canonical }.toSet(),
+        maxEntries = limit,
+    )
 }
 
 @Composable
@@ -91,13 +121,18 @@ fun TranslationLogsScreen(contentPadding: PaddingValues) {
     val clipboard = LocalClipboard.current
     val extra = LocalMiruExtraColors.current
     val locale = uiLocale()
-    val timeFormat = remember(locale) { SimpleDateFormat("HH:mm:ss", locale) }
 
     var pausedSnapshot by remember { mutableStateOf<List<TranslationLogEntry>?>(null) }
     var filter by remember { mutableStateOf(LogFilter.ALL) }
     var rawQuery by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var activeSheet by remember { mutableStateOf<LogsSheet?>(null) }
+    val enabledProviderNames = AppSettings.translationLogEnabledProviders
+    val enabledProviders = ProviderId.entries
+        .filter { it.name in enabledProviderNames }
+        .toSet()
+    val loggingDisabled = enabledProviders.isEmpty()
+    val maxEntries = AppSettings.translationLogMaxEntries
 
     LaunchedEffect(rawQuery) {
         if (rawQuery.isBlank()) {
@@ -115,7 +150,7 @@ fun TranslationLogsScreen(contentPadding: PaddingValues) {
         is TranslationLogUiState.Ready -> state.entries
         is TranslationLogUiState.Error -> state.liveEntries
     }
-    val entries = pausedSnapshot ?: liveEntries
+    val entries = (pausedSnapshot ?: liveEntries).take(maxEntries)
     val filtered = remember(entries, filter, query) {
         entries.filter { entry ->
             val matchesFilter = when (filter) {
@@ -126,29 +161,74 @@ fun TranslationLogsScreen(contentPadding: PaddingValues) {
                     entry.outcome == TranslationLogOutcome.CANCELLED.name
                 LogFilter.TIMEOUT -> entry.outcome == TranslationLogOutcome.TIMEOUT.name
             }
-            val matchesQuery = query.isBlank() || listOfNotNull(
-                entry.provider,
-                entry.model,
-                entry.kind,
-                entry.keyLabel,
-                entry.host,
-                entry.error,
-                entry.outcome,
-                entry.sessionId,
-            ).any { it.contains(query, ignoreCase = true) }
+            val matchesQuery = query.isBlank() || buildList {
+                add(entry.provider)
+                entry.model?.let(::add)
+                add(entry.kind)
+                entry.keyLabel?.let(::add)
+                entry.host?.let(::add)
+                entry.error?.let(::add)
+                add(entry.outcome)
+                add(entry.sessionId)
+                entry.bookTitle?.let(::add)
+                addAll(entry.bookTitles)
+                entry.chapterTitle?.let(::add)
+                entry.chapterIndex?.let { add(it.toString()) }
+                entry.pageIndex?.let {
+                    add(it.toString())
+                    add((it + 1).toString())
+                }
+                entry.pageIndexes.forEach {
+                    add(it.toString())
+                    add((it + 1).toString())
+                }
+                entry.translatedBookTitle?.let(::add)
+                addAll(entry.translatedBookTitles)
+                entry.translatedStatus?.let(::add)
+                addAll(entry.translatedGenres)
+                addAll(entry.translatedChapterSamples)
+                entry.translatedChapterCount?.let { add(it.toString()) }
+            }.any { it.contains(query, ignoreCase = true) }
             matchesFilter && matchesQuery
         }
     }
 
     SettingsPage(contentPadding) {
+        if (loggingDisabled) {
+            item(key = "logging_disabled") {
+                MiruSectionCard(
+                    title = stringResource(R.string.st_tr_logs_disabled_title),
+                    description = stringResource(R.string.st_tr_logs_disabled_desc),
+                    contentPadding = PaddingValues(horizontal = MiruSpace.L, vertical = MiruSpace.M),
+                ) {
+                    MiruCompactButton(
+                        label = stringResource(R.string.st_tr_logs_open_settings),
+                        icon = Icons.Filled.Settings,
+                        onClick = { activeSheet = LogsSheet.Settings },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
         item(key = "controls") {
             Column(verticalArrangement = Arrangement.spacedBy(MiruSpace.S)) {
-                MiruSearchBar(
-                    value = rawQuery,
-                    onValueChange = { rawQuery = it },
-                    placeholder = stringResource(R.string.st_tr_logs_search_hint),
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(MiruSpace.S),
+                ) {
+                    MiruSearchBar(
+                        value = rawQuery,
+                        onValueChange = { rawQuery = it },
+                        placeholder = stringResource(R.string.st_tr_logs_search_hint),
+                        modifier = Modifier.weight(1f),
+                    )
+                    MiruIconButton(
+                        icon = Icons.Filled.Settings,
+                        contentDescription = stringResource(R.string.st_tr_logs_settings),
+                        onClick = { activeSheet = LogsSheet.Settings },
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -238,10 +318,18 @@ fun TranslationLogsScreen(contentPadding: PaddingValues) {
                     item(key = "empty") {
                         MiruSectionCard(
                             title = stringResource(
-                                if (hasEntries) R.string.st_tr_logs_no_matches_title else R.string.st_tr_logs_empty_title,
+                                when {
+                                    hasEntries -> R.string.st_tr_logs_no_matches_title
+                                    loggingDisabled -> R.string.st_tr_logs_disabled_empty_title
+                                    else -> R.string.st_tr_logs_empty_title
+                                },
                             ),
                             description = stringResource(
-                                if (hasEntries) R.string.st_tr_logs_no_matches_desc else R.string.st_tr_logs_empty_desc,
+                                when {
+                                    hasEntries -> R.string.st_tr_logs_no_matches_desc
+                                    loggingDisabled -> R.string.st_tr_logs_disabled_empty_desc
+                                    else -> R.string.st_tr_logs_empty_desc
+                                },
                             ),
                             contentPadding = PaddingValues(horizontal = MiruSpace.L, vertical = MiruSpace.M),
                         ) {}
@@ -254,7 +342,6 @@ fun TranslationLogsScreen(contentPadding: PaddingValues) {
                         ) {
                             LogEntryRow(
                                 entry = entry,
-                                timeFormat = timeFormat,
                                 locale = locale,
                                 onClick = {
                                     activeSheet = LogsSheet.EntryDetails(entry.requestId, entry)
@@ -275,8 +362,8 @@ fun TranslationLogsScreen(contentPadding: PaddingValues) {
             val report = remember(entry) { formatSanitizedLogReport(entry) }
             val providerName = providerLabel(entry.provider)
             val kindName = operationKindLabel(entry.kind)
-            val timeText = remember(entry.timestampMs, timeFormat) {
-                timeFormat.format(Date(entry.timestampMs))
+            val timeText = remember(entry.timestampMs, locale) {
+                formatLogTimestamp(entry.timestampMs, locale)
             }
             AppBottomSheet(
                 title = "$providerName${entry.model?.let { " · $it" }.orEmpty()}",
@@ -294,6 +381,69 @@ fun TranslationLogsScreen(contentPadding: PaddingValues) {
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(MiruSpace.S)) {
                     DetailLine(stringResource(R.string.st_tr_logs_status), outcomeLabel(entry.outcome))
+                    entry.bookTitle?.takeIf { it.isNotBlank() }?.let {
+                        DetailLine(stringResource(R.string.st_tr_logs_book), it)
+                    }
+                    if (entry.bookTitles.isNotEmpty()) {
+                        DetailLine(
+                            stringResource(R.string.st_tr_logs_books),
+                            buildString {
+                                append(entry.bookTitles.joinToString(", "))
+                                entry.bookCount?.takeIf { it > entry.bookTitles.size }?.let {
+                                    append(" +${it - entry.bookTitles.size}")
+                                }
+                            },
+                        )
+                    }
+                    entry.chapterTitle?.takeIf { it.isNotBlank() }?.let {
+                        DetailLine(stringResource(R.string.st_tr_logs_chapter), it)
+                    }
+                    entry.chapterIndex?.let {
+                        DetailLine(stringResource(R.string.st_tr_logs_chapter_number), it.toString())
+                    }
+                    entry.pageIndex?.let {
+                        DetailLine(stringResource(R.string.st_tr_logs_page), (it + 1).toString())
+                    }
+                    entry.pageIndexes.takeIf { it.isNotEmpty() }?.let { pages ->
+                        DetailLine(
+                            stringResource(R.string.st_tr_logs_pages),
+                            pages.joinToString(", ") { (it + 1).toString() },
+                        )
+                    }
+                    entry.translatedBookTitle?.takeIf { it.isNotBlank() }?.let {
+                        DetailLine(stringResource(R.string.st_tr_logs_translated_book), it)
+                    }
+                    entry.translatedBookTitles.takeIf { it.isNotEmpty() }?.let { titles ->
+                        DetailLine(
+                            stringResource(R.string.st_tr_logs_translated_books),
+                            buildString {
+                                append(titles.joinToString(", "))
+                                entry.bookCount?.takeIf { it > titles.size }?.let {
+                                    append(" +${it - titles.size}")
+                                }
+                            },
+                        )
+                    }
+                    entry.translatedStatus?.takeIf { it.isNotBlank() }?.let {
+                        DetailLine(stringResource(R.string.st_tr_logs_translated_status), it)
+                    }
+                    entry.translatedGenres.takeIf { it.isNotEmpty() }?.let { genres ->
+                        DetailLine(
+                            stringResource(R.string.st_tr_logs_translated_genres),
+                            genres.joinToString(", "),
+                        )
+                    }
+                    entry.translatedChapterSamples.takeIf { it.isNotEmpty() }?.let { chapters ->
+                        DetailLine(
+                            stringResource(R.string.st_tr_logs_translated_chapters),
+                            buildString {
+                                append(chapters.joinToString("; "))
+                                entry.translatedChapterCount?.takeIf { it > chapters.size }?.let {
+                                    append(" +${it - chapters.size}")
+                                }
+                            },
+                        )
+                    }
                     entry.httpStatus?.let { DetailLine("HTTP", it.toString()) }
                     entry.host?.let { DetailLine(stringResource(R.string.st_tr_logs_host), it) }
                     entry.keyLabel?.let { DetailLine(stringResource(R.string.st_tr_logs_key), it) }
@@ -364,6 +514,96 @@ fun TranslationLogsScreen(contentPadding: PaddingValues) {
             }
         }
 
+        LogsSheet.Settings -> {
+            val allEnabled = enabledProviders.size == ProviderId.entries.size
+            val noneEnabled = enabledProviders.isEmpty()
+            AppBottomSheet(
+                title = stringResource(R.string.st_tr_logs_settings),
+                description = stringResource(R.string.st_tr_logs_settings_desc),
+                onClose = { activeSheet = null },
+                closeLabel = stringResource(R.string.st_cancel),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(MiruSpace.S)) {
+                    Text(
+                        text = stringResource(R.string.st_tr_logs_limit),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.st_tr_logs_limit_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = extra.muted,
+                    )
+                    ChipRow(
+                        options = TranslationLogStore.MAX_ENTRY_OPTIONS.map { option ->
+                            ChipOption(option.toString(), option.toString())
+                        },
+                        selectedIds = setOf(maxEntries.toString()),
+                        onToggle = { id ->
+                            val limit = id.toIntOrNull() ?: return@ChipRow
+                            applyLogSettings(store, enabledProviders, limit)
+                        },
+                        contentPadding = PaddingValues(0.dp),
+                    )
+                    MiruRowDivider()
+                    Text(
+                        text = stringResource(
+                            R.string.st_tr_logs_providers_fmt,
+                            enabledProviders.size,
+                            ProviderId.entries.size,
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(MiruSpace.S),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MiruCompactButton(
+                            label = stringResource(R.string.st_tr_logs_disable_all),
+                            selected = noneEnabled,
+                            enabled = !noneEnabled,
+                            onClick = { applyLogSettings(store, emptySet()) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        MiruCompactButton(
+                            label = stringResource(R.string.st_tr_logs_enable_all),
+                            selected = allEnabled,
+                            enabled = !allEnabled,
+                            onClick = { applyLogSettings(store, ProviderId.entries.toSet()) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (noneEnabled) {
+                        Text(
+                            text = stringResource(R.string.st_tr_logs_disabled_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extra.muted,
+                        )
+                    }
+                    ProviderId.entries.forEach { provider ->
+                        SettingsSwitchRow(
+                            title = providerLabel(provider.name),
+                            checked = provider in enabledProviders,
+                            onChange = { checked ->
+                                val next = if (checked) {
+                                    enabledProviders + provider
+                                } else {
+                                    enabledProviders - provider
+                                }
+                                applyLogSettings(store, next)
+                            },
+                            horizontalPadding = 0.dp,
+                        )
+                        if (provider != ProviderId.entries.last()) {
+                            MiruRowDivider()
+                        }
+                    }
+                }
+            }
+        }
+
         LogsSheet.ConfirmClear -> AppBottomSheet(
             title = stringResource(R.string.st_tr_logs_clear_title),
             description = stringResource(R.string.st_tr_logs_clear_desc),
@@ -385,7 +625,6 @@ fun TranslationLogsScreen(contentPadding: PaddingValues) {
 @Composable
 private fun LogEntryRow(
     entry: TranslationLogEntry,
-    timeFormat: SimpleDateFormat,
     locale: Locale,
     onClick: () -> Unit,
 ) {
@@ -393,9 +632,13 @@ private fun LogEntryRow(
     val tint = outcomeColor(entry.outcome)
     val providerName = providerLabel(entry.provider)
     val kindName = operationKindLabel(entry.kind)
-    val timeText = remember(entry.timestampMs, timeFormat) {
-        timeFormat.format(Date(entry.timestampMs))
+    val timeText = remember(entry.timestampMs, locale) {
+        formatLogTimestamp(entry.timestampMs, locale)
     }
+    val bookText = logBookSummary(entry)
+    val chapterText = logChapterSummary(entry)
+    val pageText = logPageSummary(entry)
+    val translatedMetaText = logTranslatedMetaSummary(entry)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -447,6 +690,42 @@ private fun LogEntryRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            bookText?.let { book ->
+                Text(
+                    text = book,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            chapterText?.let { chapter ->
+                Text(
+                    text = chapter,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            pageText?.let { page ->
+                Text(
+                    text = page,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = extra.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            translatedMetaText?.let { meta ->
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = extra.muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             entry.error?.takeIf { it.isNotBlank() }?.let { err ->
                 Text(
                     text = err,
@@ -477,13 +756,52 @@ private fun DetailLine(label: String, value: String) {
             text = value,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
         )
     }
 }
+
+private fun logBookSummary(entry: TranslationLogEntry): String? =
+    entry.translatedBookTitle?.takeIf { it.isNotBlank() }
+        ?: entry.translatedBookTitles.takeIf { it.isNotEmpty() }?.let { titles ->
+            buildString {
+                append(titles.joinToString(", "))
+                entry.bookCount?.takeIf { it > titles.size }?.let { append(" +${it - titles.size}") }
+            }
+        }
+        ?: entry.bookTitle?.takeIf { it.isNotBlank() }
+        ?: entry.bookTitles.takeIf { it.isNotEmpty() }?.let { titles ->
+            buildString {
+                append(titles.joinToString(", "))
+                entry.bookCount?.takeIf { it > titles.size }?.let { append(" +${it - titles.size}") }
+            }
+        }
+
+private fun logChapterSummary(entry: TranslationLogEntry): String? = when {
+    entry.chapterTitle?.isNotBlank() == true -> entry.chapterTitle
+    entry.chapterIndex != null -> entry.chapterIndex.toString()
+    else -> null
+}
+
+private fun logPageSummary(entry: TranslationLogEntry): String? = when {
+    entry.pageIndexes.isNotEmpty() ->
+        entry.pageIndexes.joinToString(", ") { (it + 1).toString() }
+    entry.pageIndex != null -> (entry.pageIndex + 1).toString()
+    else -> null
+}
+
+private fun logTranslatedMetaSummary(entry: TranslationLogEntry): String? = buildList {
+    entry.translatedStatus?.takeIf { it.isNotBlank() }?.let { add(it) }
+    if (entry.translatedGenres.isNotEmpty()) {
+        add(entry.translatedGenres.joinToString(", "))
+    }
+    if (entry.translatedChapterSamples.isNotEmpty()) {
+        add(entry.translatedChapterSamples.joinToString("; "))
+    }
+}.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
 @Composable
 private fun outcomeColor(outcome: String): Color = when (outcome) {
@@ -519,11 +837,50 @@ private fun operationKindLabel(kind: String): String = stringResource(
     },
 )
 
+internal fun formatLogTimestamp(
+    timestampMs: Long,
+    locale: Locale = Locale.getDefault(),
+    zone: ZoneId = ZoneId.systemDefault(),
+): String = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", locale)
+    .withZone(zone)
+    .format(Instant.ofEpochMilli(timestampMs))
+
 internal fun formatSanitizedLogReport(entry: TranslationLogEntry): String = buildString {
     appendLine("provider=${entry.provider}")
     entry.model?.let { appendLine("model=$it") }
     appendLine("kind=${entry.kind}")
     appendLine("outcome=${entry.outcome}")
+    appendLine("timestamp=${formatLogTimestamp(entry.timestampMs)}")
+    entry.bookTitle?.let { title -> sanitizeLogTitle(title)?.let { appendLine("book=$it") } }
+    sanitizeLogTitles(entry.bookTitles).takeIf { it.isNotEmpty() }?.let { titles ->
+        appendLine("books=${titles.joinToString(", ")}")
+        entry.bookCount?.takeIf { it > titles.size }?.let { appendLine("bookCount=$it") }
+    } ?: entry.bookCount?.let { appendLine("bookCount=$it") }
+    entry.chapterTitle?.let { title -> sanitizeLogTitle(title)?.let { appendLine("chapter=$it") } }
+    entry.chapterIndex?.let { appendLine("chapterIndex=$it") }
+    entry.pageIndex?.let { appendLine("page=${it + 1}") }
+    entry.pageIndexes.takeIf { it.isNotEmpty() }?.let { pages ->
+        appendLine("pages=${pages.joinToString(", ") { (it + 1).toString() }}")
+    }
+    entry.translatedBookTitle?.let { title ->
+        sanitizeLogTitle(title)?.let { appendLine("translatedBook=$it") }
+    }
+    sanitizeLogTitles(entry.translatedBookTitles).takeIf { it.isNotEmpty() }?.let { titles ->
+        appendLine("translatedBooks=${titles.joinToString(", ")}")
+        entry.bookCount?.takeIf { it > titles.size }?.let { appendLine("translatedBookCount=$it") }
+    }
+    entry.translatedStatus?.let { status ->
+        sanitizeLogTitle(status)?.let { appendLine("translatedStatus=$it") }
+    }
+    sanitizeLogGenres(entry.translatedGenres).takeIf { it.isNotEmpty() }?.let { genres ->
+        appendLine("translatedGenres=${genres.joinToString(", ")}")
+    }
+    sanitizeLogTitles(entry.translatedChapterSamples).takeIf { it.isNotEmpty() }?.let { chapters ->
+        appendLine("translatedChapters=${chapters.joinToString("; ")}")
+    }
+    entry.translatedChapterCount?.takeIf { it >= 0 }?.let {
+        appendLine("translatedChapterCount=$it")
+    }
     entry.httpStatus?.let { appendLine("httpStatus=$it") }
     entry.host?.let { appendLine("host=$it") }
     entry.keyLabel?.let { appendLine("key=$it") }

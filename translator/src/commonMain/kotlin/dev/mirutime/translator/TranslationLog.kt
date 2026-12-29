@@ -24,6 +24,13 @@ enum class TranslationOperationKind {
 data class TranslationRequestMeta(
     val sessionId: String,
     val kind: TranslationOperationKind,
+    val bookTitle: String? = null,
+    val bookTitles: List<String> = emptyList(),
+    val bookCount: Int? = null,
+    val chapterTitle: String? = null,
+    val chapterIndex: Int? = null,
+    val pageIndex: Int? = null,
+    val pageIndexes: List<Int> = emptyList(),
 )
 
 /**
@@ -48,6 +55,13 @@ data class TranslationLogEvent(
     val outcome: TranslationLogOutcome,
     val error: String? = null,
     val isFinal: Boolean = false,
+    val bookTitle: String? = null,
+    val bookTitles: List<String> = emptyList(),
+    val bookCount: Int? = null,
+    val chapterTitle: String? = null,
+    val chapterIndex: Int? = null,
+    val pageIndex: Int? = null,
+    val pageIndexes: List<Int> = emptyList(),
 )
 
 /**
@@ -75,3 +89,77 @@ fun maskApiKey(index: Int, key: String?): String? {
         else -> "$slot ••••"
     }
 }
+
+private const val DEFAULT_LOG_TITLE_MAX_CHARS = 160
+private val LOG_URL_PATTERN = Regex("""\b[A-Za-z][A-Za-z0-9+.-]*://\S+""")
+private val LOG_SECRET_HEADER_PATTERNS = listOf(
+    Regex("""authorization\s*:\s*[^\r\n]+""", RegexOption.IGNORE_CASE),
+    Regex("""proxy-authorization\s*:\s*[^\r\n]+""", RegexOption.IGNORE_CASE),
+    Regex("""cookie\s*:\s*[^\r\n]+""", RegexOption.IGNORE_CASE),
+    Regex("""set-cookie\s*:\s*[^\r\n]+""", RegexOption.IGNORE_CASE),
+    Regex("""x-api-key\s*:\s*\S+""", RegexOption.IGNORE_CASE),
+    Regex("""x-goog-api-key\s*:\s*\S+""", RegexOption.IGNORE_CASE),
+    Regex("""bearer\s+\S+""", RegexOption.IGNORE_CASE),
+    Regex("""deepl-auth-key\s+\S+""", RegexOption.IGNORE_CASE),
+    Regex("""api-key\s+\S+""", RegexOption.IGNORE_CASE),
+    Regex("""\b(?:api[_-]?key|token|secret|access[_-]?token)\s*[:=]\s*\S+""", RegexOption.IGNORE_CASE),
+)
+private val LOG_KEY_SHAPE_PATTERNS = listOf(
+    Regex("""\bsk-[A-Za-z0-9_-]{8,}"""),
+    Regex("""\bAIza[A-Za-z0-9_-]{10,}"""),
+    Regex("""\bAQVN[A-Za-z0-9_-]{8,}"""),
+    Regex("""\b(?:gsk_|xoxb-|xoxp-|ghp_|github_pat_)[A-Za-z0-9_-]{8,}"""),
+    Regex("""\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"""),
+)
+private val LOG_CONTROL_WS = Regex("""[\u0000-\u001F\u007F\s]+""")
+private val LOG_QUERY_SECRET = Regex(
+    """(?:(?<=[?&])|[?&])(?:key|api_key|token|access_token|secret|auth|signature|sig)=[^&#\s]+""",
+    RegexOption.IGNORE_CASE,
+)
+
+/**
+ * Redacts titles before they enter translation diagnostic logs: drops URLs,
+ * auth/key shapes, control characters/newlines, and caps length.
+ */
+fun sanitizeLogTitle(
+    raw: String?,
+    maxChars: Int = DEFAULT_LOG_TITLE_MAX_CHARS,
+): String? {
+    if (raw.isNullOrBlank()) return null
+    var value = raw.replace(LOG_URL_PATTERN, "[url]")
+    value = value.replace(LOG_QUERY_SECRET, "[redacted]")
+    for (pattern in LOG_SECRET_HEADER_PATTERNS) {
+        value = pattern.replace(value, "[redacted]")
+    }
+    for (pattern in LOG_KEY_SHAPE_PATTERNS) {
+        value = pattern.replace(value, "[redacted]")
+    }
+    value = value.replace(LOG_CONTROL_WS, " ").trim()
+    if (value.isEmpty()) return null
+    val limit = maxChars.coerceAtLeast(1)
+    if (value.length <= limit) return value
+    var end = limit - 1
+    if (end in 1 until value.length &&
+        value[end - 1].isHighSurrogate() &&
+        value[end].isLowSurrogate()
+    ) {
+        end -= 1
+    }
+    return value.take(end).trimEnd() + "…"
+}
+
+fun sanitizeLogTitles(
+    raw: List<String>?,
+    maxChars: Int = DEFAULT_LOG_TITLE_MAX_CHARS,
+): List<String> = raw.orEmpty()
+    .mapNotNull { sanitizeLogTitle(it, maxChars) }
+    .distinct()
+    .take(3)
+
+/** Genre lists are shown in full context; unlike title samples they are not capped to 3. */
+fun sanitizeLogGenres(
+    raw: List<String>?,
+    maxChars: Int = DEFAULT_LOG_TITLE_MAX_CHARS,
+): List<String> = raw.orEmpty()
+    .mapNotNull { sanitizeLogTitle(it, maxChars) }
+    .distinct()

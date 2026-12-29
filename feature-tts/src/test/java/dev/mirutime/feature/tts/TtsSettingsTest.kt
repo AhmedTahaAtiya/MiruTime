@@ -16,6 +16,7 @@ class TtsSettingsTest {
             speed = 1.3f,
             pitch = 0.9f,
             autoNextChapter = false,
+            imageSignal = false,
             miniPlayerAlways = true,
         )
 
@@ -27,6 +28,11 @@ class TtsSettingsTest {
     @Test
     fun autoNextChapterIsOnByDefault() {
         assertTrue(TtsSettings().autoNextChapter)
+    }
+
+    @Test
+    fun imageSignalIsOnByDefault() {
+        assertTrue(TtsSettings().imageSignal)
     }
 
     @Test
@@ -52,6 +58,7 @@ class TtsSettingsTest {
         val base = TtsSettings(voiceId = "voice-a", engineId = "engine-a", speed = 1.2f, pitch = 0.9f)
 
         assertFalse(ttsPlaybackChanged(base, base.copy(floatingPlayer = true), translated = false))
+        assertFalse(ttsPlaybackChanged(base, base.copy(imageSignal = false), translated = false))
         assertFalse(
             ttsPlaybackChanged(base, base.copy(savedVoices = emptyList()), translated = false),
         )

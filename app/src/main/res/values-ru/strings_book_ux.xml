@@ -7,7 +7,6 @@
     <string name="book_sel_action_mark_unread">Отметить непрочитанным</string>
     <string name="book_sel_action_delete_translations">Удалить переводы</string>
     <string name="book_sel_action_delete_downloads">Удалить загрузки</string>
-    <string name="book_ch_size_cd">Размер главы: %1$s</string>
     <plurals name="book_sel_delete_translations_desc_plural">
         <item quantity="one">Удалить сохранённый перевод для %1$d выбранной главы?</item>
         <item quantity="few">Удалить сохранённые переводы для %1$d выбранных глав?</item>

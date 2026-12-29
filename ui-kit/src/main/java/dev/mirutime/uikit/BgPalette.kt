@@ -7,6 +7,7 @@ import android.util.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,7 +59,7 @@ private val paletteMiss: LruCache<String, Boolean> = LruCache(PaletteCacheSize)
 
 // Bumped when a source's file is replaced on disk. Composition keys carry it,
 // so an already-composed background reloads instead of keeping the stale copy.
-val bgPaletteRevision = mutableStateOf(0)
+val bgPaletteRevision = mutableIntStateOf(0)
 
 private fun pickSwatch(palette: Palette): Palette.Swatch? {
     // Vibrant family first by population: stylized art keeps its signature hue.
@@ -183,13 +184,13 @@ private suspend fun loadBgPalette(context: Context, source: String): BgPalette? 
 fun invalidateBgPaletteCache(source: String) {
     synchronized(paletteCache) { paletteCache.remove(source) }
     synchronized(paletteMiss) { paletteMiss.remove(source) }
-    bgPaletteRevision.value++
+    bgPaletteRevision.intValue++
 }
 
 @Composable
 fun rememberBgPalette(source: String?): BgPalette? {
     val context = LocalContext.current.applicationContext
-    val revision = bgPaletteRevision.value
+    val revision = bgPaletteRevision.intValue
     var palette by remember(source, revision) {
         mutableStateOf(source?.let { synchronized(paletteCache) { paletteCache[it] } })
     }

@@ -18,17 +18,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,7 +50,9 @@ import dev.mirutime.uikit.MiruSpace
 import dev.mirutime.uikit.AppBottomSheet
 import dev.mirutime.uikit.ChoiceOption
 import dev.mirutime.uikit.MiruFilterChip
+import dev.mirutime.uikit.MiruIconButton
 import dev.mirutime.uikit.MiruRowDivider
+import dev.mirutime.uikit.MiruSearchBar
 import dev.mirutime.uikit.MiruSectionCard
 import dev.mirutime.uikit.MiruSwatchDot
 import dev.mirutime.uikit.SearchableChoiceSheet
@@ -61,13 +61,20 @@ import dev.mirutime.uikit.SettingsSwitchRow
 import dev.mirutime.uikit.SettingsValueRow
 import dev.mirutime.uikit.SheetSection
 import dev.mirutime.uikit.miruDecimal
+import dev.mirutime.core.log.MiruLog
 import dev.mirutime.feature.reader.api.ReaderAssetPort
 import dev.mirutime.feature.reader.Autoscroll
 import dev.mirutime.feature.reader.MangaReaderStyle
 import dev.mirutime.feature.reader.ReaderPalette
 import dev.mirutime.feature.reader.ReaderStyle
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // Shared Style sections: the Settings → Reader page and the reader Style
 // sheet edit the same ReaderStyle through the same controls. On the settings
@@ -84,9 +91,12 @@ fun ReaderStyleControls(
     /** Keep the old asset until Save; Cancel deletes only the new preview asset. */
     deferAssetDeletion: Boolean = false,
     onOpenFontPicker: (() -> Unit)? = null,
+    archiveState: FontArchiveChoiceState<PendingFontArchive>? = null,
 ) {
     var fontSheet by remember { mutableStateOf(false) }
     var resetConfirm by remember { mutableStateOf(false) }
+    val fallbackArchiveState = remember { FontArchiveChoiceState<PendingFontArchive>() }
+    val choiceState = archiveState ?: fallbackArchiveState
     val update: (ReaderStyle) -> Unit = { onStyleChange(it.sanitized()) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -118,24 +128,59 @@ fun ReaderStyleControls(
             }
         }
     }
+    fun applyFontAsset(asset: ReaderAssetPort.StoredAsset) {
+        currentUpdate(
+            currentStyle.copy(
+                customFontPath = asset.path,
+                customFontName = asset.displayName,
+            ),
+        )
+    }
+
+    fun importArchiveCandidate(pending: PendingFontArchive, candidateKey: String) {
+        if (!choiceState.tryBeginImport()) return
+        choiceState.clearPending()
+        scope.launch {
+            try {
+                // The store never deletes the previous asset while the picker
+                // is open; publish the new path first, then remove the replaced copy.
+                val asset = assets.importFontFromArchive(pending.uri, candidateKey, previousPath = null)
+                if (asset != null) {
+                    applyOwnedFontAsset(asset, pending.previousPath, assets) { applyFontAsset(it) }
+                    MiruLog.event("reader", "font-import-archive", "ok" to true)
+                } else {
+                    Toast.makeText(context, fontImportFailed, Toast.LENGTH_SHORT).show()
+                    MiruLog.event("reader", "font-import-archive", "ok" to false)
+                }
+            } finally {
+                choiceState.endImport()
+            }
+        }
+    }
+
     val fontPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        if (uri != null) {
+        if (uri != null && choiceState.tryBeginImport()) {
             scope.launch {
-                val asset = assets.importFont(
-                    uri,
-                    previousPath = if (deferAssetDeletion) null else currentStyle.customFontPath,
-                )
-                if (asset != null) {
-                    currentUpdate(
-                        currentStyle.copy(
-                            customFontPath = asset.path,
-                            customFontName = asset.displayName,
-                        ),
-                    )
-                } else {
-                    Toast.makeText(context, fontImportFailed, Toast.LENGTH_SHORT).show()
+                try {
+                    val previousPath = if (deferAssetDeletion) null else currentStyle.customFontPath
+                    when (val result = assets.prepareFontImport(uri, previousPath = null)) {
+                        is ReaderAssetPort.FontImportResult.Imported -> {
+                            choiceState.clearPending()
+                            applyOwnedFontAsset(result.asset, previousPath, assets) { applyFontAsset(it) }
+                        }
+                        is ReaderAssetPort.FontImportResult.Choice -> {
+                            choiceState.offerPending(PendingFontArchive(uri, result.candidates, previousPath))
+                        }
+                        ReaderAssetPort.FontImportResult.Failed -> {
+                            choiceState.clearPending()
+                            Toast.makeText(context, fontImportFailed, Toast.LENGTH_SHORT).show()
+                            MiruLog.event("reader", "font-import-failed", "ok" to false)
+                        }
+                    }
+                } finally {
+                    choiceState.endImport()
                 }
             }
         }
@@ -173,13 +218,17 @@ fun ReaderStyleControls(
                     null
                 },
                 value = style.customFontName ?: stringResource(R.string.rd_custom_asset_none),
-                onClick = { fontPicker.launch(FontMimeTypes) },
+                onClick = {
+                    choiceState.clearPending()
+                    fontPicker.launch(ReaderFontMimeTypes)
+                },
                 horizontalPadding = rowPad,
                 trailing = if (style.customFontPath != null) {
                     {
                         RemoveAssetButton(
                             contentDescription = stringResource(R.string.rd_custom_font_remove),
                             onClick = {
+                                choiceState.clearPending()
                                 if (!deferAssetDeletion) {
                                     assets.deleteFont(style.customFontPath)
                                 }
@@ -196,6 +245,85 @@ fun ReaderStyleControls(
                     null
                 },
             )
+            choiceState.pending?.let { pending ->
+                var archiveQuery by remember(pending) { mutableStateOf("") }
+                var visibleCount by remember(pending) { mutableIntStateOf(FontArchiveInitialVisible) }
+                val filtered = filterFontArchiveCandidates(pending.candidates, archiveQuery)
+                val visible = filtered.take(visibleCount)
+                MiruRowDivider()
+                Text(
+                    text = stringResource(R.string.rd_font_archive_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(
+                        start = rowPad,
+                        top = MiruSpace.M,
+                        end = rowPad,
+                        bottom = MiruSpace.Xs,
+                    ),
+                )
+                Text(
+                    text = stringResource(R.string.rd_font_archive_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalMiruExtraColors.current.muted,
+                    modifier = Modifier.padding(
+                        start = rowPad,
+                        end = rowPad,
+                        bottom = MiruSpace.S,
+                    ),
+                )
+                MiruSearchBar(
+                    value = archiveQuery,
+                    onValueChange = {
+                        archiveQuery = it
+                        visibleCount = FontArchiveInitialVisible
+                    },
+                    placeholder = stringResource(R.string.rd_font_search),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = rowPad, end = rowPad, bottom = MiruSpace.S),
+                )
+                if (filtered.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.rd_font_search_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LocalMiruExtraColors.current.muted,
+                        modifier = Modifier.padding(
+                            start = rowPad,
+                            end = rowPad,
+                            top = MiruSpace.Xs,
+                            bottom = MiruSpace.S,
+                        ),
+                    )
+                } else {
+                    visible.forEachIndexed { index, candidate ->
+                        if (index > 0) MiruRowDivider()
+                        SettingsValueRow(
+                            title = candidate.fileName,
+                            subtitle = candidate.subtitle(),
+                            value = "",
+                            onClick = { importArchiveCandidate(pending, candidate.key) },
+                            horizontalPadding = rowPad,
+                        )
+                    }
+                    if (filtered.size > visibleCount) {
+                        MiruRowDivider()
+                        SettingsValueRow(
+                            title = stringResource(R.string.rd_font_show_more),
+                            value = "",
+                            onClick = { visibleCount += FontArchiveVisibleStep },
+                            horizontalPadding = rowPad,
+                        )
+                    }
+                }
+                MiruRowDivider()
+                SettingsValueRow(
+                    title = stringResource(R.string.rd_font_archive_cancel),
+                    value = "",
+                    onClick = { choiceState.clearPending() },
+                    horizontalPadding = rowPad,
+                )
+            }
             MiruRowDivider()
             SettingsSliderRow(
                 title = stringResource(R.string.rd_font_size),
@@ -428,6 +556,7 @@ fun ReaderStyleControls(
         ReaderFontChoiceSheet(
             selectedFontFamily = style.fontFamily,
             onSelect = {
+                choiceState.clearPending()
                 update(
                     style.copy(
                         fontFamily = it,
@@ -449,6 +578,7 @@ fun ReaderStyleControls(
             closeLabel = stringResource(R.string.lib_cancel),
             onDone = {
                 resetConfirm = false
+                choiceState.clearPending()
                 onReset()
             },
             content = {},
@@ -794,17 +924,13 @@ private fun RemoveAssetButton(
     contentDescription: String,
     onClick: () -> Unit,
 ) {
-    IconButton(
+    MiruIconButton(
+        icon = Icons.Outlined.Delete,
+        contentDescription = contentDescription,
         onClick = onClick,
-        modifier = Modifier.size(MiruSize.Touch),
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Delete,
-            contentDescription = contentDescription,
-            tint = LocalMiruExtraColors.current.muted,
-            modifier = Modifier.size(18.dp),
-        )
-    }
+        tint = LocalMiruExtraColors.current.muted,
+        iconSize = MiruSize.IconCompact,
+    )
 }
 
 @Composable
@@ -815,12 +941,25 @@ private fun fontLabel(key: String): String = when (ReaderFontCatalog.canonicalKe
     else -> ReaderFontCatalog.displayName(key)
 }
 
-private val FontMimeTypes = arrayOf(
-    "font/ttf",
-    "font/otf",
-    "application/x-font-ttf",
-    "application/x-font-otf",
-    "application/vnd.ms-opentype",
-    "application/font-sfnt",
-    "application/octet-stream",
-)
+private suspend fun applyOwnedFontAsset(
+    asset: ReaderAssetPort.StoredAsset,
+    previousPath: String?,
+    assets: ReaderAssetPort,
+    apply: (ReaderAssetPort.StoredAsset) -> Unit,
+) {
+    try {
+        currentCoroutineContext().ensureActive()
+        ReaderFontCatalog.preloadCustomFont(asset.path)
+    } catch (cancel: CancellationException) {
+        withContext(NonCancellable + Dispatchers.IO) {
+            assets.deleteFont(asset.path)
+        }
+        throw cancel
+    }
+    apply(asset)
+    if (previousPath != null && previousPath != asset.path) {
+        withContext(NonCancellable + Dispatchers.IO) {
+            assets.deleteFont(previousPath)
+        }
+    }
+}

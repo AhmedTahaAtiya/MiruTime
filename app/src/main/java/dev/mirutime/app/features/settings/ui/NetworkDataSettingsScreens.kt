@@ -44,7 +44,6 @@ import dev.mirutime.uikit.MiruRowDivider
 import dev.mirutime.uikit.MiruSectionCard
 import dev.mirutime.uikit.SettingsHint
 import dev.mirutime.uikit.SettingsPage
-import dev.mirutime.uikit.SettingsSliderRow
 import dev.mirutime.uikit.SettingsSwitchRow
 import dev.mirutime.uikit.SettingsTextField
 import dev.mirutime.uikit.SettingsValueRow
@@ -56,10 +55,11 @@ import dev.mirutime.app.features.settings.data.StorageUsage
 import dev.mirutime.app.features.translation.data.LocalNetworkAccess
 import kotlinx.coroutines.launch
 
-// Network: scraper identity, Cloudflare, polite delays and the background-work
-// (battery) switch. Mirrors NoveLA's section; the dead
-// CLOUDFLARE_CHALLENGE_TIMEOUT key is intentionally absent, and WTR-Lab source
-// options now live in the plugin's own settings sheet.
+// Network: scraper identity, Cloudflare and the background-work (battery)
+// switch. Mirrors NoveLA's section; the dead CLOUDFLARE_CHALLENGE_TIMEOUT key
+// is intentionally absent. The global download delay lives in Downloads
+// settings, while per-plugin delays and WTR-Lab's own options live in the
+// plugin's sheet.
 @Composable
 fun NetworkSettingsScreen(contentPadding: PaddingValues) {
     val s = AppSettings
@@ -136,23 +136,6 @@ fun NetworkSettingsScreen(contentPadding: PaddingValues) {
                         onClick = localNetwork.request,
                     )
                 }
-            }
-        }
-        item(key = "delays") {
-            MiruSectionCard(
-                title = stringResource(R.string.st_network_delays),
-                description = stringResource(R.string.st_network_delays_desc),
-                contentPadding = PaddingValues(0.dp),
-            ) {
-                SettingsSliderRow(
-                    title = stringResource(R.string.st_network_download_delay),
-                    subtitle = stringResource(R.string.st_network_download_delay_desc),
-                    valueText = stringResource(R.string.st_ms_fmt, s.downloadDelayMs),
-                    value = s.downloadDelayMs.toFloat(),
-                    range = 0f..10_000f,
-                    steps = 39,
-                    onChange = { s.downloadDelayMs = it.toInt() },
-                )
             }
         }
         item(key = "background") {

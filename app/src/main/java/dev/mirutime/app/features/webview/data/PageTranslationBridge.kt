@@ -6,8 +6,11 @@ import dev.mirutime.core.log.MiruLog
 import dev.mirutime.core.api.Outcome
 import dev.mirutime.translator.MetadataTranslationRequest
 import dev.mirutime.translator.TranslationManager
+import dev.mirutime.translator.TranslationOperationKind
+import dev.mirutime.translator.TranslationRequestMeta
 import dev.mirutime.translator.TranslationUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +62,8 @@ class PageTranslationBridge(
         val generation: Int,
         val config: PageTranslationConfig,
         val chapterKey: String,
+        val bookTitle: String?,
+        val pageTitle: String?,
     )
 
     @Volatile
@@ -85,11 +90,16 @@ class PageTranslationBridge(
     }
 
     /** Opens the page-side gate and returns the generation to pass to JS. */
-    fun activate(config: PageTranslationConfig, chapterKey: String): Int {
+    fun activate(
+        config: PageTranslationConfig,
+        chapterKey: String,
+        bookTitle: String? = null,
+        pageTitle: String? = null,
+    ): Int {
         generation += 1
         errorNotified.set(false)
         scope.coroutineContext.cancelChildren()
-        session = Session(generation, config, chapterKey)
+        session = Session(generation, config, chapterKey, bookTitle, pageTitle)
         active = true
         return generation
     }
@@ -133,6 +143,14 @@ class PageTranslationBridge(
                             target = current.config.target,
                             provider = current.config.provider,
                             prompt = current.config.prompt,
+                            meta = TranslationRequestMeta(
+                                sessionId = "page-${current.generation}-" +
+                                    "${System.currentTimeMillis()}-" +
+                                    sessionCounter.incrementAndGet(),
+                                kind = TranslationOperationKind.PAGE,
+                                bookTitle = current.bookTitle,
+                                chapterTitle = current.pageTitle,
+                            ),
                         ),
                     )
                 }
@@ -213,5 +231,10 @@ class PageTranslationBridge(
                 )
             }
         }
+    }
+
+    private companion object {
+        // Process-wide so two WebView bridges cannot reuse the same log session id.
+        val sessionCounter = AtomicLong(0L)
     }
 }

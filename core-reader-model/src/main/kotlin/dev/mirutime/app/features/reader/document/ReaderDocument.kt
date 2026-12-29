@@ -27,6 +27,10 @@ data class ReaderDocument(
     // Built from cached translation blocks because the original source is
     // unavailable. It must never be submitted to the translator again.
     val translationOnly: Boolean = false,
+    // Sanitized-friendly display title of the owning book, for diagnostic logs.
+    val bookTitle: String? = null,
+    // Diagnostic chapter title (translated in FULL mode); UI keeps [title].
+    val logChapterTitle: String? = null,
 ) {
     fun blockAt(blockId: BlockId): ReaderBlock? = blocks.firstOrNull { it.id == blockId }
 
